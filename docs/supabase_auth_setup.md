@@ -32,6 +32,7 @@ The app uses Supabase email/password authentication with cookie-backed sessions.
 
 6. Configure a custom SMTP provider before relying on confirmation or recovery emails in production. Supabase's default email sender is intended for limited testing.
 7. Enable Supabase CAPTCHA/bot protection and review Auth rate limits before launch. Keep the service-role key server-only; this app uses only the publishable key in the browser.
+8. Apply `supabase/migrations/202610010005_create_agro_chemist_dashboard_state.sql` and then `supabase/migrations/202610010006_create_agro_chemist_online_orders.sql` in the Supabase SQL Editor before using the Agro-Chemist dashboard or online checkout. These create the per-account dashboard data and transactional online order flow. The migrations enable row-level security and add the order/dashboard tables to Supabase Realtime when the `supabase_realtime` publication exists.
 
 ## Flows
 
@@ -41,3 +42,5 @@ The app uses Supabase email/password authentication with cookie-backed sessions.
 - `/portal` verifies Supabase claims server-side; the Next.js 16 `proxy.ts` refreshes the Supabase session cookies.
 
 Without the two local environment variables, signup and sign-in stay disabled with a setup notice, and `/portal` redirects to `/login`.
+
+The Agro-Chemist dashboard imports existing records from that browser's local storage the first time a signed-in account has no Supabase dashboard row. After the import, the Supabase row is the dashboard's persistence source. This import does not move local storefront/order records from other browsers. Online order placement reserves stock and updates shop sales/customer/credit records in a Supabase transaction. Payments, SMS receipts, and KRA eTIMS transmission are not configured; receipts remain pending and the checkout makes no payment request.

@@ -14,10 +14,12 @@ import {
   Beef,
   Bell,
   CalendarDays,
+  Camera,
   Check,
   ChevronDown,
   CircleHelp,
   CloudSun,
+  Clock,
   Coins,
   CreditCard,
   Download,
@@ -28,13 +30,12 @@ import {
   Globe,
   Handshake,
   HeartPulse,
+  Home,
   Info,
-  KeyRound,
   Leaf,
   LogOut,
   Mail,
   MapPin,
-  Menu,
   MessageCircle,
   MessageSquareText,
   Milk,
@@ -50,7 +51,6 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
-  SlidersHorizontal,
   Sparkles,
   Sprout,
   Stethoscope,
@@ -72,9 +72,11 @@ import {
   type Animal,
   AnimalDataError,
   type AnimalStatus,
+  type NewAnimalInput,
   deleteMyAnimal,
   getAnimalPhotoSignedUrl,
   loadMyAnimals,
+  updateMyAnimal,
 } from '@/lib/animals';
 import {
   type MedicineCategory,
@@ -100,18 +102,43 @@ import {
   loadMarketplaceListings,
   loadMyMarketplaceListings,
 } from '@/lib/marketplace';
+import {
+  type AgroShopPresence,
+  type AgroStoreProduct,
+  type OnlineAgroOrder,
+  type OnlineOrderItem,
+  type SmartImageDetectionResult,
+  type SmartProductTemplate,
+  SMART_PRODUCT_TEMPLATES,
+  analyzeProductImageFile,
+  loadAgroShopPresence,
+  loadMyFarmerAgroOrders,
+  mapAgroCategoryToListingCategory,
+  placeOnlineAgroOrder,
+  rememberSmartProductPrice,
+  subscribeAgroCommerce,
+  subscribeToMyFarmerAgroOrders,
+  switchDetectedTemplate,
+  toAgroStoreProductFromListing,
+  updateFarmerPresence,
+} from '@/lib/agroCommerce';
+import {
+  type VeterinarianProfile,
+  VeterinarianDirectoryError,
+  loadAvailableVeterinarians,
+} from '@/lib/veterinarianDirectory';
+import RoleSwitcher from './RoleSwitcher';
 import logo from '../../images/logoF.png';
 
 type DashboardSection = 'overview' | 'livestock' | 'marketplace' | 'vet' | 'finance' | 'analytics' | 'community' | 'profile' | 'settings';
-type ListingSort = 'newest' | 'price-asc' | 'price-desc';
+type ListingSort = 'random' | 'newest' | 'price-asc' | 'price-desc';
 type DialogState =
   | { kind: 'animal-details'; animalId: string }
   | { kind: 'delete-confirm'; animal: Animal }
   | { kind: 'add-milk'; animalId?: string }
   | { kind: 'add-medicine'; animalId?: string }
-  | { kind: 'post-listing' }
+  | { kind: 'post-listing'; initialImageFile?: File }
   | { kind: 'listing-details'; listingId: string }
-  | { kind: 'book-vet'; provider: string }
   | null;
 
 type FarmerDashboardProps = { email: string };
@@ -134,14 +161,17 @@ const navigation: { group: string; items: { id: DashboardSection; label: string;
   ] },
 ];
 
-const providers = [
-  { name: 'Dr. Samuel Otieno', location: 'Bomet · 2.1 km', rating: '4.9', specialty: 'Large animal practice' },
-  { name: 'Dr. Mary Wanjiku', location: 'Kericho · 12 km', rating: '4.8', specialty: 'Dairy herd health' },
-  { name: 'Dr. Grace Chebet', location: 'Bomet · 4.3 km', rating: '4.9', specialty: 'Livestock and preventive care' },
-];
-
 const marketTabs = ['All', ...LISTING_CATEGORIES];
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function shuffleItems<T>(items: T[]): T[] {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
 
 function lastSevenDays(): { iso: string; label: string; isToday: boolean }[] {
   const days: { iso: string; label: string; isToday: boolean }[] = [];
@@ -436,13 +466,13 @@ function getStatusStyle(status: AnimalStatus) {
   return 'border-[#FB7185]/25 bg-[#FB7185]/10 text-[#FDA4AF]';
 }
 
-function SectionHeading({ eyebrow, title, description, action }: { eyebrow: string; title: string; description?: string; action?: React.ReactNode }) {
+function SectionHeading({ eyebrow, title, description, action, compactMobile = false, prominentMobile = false }: { eyebrow: string; title: string; description?: string; action?: React.ReactNode; compactMobile?: boolean; prominentMobile?: boolean }) {
   return (
-    <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div className={`flex flex-col justify-between sm:flex-row sm:items-end ${compactMobile ? 'mb-3 gap-2 md:mb-6 md:gap-4' : 'mb-6 gap-4'}`}>
       <div>
-        <p className="mb-2 text-[10px] font-bold tracking-[0.18em] text-[#34D399]">{eyebrow}</p>
-        <h1 className="text-2xl font-bold leading-tight text-[#F0F5F2] sm:text-3xl">{title}</h1>
-        {description && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#9AA9A0]">{description}</p>}
+        <p className={`font-bold tracking-[0.18em] text-[#34D399] ${prominentMobile ? 'text-[11px]' : 'text-[10px]'} ${compactMobile ? 'mb-1 md:mb-2' : 'mb-2'}`}>{eyebrow}</p>
+        <h1 className={`font-bold leading-tight text-[#F0F5F2] ${compactMobile ? `${prominentMobile ? 'text-[22px]' : 'text-xl'} md:text-3xl` : 'text-2xl sm:text-3xl'}`}>{title}</h1>
+        {description && <p className={`max-w-2xl text-sm leading-relaxed text-[#9AA9A0] ${compactMobile ? prominentMobile ? 'mt-1 text-[10px] leading-snug md:mt-2 md:text-sm' : 'mt-2 hidden md:block' : 'mt-2'}`}>{description}</p>}
       </div>
       {action}
     </div>
@@ -594,7 +624,6 @@ function RecentActivity({
 export default function FarmerDashboard({ email }: FarmerDashboardProps) {
   const router = useRouter();
   const [activeSection, setActiveSection] = useState<DashboardSection>('overview');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [animalsLoading, setAnimalsLoading] = useState(true);
   const [animalsError, setAnimalsError] = useState('');
@@ -607,13 +636,17 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
   const [marketLoading, setMarketLoading] = useState(true);
   const [marketError, setMarketError] = useState('');
   const [marketLoadAttempt, setMarketLoadAttempt] = useState(0);
+  const [veterinarians, setVeterinarians] = useState<VeterinarianProfile[]>([]);
+  const [veterinariansLoading, setVeterinariansLoading] = useState(false);
+  const [veterinariansError, setVeterinariansError] = useState('');
+  const [veterinarianLoadAttempt, setVeterinarianLoadAttempt] = useState(0);
   const [marketSearch, setMarketSearch] = useState('');
   const [search, setSearch] = useState('');
   const [speciesFilter, setSpeciesFilter] = useState('All species');
   const [statusFilter, setStatusFilter] = useState('All statuses');
   const [marketFilter, setMarketFilter] = useState('All');
   const [countyFilter, setCountyFilter] = useState('All counties');
-  const [listingSort, setListingSort] = useState<ListingSort>('newest');
+  const [listingSort, setListingSort] = useState<ListingSort>('random');
   const [dialog, setDialog] = useState<DialogState>(null);
   const [toast, setToast] = useState('');
   const [milkRecords, setMilkRecords] = useState<MilkRecord[]>([]);
@@ -625,6 +658,12 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
   const [profilePhone, setProfilePhone] = useState('');
   const [primarySpecies, setPrimarySpecies] = useState('Cattle');
   const [profileBio, setProfileBio] = useState('');
+  const [farmType] = useState<'Ranch' | 'Small-scale'>('Ranch');
+  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+  const [farmAcreage, setFarmAcreage] = useState('');
+  const [paddockCount, setPaddockCount] = useState('');
+  const [farmingExperience, setFarmingExperience] = useState('');
+  const [farmDescription, setFarmDescription] = useState('');
   const [notifications, setNotifications] = useState({ vaccination: true, market: true, report: true, weather: false });
   const [language, setLanguage] = useState('English');
   const [currency, setCurrency] = useState('KSh');
@@ -634,31 +673,27 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
   const [dataSharing, setDataSharing] = useState(true);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [milkPeriod, setMilkPeriod] = useState<'daily' | 'weekly' | 'yearly'>('daily');
+  // Live Agro-Chemist Online Storefront & Cart state
+  const [agroProducts, setAgroProducts] = useState<AgroStoreProduct[]>([]);
+  const [onlineOrders, setOnlineOrders] = useState<OnlineAgroOrder[]>([]);
+  const [agroShopPresence, setAgroShopPresence] = useState<AgroShopPresence | null>(null);
+  const [agroCart, setAgroCart] = useState<Record<string, number>>({});
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [activeOrderReceipt, setActiveOrderReceipt] = useState<OnlineAgroOrder | null>(null);
+  const [storeSourceFilter, setStoreSourceFilter] = useState<'all' | 'agro-store' | 'community'>('all');
   const displayName = profileName.split(' ').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
   const milkToday = milkRecords
     .filter((record) => record.recordedOn === dateToday)
     .reduce((total, record) => total + record.amountLitres, 0);
   const healthyCount = animals.filter(animal => animal.status === 'Healthy').length;
   const attentionCount = animals.filter(animal => animal.status !== 'Healthy').length;
+  const healthyPercent = animals.length ? (healthyCount / animals.length) * 100 : 0;
   const visibleAnimals = animals.filter(animal => {
     const matchesSearch = `${animal.tagNumber} ${animal.name} ${animal.species} ${animal.breed} ${animal.purpose}`.toLowerCase().includes(search.toLowerCase());
     const matchesSpecies = speciesFilter === 'All species' || animal.species === speciesFilter;
     const matchesStatus = statusFilter === 'All statuses' || animal.status === statusFilter;
     return matchesSearch && matchesSpecies && matchesStatus;
   });
-  const visibleListings = marketListings
-    .filter(listing => {
-      const matchesType = marketFilter === 'All' || listing.category === marketFilter;
-      const matchesCounty = countyFilter === 'All counties' || listing.locationCounty === countyFilter;
-      const query = marketSearch.toLowerCase();
-      const matchesText = `${listing.title} ${listing.description ?? ''} ${listing.locationCounty} ${listing.category}`.toLowerCase().includes(query);
-      return matchesType && matchesCounty && matchesText;
-    })
-    .sort((a, b) => {
-      if (listingSort === 'price-asc') return a.priceKsh - b.priceKsh;
-      if (listingSort === 'price-desc') return b.priceKsh - a.priceKsh;
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
   const activeAnimal = dialog?.kind === 'animal-details'
     ? animals.find(animal => animal.id === dialog.animalId)
     : undefined;
@@ -714,6 +749,11 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
         if (isActive) {
           setMarketListings(active);
           setMyListings(mine);
+          setAgroProducts(
+            shuffleItems(active
+              .map(toAgroStoreProductFromListing)
+              .filter((product): product is AgroStoreProduct => product !== null)),
+          );
         }
       } catch (cause) {
         if (isActive) {
@@ -727,14 +767,135 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
     return () => { isActive = false; };
   }, [marketLoadAttempt]);
 
+  useEffect(() => {
+    if (activeSection !== 'vet') return;
+    let isActive = true;
+    const loadVeterinarians = async () => {
+      setVeterinariansLoading(true);
+      setVeterinariansError('');
+      try {
+        const directory = await loadAvailableVeterinarians();
+        if (isActive) setVeterinarians(directory);
+      } catch (cause) {
+        if (isActive) {
+          setVeterinariansError(
+            cause instanceof VeterinarianDirectoryError
+              ? cause.message
+              : 'We could not load veterinarian availability. Please try again.',
+          );
+        }
+      } finally {
+        if (isActive) setVeterinariansLoading(false);
+      }
+    };
+    void loadVeterinarians();
+    return () => { isActive = false; };
+  }, [activeSection, veterinarianLoadAttempt]);
+
+  // Real-time sync with Agro-Chemist storefront, online orders & shop presence
+  useEffect(() => {
+    const sync = () => {
+      setAgroShopPresence(loadAgroShopPresence());
+    };
+    sync();
+    return subscribeAgroCommerce(sync);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    const refreshOrders = () => {
+      void loadMyFarmerAgroOrders().then(orders => {
+        if (active) setOnlineOrders(orders);
+      }).catch(error => {
+        if (active) setMarketError(error instanceof Error ? error.message : 'We could not load your shop orders.');
+      });
+    };
+    refreshOrders();
+    void subscribeToMyFarmerAgroOrders(refreshOrders).then(cleanup => {
+      if (active) unsubscribe = cleanup;
+      else cleanup();
+    }).catch(error => {
+      if (active) setMarketError(error instanceof Error ? error.message : 'Live order updates are unavailable.');
+    });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, []);
+
+  // Support direct deep-linking to Marketplace & specific cluster (?section=marketplace&category=Supplements)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const sec = params.get('section');
+    const cat = params.get('category');
+    const t = window.setTimeout(() => {
+      if (sec === 'marketplace') {
+        setActiveSection('marketplace');
+      }
+      if (cat && marketTabs.includes(cat)) {
+        setMarketFilter(cat);
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  // Broadcast real-time Farmer online availability to Agro-Chemist dashboard
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const broadcast = (online: boolean) => {
+      updateFarmerPresence({
+        email,
+        name: displayName,
+        farmName,
+        county: farmLocation.replace(' County', ''),
+        activeSection,
+        isOnline: online,
+      });
+    };
+    broadcast(true);
+    const timer = window.setInterval(() => broadcast(true), 25_000);
+    const onUnload = () => broadcast(false);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, [email, displayName, farmName, farmLocation, activeSection]);
+
   const notify = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast(''), 2800);
   };
 
+  const setAgroCartQty = (productId: string, qty: number, maxStock: number) => {
+    setAgroCart((prev) => {
+      const clamped = Math.max(0, Math.min(maxStock, qty));
+      const copy = { ...prev };
+      if (clamped <= 0) delete copy[productId];
+      else copy[productId] = clamped;
+      return copy;
+    });
+  };
+
+  const handleOnlineOrderPlaced = async (order: OnlineAgroOrder) => {
+    const savedOrder = await placeOnlineAgroOrder(order);
+    setAgroProducts(current => current.map(product => {
+      const line = savedOrder.items.find(item => item.productId === product.id);
+      return line
+        ? { ...product, stock: Math.max(0, product.stock - line.qty), unitsSold30d: product.unitsSold30d + line.qty }
+        : product;
+    }));
+    setOnlineOrders(current => [savedOrder, ...current]);
+    setAgroCart({});
+    setCheckoutOpen(false);
+    setActiveOrderReceipt(savedOrder);
+    notify(`Order ${savedOrder.id} sent to ${savedOrder.shopName}. Payment is not processed in this app; tax invoice remains pending.`);
+  };
+
   const selectSection = (section: DashboardSection) => {
     setActiveSection(section);
-    setSidebarOpen(false);
   };
 
   const handleLogout = async () => {
@@ -755,6 +916,67 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
     setAnimalsError('');
     setAddAnimalOpen(false);
     setAnimalToEdit(null);
+  };
+
+  const handleAnimalStatusChange = async (animalId: string, newStatus: AnimalStatus) => {
+    const animal = animals.find((a) => a.id === animalId);
+    if (!animal) return;
+
+    const healthStatusMap: Record<AnimalStatus, NewAnimalInput['health_status']> = {
+      Healthy: 'Healthy',
+      'Due soon': 'Needs attention',
+      'Needs attention': 'Needs attention',
+    };
+
+    const input: NewAnimalInput = {
+      tag_number: animal.tagNumber,
+      name: animal.name,
+      animal_type: animal.animalType as NewAnimalInput['animal_type'],
+      other_animal_type: animal.otherAnimalType,
+      breed: animal.breed,
+      sex: animal.sex,
+      color_markings: animal.colorMarkings,
+      purpose: animal.purpose || null,
+      acquisition_method: animal.acquisitionMethod as NewAnimalInput['acquisition_method'],
+      date_of_birth: animal.dateOfBirth,
+      mother_dam_tag: animal.motherDamTag,
+      father_sire_tag: animal.fatherSireTag,
+      birth_type: animal.birthType as NewAnimalInput['birth_type'],
+      birth_weight_kg: animal.birthWeightKg,
+      purchase_date: animal.purchaseDate,
+      purchase_price_ksh: animal.purchasePriceKsh,
+      age_at_purchase: animal.ageAtPurchase,
+      seller_name: animal.sellerName,
+      seller_phone: animal.sellerPhone,
+      purchase_location: animal.purchaseLocation,
+      consignment_owner_name: animal.consignmentOwnerName,
+      consignment_owner_phone: animal.consignmentOwnerPhone,
+      date_received: animal.dateReceived,
+      expected_return_date: animal.expectedReturnDate,
+      consignment_reason: animal.consignmentReason,
+      breeding_status: animal.breedingStatus as NewAnimalInput['breeding_status'],
+      first_breeding_date: animal.firstBreedingDate,
+      last_mating_date: animal.lastMatingDate,
+      expected_delivery_date: animal.expectedDeliveryDate,
+      breeding_notes: animal.breedingNotes,
+      health_status: healthStatusMap[newStatus],
+      vaccination_date: animal.vaccinationDate,
+      next_vaccination_date: animal.nextVaccinationDate,
+      deworming_date: animal.dewormingDate,
+      next_deworming_date: animal.nextDewormingDate,
+      health_notes: animal.healthNotes,
+      ownership_type: animal.ownershipType as NewAnimalInput['ownership_type'],
+      animal_status: animal.animalStatus as NewAnimalInput['animal_status'],
+      additional_notes: animal.additionalNotes,
+    };
+
+    try {
+      const updated = await updateMyAnimal(animalId, input, null, false);
+      setAnimals((current) => current.map((a) => (a.id === animalId ? updated : a)));
+      notify(`${animal.name} status updated to ${newStatus}.`);
+    } catch (cause) {
+      notify(cause instanceof AnimalDataError ? cause.message : 'We could not update the animal status. Try again.');
+    }
   };
 
   const handleStartAddAnimal = () => {
@@ -836,6 +1058,10 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
     setProfilePhone(profilePhone.trim());
     setPrimarySpecies(primarySpecies);
     setProfileBio(profileBio.trim());
+    setFarmAcreage(farmAcreage.trim());
+    setPaddockCount(paddockCount.trim());
+    setFarmingExperience(farmingExperience.trim());
+    setFarmDescription(farmDescription.trim());
     notify('Profile saved for this session.');
   };
 
@@ -847,22 +1073,42 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
   };
 
   const renderOverview = () => (
-    <>
+    <div className="flex flex-col">
+      <div className="order-1">
       <SectionHeading
         eyebrow="FARM OVERVIEW / LIVE HERD DATA"
         title={`Welcome back, ${displayName}.`}
-        description={`${farmLocation} · Here is what is happening across your herd today.`}
+        description={`${farmLocation} · Your herd at a glance`}
+        compactMobile
+        prominentMobile
         action={
-          <button
-            type="button"
-            onClick={handleStartAddAnimal}
-            className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#34D399] px-4 text-sm font-bold text-[#07150F] transition-colors hover:bg-[#6EE7B7]"
-          >
-            <Plus className="size-4" /> Add animal
-          </button>
+          <div className="flex flex-row items-stretch gap-2 max-[374px]:gap-1.5 sm:flex-col sm:items-stretch lg:flex-row lg:items-center">
+            <div role="group" aria-label="Farm weather forecast" className="flex min-h-14 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-[#22D3EE]/20 bg-gradient-to-r from-[#0F2924] via-[#111D18] to-[#102129] px-2.5 py-2 shadow-[0_8px_24px_rgba(34,211,238,0.07)] max-[374px]:min-h-12 max-[374px]:gap-1 max-[374px]:px-1.5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-[#22D3EE]/20 bg-[#22D3EE]/10 text-[#67E8F9] max-[374px]:size-7">
+                <CloudSun aria-hidden="true" className="size-5 max-[374px]:size-3.5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[9px] font-bold tracking-[0.1em] text-[#67E8F9] max-[424px]:text-[8px]">KERICHO<span className="max-[374px]:hidden"> · SAMPLE FORECAST</span></p>
+                <p className="truncate text-[11px] font-semibold text-[#E7EFEA] max-[424px]:text-[10px] max-[374px]:text-[9px]">Partly cloudy</p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-sm font-black tracking-tight text-[#F0F5F2]">24<span className="text-xs text-[#67E8F9]">°C</span></p>
+                <p className="text-[8px] font-semibold text-[#9AA9A0] max-[374px]:hidden">L 18° · H 27°</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleStartAddAnimal}
+              className="inline-flex min-h-11 shrink-0 self-center items-center gap-1.5 rounded-md bg-[#34D399] px-2.5 text-sm font-bold text-[#07150F] transition-colors hover:bg-[#6EE7B7] max-[374px]:min-h-10 max-[374px]:gap-1.5 max-[374px]:px-2 max-[374px]:text-[11px] sm:min-h-10 sm:px-4 sm:text-sm"
+            >
+              <Plus className="size-4 max-[374px]:size-3.5" /> Add animal
+            </button>
+          </div>
         }
       />
+      </div>
 
+      <div className="order-5 md:order-2">
       {animalsError && (
         <div
           role="alert"
@@ -879,32 +1125,58 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
         </div>
       )}
       {animalsLoading && <p role="status" className="mb-4 text-xs text-[#829189]">Loading animals from your account…</p>}
-
-      <section aria-label="Farm weather" className="mb-4 grid gap-3 rounded-lg border border-[#24372D] bg-[#111D18] p-4 sm:grid-cols-[auto_1fr_auto] sm:items-center sm:p-5">
-        <span className="flex size-11 items-center justify-center rounded-md bg-[#12342A] text-[#67E8F9]"><CloudSun aria-hidden="true" className="size-6" /></span>
-        <div>
-          <p className="text-[10px] font-bold tracking-[0.16em] text-[#67E8F9]">LOCAL WEATHER PREVIEW</p>
-          <p className="mt-1 text-sm font-semibold text-[#E7EFEA]">Partly cloudy in Kericho <span className="font-normal text-[#9AA9A0]">· sample conditions</span></p>
-        </div>
-        <div className="flex items-center gap-4 text-xs text-[#9AA9A0] sm:justify-end"><span className="text-xl font-bold text-[#F0F5F2]">24°C</span><span>Low 18° · High 27°<br />Humidity 62%</span></div>
-      </section>
-
-      <div className="mb-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <MetricCard label="My herd" value={String(animals.length)} detail="Saved animals in your account" icon={Beef} tone="green" />
-        <MetricCard label="Healthy" value={String(healthyCount)} detail="Current health status" icon={ShieldCheck} tone="green" />
-        <MetricCard label="Needs attention" value={String(attentionCount)} detail="Due or follow-up" icon={Activity} tone="amber" />
-        <MetricCard label="Milk today" value={milkToday ? `${milkToday} L` : '0 L'} detail={milkToday ? 'Production logged today' : 'No milk logged today'} icon={Milk} tone="cyan" />
       </div>
 
-      <SectionHeading eyebrow="FARM TOOLS" title="Quick actions" description="Pick up a common task without leaving your overview." />
-      <div className="mb-7 grid grid-cols-2 gap-5 sm:gap-8">
+      <section aria-label="Herd and milk summary" className="order-3 md:order-4 mb-7 rounded-xl border border-[#24372D] bg-[#111D18] p-2.5 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-[#829189]">Herd at a glance</p>
+            <p className="mt-0.5 flex items-baseline gap-1.5">
+              <strong className="text-lg font-black leading-none text-[#F0F5F2] sm:text-xl">{animals.length}</strong>
+              <span className="text-[9px] font-medium text-[#9AA9A0] sm:text-[10px]">animals tracked</span>
+            </p>
+          </div>
+          <div className="flex items-center gap-1 rounded-lg border border-[#22D3EE]/20 bg-[#22D3EE]/[0.06] px-1.5 py-1.5 sm:gap-2 sm:px-2.5">
+            <Milk aria-hidden="true" className="size-3.5 text-[#67E8F9] sm:size-4" />
+            <span className="text-[8px] font-bold uppercase tracking-wide text-[#9AA9A0] sm:text-[9px]">Milk today</span>
+            <strong className="text-xs font-black text-[#E7EFEA] sm:text-sm">{milkToday ? `${milkToday} L` : '0 L'}</strong>
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-wide text-[#829189]">
+          <span>Herd health</span>
+          <span>{animals.length ? `${Math.round(healthyPercent)}% healthy` : 'No herd data yet'}</span>
+        </div>
+        <div
+          role="img"
+          aria-label={`Herd health: ${healthyCount} healthy and ${attentionCount} needing attention out of ${animals.length} animals.`}
+          className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full bg-[#24372D]"
+        >
+          {animals.length > 0 && (
+            <>
+              <span aria-hidden="true" className="h-full bg-[#34D399] transition-[width]" style={{ width: `${healthyPercent}%` }} />
+              <span aria-hidden="true" className="h-full bg-[#FBBF24] transition-[width]" style={{ width: `${100 - healthyPercent}%` }} />
+            </>
+          )}
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-2 text-[10px]">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#AEBBB3]"><span aria-hidden="true" className="size-2 rounded-full bg-[#34D399]" />Healthy <strong className="text-[#E7EFEA]">{healthyCount}</strong></span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#AEBBB3]"><span aria-hidden="true" className="size-2 rounded-full bg-[#FBBF24]" />Needs attention <strong className="text-[#E7EFEA]">{attentionCount}</strong></span>
+        </div>
+      </section>
+
+      <section aria-label="Farm quick actions" className="order-2 md:order-5 mb-7">
+      <SectionHeading eyebrow="FARM TOOLS" title="Quick actions" description="Pick up a common task without leaving your overview." compactMobile />
+      <div className="grid grid-cols-2 gap-2 md:gap-5">
         <QuickAction
           icon={Stethoscope}
           title="Find a vet"
           note="Connect with licensed veterinary officers and livestock animal health practitioners in your county."
           highlights={['Verified vets', 'On-farm visits', 'Emergency advisory']}
           actionLabel="Find nearby vets"
+          mobileActionLabel="Find vets"
           tone="cyan"
+          compactOnMobile
           onClick={() => selectSection('vet')}
         />
         <QuickAction
@@ -913,7 +1185,9 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
           note="Explore low-interest livestock financing, input credit, seasonal loans, and financial planning tools."
           highlights={['Input loans', 'Flexible terms', 'Partner SACCOs']}
           actionLabel="Explore financing"
+          mobileActionLabel="Finance options"
           tone="blue"
+          compactOnMobile
           onClick={() => selectSection('finance')}
         />
         <QuickAction
@@ -922,7 +1196,9 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
           note="Source quality dairy meal, mineral salts, hay bales, and silage directly from certified agro-dealers."
           highlights={['High protein meal', 'Mineral licks', 'Bulk orders']}
           actionLabel="Shop livestock feed"
+          mobileActionLabel="Shop feed"
           tone="amber"
+          compactOnMobile
           onClick={() => {
             setMarketFilter('Feed');
             selectSection('marketplace');
@@ -934,7 +1210,9 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
           note="Equip your farm with portable milking machines, automated drinkers, churns, and chaff cutters."
           highlights={['Milking machines', 'Feed processing', 'Verified sellers']}
           actionLabel="Browse equipment"
+          mobileActionLabel="Browse gear"
           tone="blue"
+          compactOnMobile
           onClick={() => {
             setMarketFilter('Equipment');
             selectSection('marketplace');
@@ -946,7 +1224,9 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
           note="Protect your dairy cows, beef cattle, and small stock against diseases, drought, and accidental mortality."
           highlights={['Mortality cover', 'Fast claim review', 'Subsidized rates']}
           actionLabel="Get insurance cover"
+          mobileActionLabel="Get cover"
           tone="green"
+          compactOnMobile
           onClick={() => selectSection('finance')}
         />
         <QuickAction
@@ -955,32 +1235,35 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
           note="Reach thousands of livestock buyers across Kenya and sell your animals at fair, transparent market prices."
           highlights={['Direct buyer chat', 'Verified pedigree', 'Fast listing']}
           actionLabel="Post animal listing"
+          mobileActionLabel="List animal"
           tone="gold"
+          compactOnMobile
           onClick={() => setDialog({ kind: 'post-listing' })}
         />
       </div>
+      </section>
 
       <Panel
         title="Recent activity"
         icon={Activity}
-        className="mt-8"
+        className="order-6 mt-10 lg:mt-8"
         action={<span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#829189]">Live · from your herd</span>}
       >
         <RecentActivity animals={animals} milkRecords={milkRecords} medicineRecords={medicineRecords} />
       </Panel>
 
-      <div className="mt-5 flex items-start gap-4 rounded-lg border border-[#F3C96A]/30 bg-[#F3C96A]/[0.06] p-4 sm:items-center sm:p-6">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-[#E49B0F]/15 text-[#F3C96A]">
+      <div className="order-7 mt-4 flex items-center gap-3 rounded-lg border border-[#F3C96A]/30 bg-[#F3C96A]/[0.06] p-3 sm:mt-5 sm:gap-4 sm:p-6">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#E49B0F]/15 text-[#F3C96A] sm:size-11">
           <Sparkles aria-hidden="true" className="size-5" />
         </span>
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#F3C96A]">Pro Tip of the Day</p>
-          <p className="mt-1 text-sm leading-relaxed text-[#D9E3DD] sm:text-base">
+          <p className="mt-1 text-xs leading-snug text-[#D9E3DD] sm:text-base sm:leading-relaxed">
             Monitor your cows&apos; milk production daily to detect early signs of health issues. A sudden drop could indicate stress or illness.
           </p>
         </div>
       </div>
-    </>
+    </div>
   );
 
   const renderLivestock = () => (
@@ -1103,6 +1386,7 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
               onDelete={() => handleStartDelete(animal)}
               onAddMilk={() => handleOpenAddMilk(animal.id)}
               onAddMedicine={() => handleOpenAddMedicine(animal.id)}
+              onStatusChange={(status) => handleAnimalStatusChange(animal.id, status)}
             />
           ))}
         </div>
@@ -1114,47 +1398,183 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
 
   const renderMarketplace = () => {
     const activeTabClass = 'border-[#34D399]/50 bg-[#34D399]/10 text-[#6EE7B7]';
+    const publishedAgro = agroProducts.filter((p) => Boolean(p.publishedOnline));
+    const showAgroStore = storeSourceFilter === 'all' || storeSourceFilter === 'agro-store';
+    const showCommunity = storeSourceFilter === 'all' || storeSourceFilter === 'community';
+
+    // Filter by county & search first so cluster tallies reflect true, verified matching entries
+    const countyAndSearchMatchedAgro = publishedAgro.filter((product) => {
+      const shopCounty = product.shopCounty || agroShopPresence?.county || 'Bomet';
+      const matchesCounty = countyFilter === 'All counties' || shopCounty === countyFilter;
+      const query = marketSearch.toLowerCase();
+      const matchesText = `${product.name} ${product.supplier} ${product.category} ${product.description ?? ''} ${product.targetSpecies ?? ''} ${product.packSize ?? ''} ${shopCounty}`
+        .toLowerCase()
+        .includes(query);
+      return matchesCounty && matchesText;
+    });
+
+    const countyAndSearchMatchedCommunity = marketListings.filter((listing) => {
+      const matchesCounty = countyFilter === 'All counties' || listing.locationCounty === countyFilter;
+      const query = marketSearch.toLowerCase();
+      const matchesText = `${listing.title} ${listing.description ?? ''} ${listing.locationCounty} ${listing.category}`
+        .toLowerCase()
+        .includes(query);
+      return matchesCounty && matchesText;
+    });
+
+    // Systematic cluster tallies across all Marketplace categories
+    const clusterTallies = LISTING_CATEGORIES.map((cluster) => {
+      const agroInCluster = showAgroStore
+        ? countyAndSearchMatchedAgro.filter((p) => mapAgroCategoryToListingCategory(p.category) === cluster)
+        : [];
+      const communityInCluster = showCommunity
+        ? countyAndSearchMatchedCommunity.filter((l) => l.category === cluster)
+        : [];
+      const sortedAgro = [...agroInCluster].sort((a, b) => {
+        if (listingSort === 'price-asc') return a.sellPrice - b.sellPrice;
+        if (listingSort === 'price-desc') return b.sellPrice - a.sellPrice;
+        if (listingSort === 'newest') return new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime();
+        return 0;
+      });
+      const sortedCommunity = [...communityInCluster].sort((a, b) => {
+        if (listingSort === 'price-asc') return a.priceKsh - b.priceKsh;
+        if (listingSort === 'price-desc') return b.priceKsh - a.priceKsh;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+      const availableUnits = sortedAgro.reduce((sum, p) => sum + p.stock, 0);
+      return {
+        cluster,
+        agroItems: sortedAgro,
+        communityItems: sortedCommunity,
+        totalCount: sortedAgro.length + sortedCommunity.length,
+        availableUnits,
+      };
+    });
+
+    const tallyByCluster = new Map(clusterTallies.map((c) => [c.cluster, c]));
+    const visibleClusters = clusterTallies.filter(
+      (c) => (marketFilter === 'All' || c.cluster === marketFilter) && c.totalCount > 0,
+    );
+
+    const visibleAgroProducts = showAgroStore
+      ? countyAndSearchMatchedAgro
+          .filter((product) => marketFilter === 'All' || mapAgroCategoryToListingCategory(product.category) === marketFilter)
+          .sort((a, b) => {
+            if (listingSort === 'price-asc') return a.sellPrice - b.sellPrice;
+            if (listingSort === 'price-desc') return b.sellPrice - a.sellPrice;
+            if (listingSort === 'newest') return new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime();
+            return 0;
+          })
+      : [];
+    const filteredCommunityListings = visibleClusters.flatMap((c) => c.communityItems);
+
+    const totalVisibleCount = visibleAgroProducts.length + filteredCommunityListings.length;
+    const totalAllClustersCount = clusterTallies.reduce((sum, c) => sum + c.totalCount, 0);
+
     return (
       <>
         <SectionHeading
-          eyebrow="FARM / MARKETPLACE"
-          title="Marketplace"
-          description="Buy and sell livestock, feed, equipment, produce, and services with farmers across Kenya."
+          eyebrow="FARM / MARKETPLACE & VERIFIED AGRO-CHEMIST PRODUCTS"
+          title="Marketplace & Online Agro-Vet Store"
+          description="Browse a randomized, image-forward grid of verified Agro-Chemist products and farmer listings. Filter by category, county, or search to find what your farm needs."
           action={
-            <button
-              type="button"
-              onClick={() => setDialog({ kind: 'post-listing' })}
-              className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-[#F59E0B]/30 bg-gradient-to-r from-[#2A1F0D] to-[#111D18] py-1 pl-1 pr-4 text-sm font-semibold text-[#FCD34D] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_12px_rgba(245,158,11,0.16)] transition-all hover:-translate-y-0.5 hover:border-[#F59E0B]/60 hover:from-[#33270F]"
-            >
-              <span className="flex size-8 items-center justify-center rounded-full bg-[#F59E0B]/15 ring-1 ring-[#F59E0B]/30 transition-colors group-hover:bg-[#F59E0B]/25">
-                <Plus className="size-4" />
-              </span>
-              Post a listing
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="group inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[#22D3EE]/40 bg-gradient-to-r from-[#0D252C] to-[#111D18] py-1 pl-1 pr-4 text-sm font-semibold text-[#67E8F9] shadow-[0_4px_12px_rgba(34,211,238,0.14)] transition-all hover:-translate-y-0.5 hover:border-[#22D3EE]/70">
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      setDialog({ kind: 'post-listing', initialImageFile: file });
+                    }
+                    e.target.value = '';
+                  }}
+                />
+                <span className="flex size-8 items-center justify-center rounded-full bg-[#22D3EE]/15 ring-1 ring-[#22D3EE]/35 transition-colors group-hover:bg-[#22D3EE]/25">
+                  <Camera className="size-4 text-[#67E8F9]" />
+                </span>
+                📸 Upload Photo to Auto-Detect
+              </label>
+              <button
+                type="button"
+                onClick={() => setDialog({ kind: 'post-listing' })}
+                className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-[#F59E0B]/30 bg-gradient-to-r from-[#2A1F0D] to-[#111D18] py-1 pl-1 pr-4 text-sm font-semibold text-[#FCD34D] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_12px_rgba(245,158,11,0.16)] transition-all hover:-translate-y-0.5 hover:border-[#F59E0B]/60 hover:from-[#33270F]"
+              >
+                <span className="flex size-8 items-center justify-center rounded-full bg-[#F59E0B]/15 ring-1 ring-[#F59E0B]/30 transition-colors group-hover:bg-[#F59E0B]/25">
+                  <Plus className="size-4" />
+                </span>
+                Post a listing
+              </button>
+            </div>
           }
         />
 
-        {marketError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {([
+                { id: 'all', label: `All Verified Entries (${countyAndSearchMatchedAgro.length + countyAndSearchMatchedCommunity.length})` },
+                { id: 'agro-store', label: `🧪 Verified Agro-Chemist Store (${countyAndSearchMatchedAgro.length})` },
+                { id: 'community', label: `🌾 Farmer Community Listings (${countyAndSearchMatchedCommunity.length})` },
+              ] as const).map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setStoreSourceFilter(pill.id)}
+                  className={`rounded-md border px-3 py-1.5 text-xs font-bold transition-colors ${
+                    storeSourceFilter === pill.id
+                      ? 'border-[#34D399] bg-[#34D399]/15 text-[#6EE7B7]'
+                      : 'border-[#24372D] bg-[#0B1511] text-[#9AA9A0] hover:text-white'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+        </div>
+
+        {marketError && storeSourceFilter === 'community' && (
           <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-[#E49B0F]/30 bg-[#E49B0F]/[0.06] p-3 text-xs text-[#F3C96A]">
             <span className="inline-flex items-center gap-2"><CircleHelp className="size-4 shrink-0" /> {marketError}</span>
             <button type="button" onClick={() => setMarketLoadAttempt((attempt) => attempt + 1)} className="font-bold underline underline-offset-4">Retry</button>
           </div>
         )}
 
-        <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Marketplace categories">
-          {marketTabs.map(tab => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              aria-selected={marketFilter === tab}
-              onClick={() => setMarketFilter(tab)}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors ${marketFilter === tab ? activeTabClass : 'border-[#24372D] bg-[#111D18] text-[#9AA9A0] hover:text-white'}`}
-            >
-              {tab !== 'All' && <span className="text-[#718178]">{listingCategoryIcon(tab as ListingCategory)}</span>}
-              {tab}
-            </button>
-          ))}
+        {/* Systematic Category Cluster Tabs with Live Verified Tallies */}
+        <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Marketplace category clusters">
+          {marketTabs.map((tab) => {
+            const count =
+              tab === 'All'
+                ? totalAllClustersCount
+                : (tallyByCluster.get(tab as ListingCategory)?.totalCount ?? 0);
+            return (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={marketFilter === tab}
+                onClick={() => setMarketFilter(tab)}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors ${
+                  marketFilter === tab
+                    ? activeTabClass
+                    : 'border-[#24372D] bg-[#111D18] text-[#9AA9A0] hover:text-white'
+                }`}
+              >
+                {tab !== 'All' && <span className="text-[#718178]">{listingCategoryIcon(tab as ListingCategory)}</span>}
+                <span>{tab}</span>
+                <span
+                  className={`ml-0.5 rounded-full px-1.5 py-0.2 font-mono text-[10px] font-bold ${
+                    count > 0
+                      ? 'bg-[#34D399]/20 text-[#6EE7B7]'
+                      : 'bg-[#1F3429] text-[#718178]'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="mb-4 grid gap-3 rounded-lg border border-[#24372D] bg-[#111D18] p-3 sm:grid-cols-[1fr_auto_auto]">
@@ -1164,7 +1584,7 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
             <input
               value={marketSearch}
               onChange={(event) => setMarketSearch(event.target.value)}
-              placeholder="Search livestock, feed, machines…"
+              placeholder="Search agro-vet medicines, feeds, supplements, dosage, or community listings…"
               className="h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] pl-9 pr-3 text-sm text-[#E7EFEA] outline-none focus:border-[#34D399]"
             />
           </label>
@@ -1186,6 +1606,7 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
               onChange={(event) => setListingSort(event.target.value as ListingSort)}
               className="h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm text-[#E7EFEA] outline-none focus:border-[#34D399]"
             >
+              <option value="random">Random order</option>
               <option value="newest">Newest first</option>
               <option value="price-asc">Price: low to high</option>
               <option value="price-desc">Price: high to low</option>
@@ -1194,15 +1615,21 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
         </div>
 
         <div className="mb-4 flex items-center justify-between text-xs text-[#829189]">
-          <span>{marketLoading ? 'Loading listings…' : `${visibleListings.length} active listing${visibleListings.length === 1 ? '' : 's'}`}</span>
-          <span className="inline-flex items-center gap-1"><Filter className="size-3" /> {marketFilter}</span>
+          <span>
+            {marketLoading ? 'Syncing community listings · ' : ''}Tallied {totalVisibleCount} verified item{totalVisibleCount === 1 ? '' : 's'} across {visibleClusters.length} active cluster{visibleClusters.length === 1 ? '' : 's'} ({visibleAgroProducts.length} Agro-Chemist · {filteredCommunityListings.length} Farmer Community)
+          </span>
+          <span className="inline-flex items-center gap-1"><Filter className="size-3" /> Cluster: {marketFilter}</span>
         </div>
 
-        {marketLoading ? (
-          <p className="text-xs text-[#829189]">Fetching the latest listings…</p>
-        ) : visibleListings.length ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {visibleListings.map(listing => (
+        {visibleClusters.length > 0 ? (
+          <div className="grid grid-cols-2 gap-3">
+            {visibleAgroProducts.map((product) => (
+              <AgroStoreProductCard
+                key={`agro-${product.id}`}
+                product={product}
+              />
+            ))}
+            {filteredCommunityListings.map((listing) => (
               <ListingCard
                 key={listing.id}
                 listing={listing}
@@ -1211,12 +1638,145 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
             ))}
           </div>
         ) : (
-          <EmptyState title="No listings found" note="Try a different category, county, or search — or post the first listing." />
+          <div className="rounded-xl border border-[#24372D] bg-[#111D18] p-8 text-center">
+            <p className="text-base font-bold text-[#F0F5F2]">No Agro-Chemist products or listings match this filter yet</p>
+            <p className="mx-auto mt-1.5 max-w-xl text-xs text-[#829189]">
+              When an Agro-Chemist uploads or publishes a product on the{' '}
+              <Link href="/dashboard/agro-chemist" className="font-bold text-[#34D399] underline underline-offset-4">
+                Agro-Chemist Dashboard
+              </Link>
+              , it appears here automatically in real time for online purchase.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+              <Link
+                href="/dashboard/agro-chemist"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#34D399] px-4 py-2 text-xs font-extrabold text-[#07150F]"
+              >
+                🧪 Upload Product in Agro-Chemist Shop <ArrowRight className="size-3.5" />
+              </Link>
+              {marketFilter !== 'All' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMarketFilter('All');
+                    setCountyFilter('All counties');
+                    setMarketSearch('');
+                  }}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#2A4033] px-4 py-2 text-xs font-semibold text-[#C4D0C9]"
+                >
+                  Reset filters
+                </button>
+              )}
+            </div>
+          </div>
         )}
+
+        {/* My Online Agro-Vet Orders & Live Fulfilment Tracker */}
+        <div className="mt-8 rounded-xl border border-[#24372D] bg-[#111D18] p-4 sm:p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#34D399]">LIVE ORDER FULFILMENT &amp; ORDER RECEIPTS</p>
+              <h2 className="mt-0.5 text-base font-extrabold text-[#F0F5F2]">
+                📦 My Online Agro-Vet Orders ({onlineOrders.length})
+              </h2>
+              <p className="text-xs text-[#829189]">
+                Real-time dispatch status from the Agro-Chemist shop. Log delivered medicines straight into your herd health records in one click.
+              </p>
+            </div>
+          </div>
+
+          {onlineOrders.length > 0 ? (
+            <div className="space-y-3">
+              {onlineOrders.map((order) => {
+                const steps: Array<'Pending' | 'Packed' | 'Dispatched' | 'Delivered'> = [
+                  'Pending',
+                  'Packed',
+                  'Dispatched',
+                  'Delivered',
+                ];
+                const stepIdx = steps.indexOf(order.status);
+                return (
+                  <div
+                    key={order.id}
+                    className="rounded-lg border border-[#2A4033] bg-[#0B1511] p-4 transition-colors hover:border-[#34D399]/40"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-black text-[#6EE7B7]">{order.id}</span>
+                          <span className="rounded-full border border-[#34D399]/30 bg-[#34D399]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#6EE7B7]">
+                            {order.status}
+                          </span>
+                          <span className="rounded-full border border-[#24372D] bg-[#111D18] px-2.5 py-0.5 text-[10px] font-semibold text-[#C4D0C9]">
+                            {order.paymentMethod} {order.mpesaCode ? `· ${order.mpesaCode}` : ''}
+                          </span>
+                          <span className="font-mono text-[10px] text-[#FCD34D]">Tax invoice: {order.etimsRef || 'Pending KRA setup'}</span>
+                        </div>
+                        <p className="mt-1.5 text-xs font-bold text-[#F0F5F2]">
+                          {order.items.map((it) => `${it.qty}× ${it.productName}`).join(' + ')}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#829189]">
+                          {order.shopName} · {order.fulfilment === 'delivery' ? `🚚 Farm Delivery to ${order.deliveryAddress}` : '🏪 Shop Pickup'} · Ordered {order.dateIso}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="text-right mr-2">
+                          <p className="text-[10px] text-[#829189]">Order Total</p>
+                          <p className="font-mono text-sm font-black text-[#F0F5F2]">{formatKsh(order.total)}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveOrderReceipt(order)}
+                          className="rounded-md border border-[#2A4033] bg-[#111D18] px-3 py-1.5 text-[11px] font-bold text-[#6EE7B7] hover:border-[#34D399]"
+                        >
+                          🧾 Order Receipt
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAddMedicine()}
+                          className="rounded-md border border-[#FB7185]/35 bg-[#FB7185]/10 px-3 py-1.5 text-[11px] font-bold text-[#FDA4AF] hover:bg-[#FB7185]/20"
+                        >
+                          💉 Log to Livestock Health
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 4-Stage Fulfilment Progress Bar */}
+                    <div className="mt-3 grid grid-cols-4 gap-2 pt-2 border-t border-[#1F3429]">
+                      {steps.map((st, idx) => {
+                        const done = idx <= stepIdx;
+                        return (
+                          <div key={st} className="flex items-center gap-1.5">
+                            <span
+                              className={`flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] font-black ${
+                                done ? 'bg-[#34D399] text-[#07150F]' : 'bg-[#1F3429] text-[#718178]'
+                              }`}
+                            >
+                              {done ? '✓' : idx + 1}
+                            </span>
+                            <span className={`text-[10px] font-bold ${done ? 'text-[#6EE7B7]' : 'text-[#718178]'}`}>
+                              {st}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState
+              title="No online Agro-Vet orders yet"
+              note="Use a product card above to call the Agro-Chemist shop directly and discuss your order."
+            />
+          )}
+        </div>
 
         <div className="mt-8">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-sm font-bold text-[#E7EFEA]">My listings</h2>
+            <h2 className="text-sm font-bold text-[#E7EFEA]">My community listings</h2>
             <span className="rounded-full border border-[#24372D] bg-[#111D18] px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-[#718178]">{myListings.length}</span>
           </div>
           {myListings.length ? (
@@ -1243,7 +1803,7 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
               </div>
             </div>
           ) : (
-            <EmptyState title="You have no listings yet" note="Post your first listing and reach farmers across Kenya." />
+            <EmptyState title="You have no community listings yet" note="Post your first listing and reach farmers across Kenya." />
           )}
         </div>
       </>
@@ -1252,9 +1812,41 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
 
   const renderVet = () => (
     <>
-      <SectionHeading eyebrow="SERVICES / VETERINARY" title="Vet & advisory" description="Explore sample veterinary providers. Booking requests are preview-only." />
-      <div className="mb-5 flex items-start gap-3 rounded-md border border-[#67E8F9]/20 bg-[#67E8F9]/5 p-4 text-sm text-[#B8C5BE]"><Stethoscope className="mt-0.5 size-4 shrink-0 text-[#67E8F9]" /><p>Choose a provider to prepare an appointment request. Live scheduling will connect when services are configured.</p></div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{providers.map(provider => <ProviderCard key={provider.name} provider={provider} onBook={() => setDialog({ kind: 'book-vet', provider: provider.name })} />)}</div>
+      <SectionHeading
+        eyebrow="SERVICES / VETERINARY"
+        title="Vet & advisory"
+        description="Find veterinarians who have published their current availability."
+        action={
+          <button
+            type="button"
+            onClick={() => setVeterinarianLoadAttempt((attempt) => attempt + 1)}
+            disabled={veterinariansLoading}
+            className="min-h-9 rounded-md border border-[#2A4033] px-3 text-xs font-semibold text-[#D4DED8] hover:border-[#67E8F9]/50 disabled:cursor-wait disabled:opacity-60"
+          >
+            {veterinariansLoading ? 'Refreshing…' : 'Refresh'}
+          </button>
+        }
+      />
+      {veterinariansError ? (
+        <div role="alert" className="rounded-md border border-[#FB7185]/25 bg-[#FB7185]/5 p-4 text-sm text-[#FDA4AF]">
+          {veterinariansError}
+        </div>
+      ) : veterinariansLoading ? (
+        <div role="status" className="rounded-lg border border-[#24372D] bg-[#111D18] p-5 text-sm text-[#9AA9A0]">
+          Loading available veterinarians…
+        </div>
+      ) : veterinarians.length ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {veterinarians.map((veterinarian) => (
+            <ProviderCard key={veterinarian.ownerId} provider={veterinarian} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          title="No veterinarians are currently listed"
+          note="Vets will appear here after they complete their practice profile and turn on availability."
+        />
+      )}
     </>
   );
 
@@ -1643,9 +2235,22 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
       { filled: farmLocation.trim().length > 0 && farmLocation !== 'Location not set', label: 'County / location' },
       { filled: primarySpecies.trim().length > 0, label: 'Primary livestock' },
       { filled: profileBio.trim().length > 0, label: 'About your farm' },
+      { filled: !!profilePhoto, label: 'Profile photo' },
+      { filled: farmAcreage.trim().length > 0, label: farmType === 'Ranch' ? 'Ranch acreage' : 'Plot size' },
+      { filled: farmingExperience.trim().length > 0, label: 'Farming experience' },
     ];
     const profileCompletion = Math.round((profileFields.filter(field => field.filled).length / profileFields.length) * 100);
     const nextMissing = profileFields.find(field => !field.filled)?.label;
+
+    const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        if (typeof ev.target?.result === 'string') setProfilePhoto(ev.target.result);
+      };
+      reader.readAsDataURL(file);
+    };
 
     return (
       <>
@@ -1667,9 +2272,18 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-4">
               <div className="relative shrink-0">
-                <div className="flex size-20 items-center justify-center rounded-full bg-gradient-to-br from-[#34D399] to-[#0E9F6E] text-2xl font-black text-[#07150F] shadow-lg shadow-[#34D399]/20 ring-4 ring-[#34D399]/15 sm:size-24 sm:text-3xl">
-                  {initials}
-                </div>
+                <label htmlFor="profile-photo-hero" className="group relative block cursor-pointer">
+                  <div className="flex size-20 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#34D399] to-[#0E9F6E] text-2xl font-black text-[#07150F] shadow-lg shadow-[#34D399]/20 ring-4 ring-[#34D399]/15 sm:size-24 sm:text-3xl">
+                    {profilePhoto
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src={profilePhoto} alt="Profile photo" className="size-full object-cover" />
+                      : initials}
+                  </div>
+                  <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+                    <Camera className="size-6 text-white drop-shadow" />
+                  </div>
+                  <input id="profile-photo-hero" type="file" accept="image/*" className="sr-only" onChange={handlePhotoChange} />
+                </label>
                 <span className="absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full border-2 border-[#0E2019] bg-[#34D399] text-[#07150F]">
                   <Check className="size-3.5" />
                 </span>
@@ -1679,6 +2293,11 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
                   <h2 className="truncate text-xl font-bold text-[#F0F5F2] sm:text-2xl">{displayName}</h2>
                   <span className="inline-flex items-center gap-1 rounded-full border border-[#34D399]/30 bg-[#34D399]/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#6EE7B7]">
                     <ShieldCheck className="size-3" /> Verified
+                  </span>
+                  {/* Farm type badge */}
+                  <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${farmType === 'Ranch' ? 'border-[#F3C96A]/30 bg-[#F3C96A]/10 text-[#F3C96A]' : 'border-[#67E8F9]/30 bg-[#67E8F9]/10 text-[#67E8F9]'}`}>
+                    {farmType === 'Ranch' ? <Warehouse className="size-3" /> : <Home className="size-3" />}
+                    {farmType}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#9AA9A0]">
@@ -2038,6 +2657,8 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
       return (
         <PostListingDialog
           defaultCounty={farmLocation === 'Location not set' ? 'Kericho' : farmLocation}
+          initialImageFile={dialog.initialImageFile}
+          existingListings={[...myListings, ...marketListings]}
           onClose={close}
           onCreated={handleListingCreated}
         />
@@ -2075,102 +2696,84 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
       );
     }
 
-    const title = `Book ${dialog.provider}`;
-
-    const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      close();
-      notify('Request saved in this preview.');
-    };
-
-    return (
-      <div
-        className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) close();
-        }}
-      >
-        <section
-          role="dialog"
-          aria-modal="true"
-          aria-label={title}
-          className="w-full max-w-lg rounded-lg border border-[#2A4033] bg-[#111D18] p-5 shadow-2xl sm:p-6"
-        >
-          <div className="mb-5 flex items-start justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-bold tracking-[0.16em] text-[#34D399]">FARM PREVIEW</p>
-              <h2 className="mt-1 text-xl font-bold text-[#F0F5F2]">{title}</h2>
-            </div>
-            <button
-              onClick={close}
-              type="button"
-              aria-label="Close dialog"
-              className="flex size-9 items-center justify-center rounded-md border border-[#2A4033] text-[#9AA9A0] hover:text-white"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-
-          <form onSubmit={onSubmit} className="space-y-4">
-            <Field label="Preferred date" name="date" type="date" required defaultValue={dateToday} />
-            <label className="block text-xs font-semibold text-[#C4D0C9]">
-              What do you need help with?
-              <textarea
-                name="details"
-                rows={3}
-                className="mt-2 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 py-2 text-sm text-white outline-none focus:border-[#34D399]"
-                placeholder="Briefly describe the concern"
-              />
-            </label>
-
-            <div className="flex justify-end gap-2 border-t border-[#24372D] pt-4">
-              <button
-                type="button"
-                onClick={close}
-                className="min-h-10 rounded-md border border-[#2A4033] px-4 text-xs font-semibold text-[#C4D0C9]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="min-h-10 rounded-md bg-[#34D399] px-4 text-xs font-bold text-[#07150F]"
-              >
-                Save in preview
-              </button>
-            </div>
-            <p className="text-[10px] leading-relaxed text-[#829189]">
-              Preview only — this change is not yet saved to a live account.
-            </p>
-          </form>
-        </section>
-      </div>
-    );
+    return null;
   };
 
   return (
     <div className="min-h-dvh bg-[#0A1410] text-[#F0F5F2]">
-      {sidebarOpen && <button type="button" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-black/65 lg:hidden" />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col overflow-y-auto border-r border-[#1F3429] bg-[#09140F] transition-transform lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside id="farmer-dashboard-navigation" className="fixed inset-y-0 left-0 z-50 hidden w-[264px] flex-col overflow-y-auto border-r border-[#1F3429] bg-[#09140F] lg:flex">
         <Link href="/dashboard/farmer" className="flex items-center gap-3 border-b border-white/[0.07] px-5 py-4">
           <span className="flex size-10 items-center justify-center rounded-full bg-[#FFF1C7] ring-1 ring-[#E49B0F]/70"><Image src={logo} alt="" className="size-9 object-contain" /></span>
           <span className="text-base font-extrabold text-white">Olerai<span className="text-[#34D399]">Ranchly</span><span className="mt-1 block text-[9px] font-semibold tracking-[0.16em] text-[#7A8A82]">FARMER WORKSPACE</span></span>
         </Link>
-        <div className="px-3 pt-4"><Link href="/portal#workspaces" className="flex items-center gap-3 rounded-md border border-[#34D399]/20 bg-[#34D399]/[0.07] p-3 transition-colors hover:bg-[#34D399]/[0.12]"><span className="flex size-9 items-center justify-center rounded-md bg-[#34D399]/15 text-[#6EE7B7]"><Beef className="size-4" /></span><span className="min-w-0 flex-1"><span className="block text-[9px] font-bold uppercase tracking-[0.14em] text-[#7A8A82]">Active role</span><span className="block text-sm font-bold text-[#E7EFEA]">Farmer</span></span><ChevronDown className="size-4 text-[#7A8A82]" /></Link></div>
+        <RoleSwitcher activeRole="farmer" />
         <nav aria-label="Farmer dashboard" className="flex-1 px-3 py-4">{navigation.map(group => <div key={group.group} className="mb-4"><p className="px-3 pb-2 text-[9px] font-bold uppercase tracking-[0.18em] text-[#596A60]">{group.group}</p><div className="space-y-1">{group.items.map(item => <button key={item.id} type="button" onClick={() => selectSection(item.id)} aria-current={activeSection === item.id ? 'page' : undefined} className={`group flex min-h-10 w-full items-center gap-3 border-l-2 px-3 text-left text-xs font-semibold transition-colors ${activeSection === item.id ? 'border-[#34D399] bg-[#34D399]/10 text-white' : 'border-transparent text-[#9AA9A0] hover:bg-white/[0.04] hover:text-white'}`}><item.icon aria-hidden="true" className={`size-4 ${activeSection === item.id ? 'text-[#34D399]' : 'text-[#7A8A82] group-hover:text-white'}`} /><span className="flex-1">{item.label}</span>{item.id === 'livestock' && <span className="rounded-full bg-[#34D399]/15 px-2 py-0.5 text-[9px] font-bold text-[#6EE7B7]">{animals.length}</span>}</button>)}</div></div>)}</nav>
         <div className="border-t border-white/[0.07] p-3"><div className="mb-2 flex items-center gap-2 rounded-md border border-[#34D399]/20 bg-[#34D399]/[0.06] px-3 py-2 text-[10px] font-bold text-[#6EE7B7]"><ShieldCheck className="size-3.5" /> Secure account</div><div className="truncate px-2 pb-2 text-[10px] text-[#829189]">{email}</div><button type="button" onClick={handleLogout} className="flex min-h-10 w-full items-center gap-3 rounded-md border border-[#2A4033] px-3 text-xs font-semibold text-[#C4D0C9] hover:border-[#FB7185]/40 hover:text-[#FDA4AF]"><LogOut className="size-4" /> Sign out</button></div>
       </aside>
 
       <div className="min-h-dvh min-w-0 lg:pl-[264px]">
-        <header className="sticky top-0 z-30 flex min-h-[64px] items-center gap-3 border-b border-[#1F3429] bg-[#0D1913]/95 px-3 backdrop-blur sm:px-5 lg:px-7">
-          <button type="button" aria-label="Open navigation" onClick={() => setSidebarOpen(true)} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-[#24372D] text-[#C4D0C9] hover:text-white lg:hidden"><Menu className="size-4" /></button>
+        <header className="sticky top-0 z-30 flex min-h-14 items-center gap-3 border-b border-[#1F3429] bg-[#0D1913]/95 px-3 backdrop-blur sm:min-h-[64px] sm:px-5 lg:px-7">
           <div className={`${mobileSearchOpen ? 'flex' : 'hidden'} relative min-w-0 flex-1 md:flex`}><Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#718178]" /><input value={search} onChange={event => setSearch(event.target.value)} onKeyDown={handleSearchKeyDown} placeholder="Search herd, listings, services…" className="h-10 w-full rounded-md border border-[#24372D] bg-[#111D18] pl-9 pr-3 text-xs text-[#E7EFEA] outline-none placeholder:text-[#718178] focus:border-[#34D399]" /></div>
           <button type="button" aria-label="Toggle search" onClick={() => setMobileSearchOpen(value => !value)} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-[#24372D] text-[#C4D0C9] hover:text-white md:hidden"><Search className="size-4" /></button>
           <div className="hidden items-center gap-2 rounded-md border border-[#24372D] bg-[#111D18] px-3 py-2 text-[10px] text-[#AAB7AF] sm:flex"><CloudSun className="size-4 text-[#67E8F9]" /><span><strong className="text-[#E7EFEA]">24°C</strong> · Kericho</span></div>
-          <div className="ml-auto flex shrink-0 items-center gap-2"><button type="button" onClick={() => notify('Messages will connect when the community service is configured.')} aria-label="Messages" className="relative flex size-9 items-center justify-center rounded-md border border-[#24372D] bg-[#111D18] text-[#9AA9A0] hover:text-white"><MessageCircle className="size-4" /><span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-[#F97362] px-1 text-center text-[9px] font-bold text-white">3</span></button><button type="button" onClick={() => notify('You are all caught up on sample notifications.')} aria-label="Notifications" className="relative flex size-9 items-center justify-center rounded-md border border-[#24372D] bg-[#111D18] text-[#9AA9A0] hover:text-white"><Bell className="size-4" /><span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-[#F97362] px-1 text-center text-[9px] font-bold text-white">4</span></button><button type="button" onClick={() => selectSection('profile')} aria-label="Open profile" className="flex size-9 items-center justify-center rounded-md bg-gradient-to-br from-[#34D399] to-[#F3C96A] text-xs font-black text-[#0A1410]">{displayName.slice(0, 2).toUpperCase()}</button></div>
+          <div className="ml-auto flex shrink-0 items-center gap-2"><button type="button" onClick={() => notify('Messages will connect when the community service is configured.')} aria-label="Messages" className="relative flex size-9 items-center justify-center rounded-md border border-[#24372D] bg-[#111D18] text-[#9AA9A0] hover:text-white"><MessageCircle className="size-4" /><span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-[#F97362] px-1 text-center text-[9px] font-bold text-white">3</span></button><button type="button" onClick={() => notify('You are all caught up on sample notifications.')} aria-label="Notifications" className="relative flex size-9 items-center justify-center rounded-md border border-[#24372D] bg-[#111D18] text-[#9AA9A0] hover:text-white"><Bell className="size-4" /><span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-[#F97362] px-1 text-center text-[9px] font-bold text-white">4</span></button><label
+                htmlFor="header-photo-input"
+                className="group relative flex size-9 cursor-pointer items-center justify-center overflow-hidden rounded-md bg-gradient-to-br from-[#34D399] to-[#F3C96A] text-xs font-black text-[#0A1410]"
+                title="Change profile photo"
+                onClick={() => selectSection('profile')}
+              >
+                {profilePhoto
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={profilePhoto} alt="Profile" className="size-full object-cover" />
+                  : displayName.slice(0, 2).toUpperCase()}
+                <span className="absolute inset-0 flex items-center justify-center rounded-md bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+                  <Camera className="size-3.5 text-white" />
+                </span>
+                <input
+                  id="header-photo-input"
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                      if (typeof ev.target?.result === 'string') setProfilePhoto(ev.target.result);
+                    };
+                    reader.readAsDataURL(file);
+                    e.target.value = '';
+                  }}
+                />
+              </label></div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1500px] min-w-0 px-3 py-5 sm:px-5 sm:py-6 lg:px-7 lg:py-8">
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-md border border-[#F3C96A]/20 bg-[#F3C96A]/[0.06] px-3 py-2 text-[10px] text-[#C4D0C9]"><span className="flex items-center gap-2"><Sparkles className="size-3.5 text-[#F3C96A]" /> Account dashboard</span><span className="hidden sm:inline">Animal records save to your account; other preview panels are not connected yet.</span></div>
+        <div className="flex min-w-0 items-start">
+          <nav aria-label="Farmer dashboard pages" className="mt-2 w-14 shrink-0 border-r border-[#1F3429] px-1 py-2 lg:hidden">
+            <div className="mb-1">
+              <RoleSwitcher activeRole="farmer" compact />
+            </div>
+            <div className="flex flex-col gap-1">
+              {navigation.flatMap(group => group.items).map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => selectSection(item.id)}
+                  aria-label={item.label}
+                  aria-current={activeSection === item.id ? 'page' : undefined}
+                  title={item.label}
+                  className={`flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-md border px-0.5 py-1 text-center text-[9px] font-semibold leading-tight transition-colors ${activeSection === item.id ? 'border-[#34D399]/35 bg-[#34D399]/10 text-white' : 'border-transparent text-[#9AA9A0] hover:border-[#24372D] hover:bg-white/[0.04] hover:text-white'}`}
+                >
+                  <item.icon aria-hidden="true" className={`size-4 shrink-0 ${activeSection === item.id ? 'text-[#34D399]' : 'text-[#7A8A82]'}`} />
+                  <span className="w-full break-words">{item.label}</span>
+                  {item.id === 'livestock' && <span className="sr-only">{animals.length} animals</span>}
+                </button>
+              ))}
+            </div>
+          </nav>
+
+          <main className="my-2 ml-1 mr-1 min-w-0 flex-1">
+          <div className="mb-4 hidden items-center justify-between gap-3 rounded-md border border-[#F3C96A]/20 bg-[#F3C96A]/[0.06] px-3 py-2 text-[10px] text-[#C4D0C9] sm:flex"><span className="flex items-center gap-2"><Sparkles className="size-3.5 text-[#F3C96A]" /> Account dashboard</span><span className="hidden sm:inline">Animal records save to your account; other preview panels are not connected yet.</span></div>
           {activeSection === 'overview' && renderOverview()}
           {activeSection === 'livestock' && renderLivestock()}
           {activeSection === 'marketplace' && renderMarketplace()}
@@ -2181,7 +2784,8 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
           {activeSection === 'profile' && renderProfile()}
           {activeSection === 'settings' && renderSettings()}
           <footer className="mt-10 flex flex-col justify-between gap-2 border-t border-[#1F3429] pt-4 text-[10px] text-[#718178] sm:flex-row"><span>Olerai Ranchly · Farmer workspace</span><span>Sample data · Connected services require setup</span></footer>
-        </main>
+          </main>
+        </div>
       </div>
 
       {addAnimalOpen && (
@@ -2195,6 +2799,30 @@ export default function FarmerDashboard({ email }: FarmerDashboardProps) {
         />
       )}
       {renderDialog()}
+      {checkoutOpen && (
+        <AgroOnlineCheckoutModal
+          products={agroProducts}
+          cart={agroCart}
+          farmerName={displayName}
+          farmerEmail={email}
+          farmerPhone={profilePhone}
+          defaultCounty={farmLocation.replace(' County', '') || 'Other'}
+          defaultAddress={`${farmName || 'Farm'}, ${farmLocation}`}
+          onChangeQty={(productId, qty, maxStock) => setAgroCartQty(productId, qty, maxStock)}
+          onClose={() => setCheckoutOpen(false)}
+          onOrderPlaced={handleOnlineOrderPlaced}
+        />
+      )}
+      {activeOrderReceipt && (
+        <OnlineOrderReceiptModal
+          order={activeOrderReceipt}
+          onClose={() => setActiveOrderReceipt(null)}
+          onLogMedicine={() => {
+            setActiveOrderReceipt(null);
+            handleOpenAddMedicine();
+          }}
+        />
+      )}
       {toast && <div role="status" aria-live="polite" className="fixed bottom-5 left-1/2 z-[100] flex -translate-x-1/2 items-center gap-2 rounded-md border border-[#34D399]/30 bg-[#10231A] px-4 py-3 text-xs font-semibold text-[#E7EFEA] shadow-2xl"><Check className="size-4 text-[#34D399]" />{toast}</div>}
     </div>
   );
@@ -2211,16 +2839,20 @@ function QuickAction({
   note,
   highlights,
   actionLabel,
+  mobileActionLabel,
   tone,
   onClick,
+  compactOnMobile = false,
 }: {
   icon: LucideIcon;
   title: string;
   note: string;
   highlights?: string[];
   actionLabel: string;
+  mobileActionLabel?: string;
   tone: 'green' | 'amber' | 'cyan' | 'blue' | 'gold';
   onClick: () => void;
+  compactOnMobile?: boolean;
 }) {
   const color = {
     green: 'bg-[#34D399]/10 text-[#6EE7B7] border-[#34D399]/25 group-hover:bg-[#34D399]/20 group-hover:border-[#34D399]/50',
@@ -2234,34 +2866,31 @@ function QuickAction({
     <button
       type="button"
       onClick={onClick}
-      className="group relative flex min-h-[360px] w-full min-w-0 flex-col justify-between rounded-2xl border border-[#24372D] bg-[#111D18] p-6 text-left transition-all duration-200 hover:-translate-y-1.5 hover:border-[#3B5546] hover:bg-[#14231C] hover:shadow-2xl sm:min-h-[400px] sm:p-8 lg:min-h-[440px] lg:p-9"
+      className={`group relative flex w-full min-w-0 border border-[#24372D] bg-[#111D18] text-left transition-all duration-200 hover:-translate-y-1.5 hover:border-[#3B5546] hover:bg-[#14231C] hover:shadow-2xl ${compactOnMobile ? 'min-h-[88px] min-[375px]:min-h-[120px] max-[374px]:min-h-[80px] flex-row items-center justify-start gap-2 rounded-xl px-2 py-2 max-[374px]:px-1 max-[374px]:py-1 md:min-h-[400px] md:flex-col md:items-stretch md:justify-between md:gap-3 md:rounded-2xl md:p-8 lg:min-h-[440px] lg:p-9' : 'min-h-[360px] flex-col justify-between rounded-2xl p-6 sm:min-h-[400px] sm:p-8 lg:min-h-[440px] lg:p-9'}`}
     >
-      <div>
-        <div className="flex w-full items-start justify-between gap-4">
-          <span className={`flex size-16 items-center justify-center rounded-xl border transition-all duration-200 group-hover:scale-105 sm:size-[4.5rem] ${color[tone]}`}>
-            <Icon className="size-8 sm:size-9" />
+      <div className={compactOnMobile ? 'shrink-0 md:w-full' : ''}>
+        <div className={`flex items-start justify-between gap-4 ${compactOnMobile ? 'w-auto md:w-full' : 'w-full'}`}>
+          <span className={`flex items-center justify-center border transition-all duration-200 group-hover:scale-105 ${compactOnMobile ? `size-9 rounded-lg max-[374px]:size-8 md:size-[4.5rem] md:rounded-xl ${color[tone]}` : `size-16 rounded-xl sm:size-[4.5rem] ${color[tone]}`}`}>
+            <Icon className={compactOnMobile ? 'size-4 md:size-9' : 'size-8 sm:size-9'} />
           </span>
-          <span className="flex size-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-[#829189] transition-all group-hover:border-[#34D399]/40 group-hover:bg-[#34D399]/15 group-hover:text-[#34D399]">
+          <span className={`items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-[#829189] transition-all group-hover:border-[#34D399]/40 group-hover:bg-[#34D399]/15 group-hover:text-[#34D399] ${compactOnMobile ? 'hidden size-9 md:flex' : 'flex size-9'}`}>
             <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </span>
         </div>
+      </div>
 
-        <div className="mt-5 sm:mt-6">
-          <span className="block text-lg font-bold text-[#F0F5F2] transition-colors group-hover:text-white sm:text-xl lg:text-2xl">
-            {title}
-          </span>
-          <p className="mt-2.5 text-sm leading-relaxed text-[#9AA9A0] sm:text-base">
-            {note}
-          </p>
-        </div>
-
+      <div className={compactOnMobile ? 'min-w-0 flex-1 md:mt-6' : 'mt-5 sm:mt-6'}>
+        <span className={`block text-lg font-bold text-[#F0F5F2] transition-colors group-hover:text-white ${compactOnMobile ? 'text-xs leading-tight max-[374px]:text-[11px] md:text-xl lg:text-2xl' : 'sm:text-xl lg:text-2xl'}`}>
+          {title}
+        </span>
+        <p className={`mt-2.5 text-sm leading-relaxed text-[#9AA9A0] sm:text-base ${compactOnMobile ? 'hidden md:block' : ''}`}>
+          {note}
+        </p>
+        {compactOnMobile && <span className="mt-0.5 inline-flex items-center gap-1 text-[9px] font-bold text-[#34D399] md:hidden">{mobileActionLabel ?? actionLabel}<ArrowRight className="size-3" /></span>}
         {highlights && highlights.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-1.5">
+          <div className={`mt-4 flex flex-wrap gap-1.5 ${compactOnMobile ? 'hidden md:flex' : ''}`}>
             {highlights.map((item) => (
-              <span
-                key={item}
-                className="rounded-md border border-[#24372D] bg-[#0B1511] px-2.5 py-1 text-[10px] font-semibold text-[#AEBBB3] sm:text-[11px]"
-              >
+              <span key={item} className="rounded-md border border-[#24372D] bg-[#0B1511] px-2.5 py-1 text-[10px] font-semibold text-[#AEBBB3] sm:text-[11px]">
                 {item}
               </span>
             ))}
@@ -2269,7 +2898,7 @@ function QuickAction({
         )}
       </div>
 
-      <div className="mt-6 border-t border-[#24372D]/80 pt-4">
+      <div className={compactOnMobile ? 'mt-6 hidden border-t border-[#24372D]/80 pt-4 md:block' : 'mt-6 border-t border-[#24372D]/80 pt-4'}>
         <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#34D399] transition-all group-hover:gap-2.5 group-hover:text-[#6EE7B7] sm:text-base">
           {actionLabel} <ArrowRight className="size-4" />
         </span>
@@ -2313,6 +2942,7 @@ function AnimalCard({
   onDelete,
   onAddMilk,
   onAddMedicine,
+  onStatusChange,
 }: {
   animal: Animal;
   milkLitres: number;
@@ -2322,6 +2952,7 @@ function AnimalCard({
   onDelete: () => void;
   onAddMilk: () => void;
   onAddMedicine: () => void;
+  onStatusChange?: (status: AnimalStatus) => void;
 }) {
   return (
     <article className="overflow-hidden rounded-lg border border-[#24372D] bg-[#111D18]">
@@ -2341,6 +2972,33 @@ function AnimalCard({
           {animal.status}
         </span>
       </div>
+
+      {onStatusChange && (
+        <div className="flex items-center justify-between gap-2 border-b border-[#24372D] bg-[#0B1511]/50 px-4 py-2.5">
+          <p className="text-[8px] font-bold uppercase tracking-wide text-[#718178]">Quick status</p>
+          <div className="flex gap-1">
+            {[
+              { value: 'Healthy' as AnimalStatus, label: 'Healthy', icon: Check },
+              { value: 'Due soon' as AnimalStatus, label: 'Due soon', icon: Clock },
+              { value: 'Needs attention' as AnimalStatus, label: 'Needs attention', icon: AlertTriangle },
+            ].map(({ value, label, icon: Icon }) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => onStatusChange(value)}
+                className={`flex size-6 items-center justify-center rounded-md border text-[9px] font-bold transition-colors ${
+                  animal.status === value
+                    ? getStatusStyle(value)
+                    : 'border-[#24372D] bg-[#0B1511] text-[#6B7A70] hover:border-[#3B5546] hover:text-white'
+                }`}
+                title={`Set to ${label}`}
+              >
+                <Icon className="size-3" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-2 p-4">
         {[
@@ -2583,6 +3241,31 @@ function AnimalDetailsModal({
             <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#34D399]">Health & Preventative Care</h3>
             <div className="grid gap-2 text-xs sm:grid-cols-2">
               <DetailRow label="Health Status" value={animal.healthStatus || animal.status} />
+              <div className="sm:col-span-2">
+                <h4 className="text-[9px] font-bold uppercase tracking-[0.14em] text-[#34D399] mb-2">Quick status update</h4>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { value: 'Healthy' as AnimalStatus, label: 'Healthy', icon: Check, tone: 'border-[#34D399]/25 bg-[#34D399]/10 text-[#6EE7B7]' },
+                    { value: 'Due soon' as AnimalStatus, label: 'Due soon', icon: Clock, tone: 'border-[#FBBF24]/25 bg-[#FBBF24]/10 text-[#FCD34D]' },
+                    { value: 'Needs attention' as AnimalStatus, label: 'Needs attention', icon: AlertTriangle, tone: 'border-[#FB7185]/25 bg-[#FB7185]/10 text-[#FDA4AF]' },
+                  ].map(({ value, label, icon: Icon, tone }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => handleAnimalStatusChange(animal.id, value)}
+                      className={`flex items-center gap-1 rounded-md border px-2.5 py-1 text-[9px] font-bold transition-colors ${
+                        animal.status === value
+                          ? tone
+                          : 'border-[#24372D] bg-[#0B1511] text-[#6B7A70] hover:border-[#3B5546] hover:text-white'
+                      }`}
+                      title={`Set to ${label}`}
+                    >
+                      <Icon className="size-3" aria-hidden="true" />
+                      {label.split(' ').map((w) => w[0]).join('')}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <DetailRow label="Last Vaccination" value={animal.vaccinationDate || 'Not recorded'} />
               <DetailRow label="Next Vaccination" value={animal.nextVaccinationDate || 'Not scheduled'} />
               <DetailRow label="Last Deworming" value={animal.dewormingDate || 'Not recorded'} />
@@ -2752,16 +3435,32 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 function ListingCard({ listing, onView }: { listing: MarketplaceListing; onView: () => void }) {
+  const imageUrl = listing.attributes?.image_url;
   return (
     <article className="flex flex-col overflow-hidden rounded-lg border border-[#24372D] bg-[#111D18] transition-colors hover:border-[#34D399]/40">
-      <div className="flex items-start justify-between gap-3 border-b border-[#24372D] bg-gradient-to-br from-[#10261B] to-[#111D18] p-4">
-        <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[9px] font-bold ${listingCategoryTone(listing.category)}`}>
-          {listingCategoryIcon(listing.category)} {listing.category}
-        </span>
-        <span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-bold ${listing.negotiable ? 'border-[#F59E0B]/25 bg-[#F59E0B]/10 text-[#FCD34D]' : 'border-[#24372D] bg-[#0B1511] text-[#718178]'}`}>
-          {listing.negotiable ? 'Negotiable' : 'Fixed price'}
-        </span>
-      </div>
+      {imageUrl ? (
+        <div className="relative h-40 w-full overflow-hidden border-b border-[#24372D] bg-[#0B1511]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={imageUrl} alt={listing.title} className="size-full object-cover" />
+          <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+            <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[9px] font-bold backdrop-blur-sm ${listingCategoryTone(listing.category)}`}>
+              {listingCategoryIcon(listing.category)} {listing.category}
+            </span>
+            <span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-bold backdrop-blur-sm ${listing.negotiable ? 'border-[#F59E0B]/40 bg-[#0B1511]/90 text-[#FCD34D]' : 'border-[#24372D] bg-[#0B1511]/90 text-[#9AA9A0]'}`}>
+              {listing.negotiable ? '🤝 Negotiable' : '🔒 Fixed price'}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-start justify-between gap-3 border-b border-[#24372D] bg-gradient-to-br from-[#10261B] to-[#111D18] p-4">
+          <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[9px] font-bold ${listingCategoryTone(listing.category)}`}>
+            {listingCategoryIcon(listing.category)} {listing.category}
+          </span>
+          <span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-bold ${listing.negotiable ? 'border-[#F59E0B]/25 bg-[#F59E0B]/10 text-[#FCD34D]' : 'border-[#24372D] bg-[#0B1511] text-[#718178]'}`}>
+            {listing.negotiable ? 'Negotiable' : 'Fixed price'}
+          </span>
+        </div>
+      )}
 
       <div className="flex flex-1 flex-col p-4">
         <h2 className="truncate text-sm font-bold text-[#E7EFEA]">{listing.title}</h2>
@@ -2790,6 +3489,7 @@ function ListingDetailsModal({ listing, canManage, onClose, onDelete }: {
   onClose: () => void;
   onDelete?: () => void;
 }) {
+  const imageUrl = listing.attributes?.image_url;
   return (
     <div
       className="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
@@ -2826,6 +3526,13 @@ function ListingDetailsModal({ listing, canManage, onClose, onDelete }: {
         </div>
 
         <div className="space-y-5 px-5 py-5 sm:px-6">
+          {imageUrl && (
+            <div className="h-48 w-full overflow-hidden rounded-lg border border-[#24372D] bg-[#0B1511]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={imageUrl} alt={listing.title} className="size-full object-cover" />
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <DetailMetric label="Price" value={formatKsh(listing.priceKsh)} highlight />
             <DetailMetric label="Posted" value={formatRelativeTime(new Date(listing.createdAt).getTime())} />
@@ -2894,16 +3601,32 @@ function ListingDetailsModal({ listing, canManage, onClose, onDelete }: {
   );
 }
 
-function PostListingDialog({ defaultCounty, onClose, onCreated }: {
+function PostListingDialog({
+  defaultCounty,
+  initialImageFile,
+  existingListings,
+  onClose,
+  onCreated,
+}: {
   defaultCounty: string;
+  initialImageFile?: File;
+  existingListings?: MarketplaceListing[];
   onClose: () => void;
   onCreated: (listing: MarketplaceListing) => void;
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [category, setCategory] = useState<ListingCategory>('Livestock');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [priceKsh, setPriceKsh] = useState('');
   const [negotiable, setNegotiable] = useState(false);
   const [attributes, setAttributes] = useState<Record<string, string>>({});
+  const [imageUrl, setImageUrl] = useState('');
+  const [detectingImage, setDetectingImage] = useState(Boolean(initialImageFile));
+  const [detectedResult, setDetectedResult] = useState<SmartImageDetectionResult | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const priceInputRef = useRef<HTMLInputElement>(null);
 
   const setAttr = (key: string, value: string) => {
     setAttributes((current) => {
@@ -2914,35 +3637,124 @@ function PostListingDialog({ defaultCounty, onClose, onCreated }: {
     });
   };
 
+  const applyDetectedToListingForm = (res: SmartImageDetectionResult) => {
+    setDetectedResult(res);
+    setImageUrl(res.imageUrl);
+    setCategory(res.farmerCategory);
+    setTitle(res.name);
+    setDescription(res.description);
+    setAttributes({
+      ...res.farmerAttributes,
+      image_url: res.imageUrl,
+    });
+    if (res.negotiable !== undefined) setNegotiable(res.negotiable);
+
+    if (res.rememberedPrice && res.rememberedSellPrice) {
+      setPriceKsh(String(res.rememberedSellPrice));
+    } else {
+      // No previous price in memory for this item — pre-fill reference price and focus input so farmer can edit it easily
+      setPriceKsh(String(res.referenceSellPrice));
+      setTimeout(() => {
+        priceInputRef.current?.focus();
+        priceInputRef.current?.select();
+      }, 80);
+    }
+  };
+
+  const runSmartListingPhotoScan = async (file: File) => {
+    setDetectingImage(true);
+    try {
+      const res = await analyzeProductImageFile(file, {
+        existingListings,
+        preferredRole: 'farmer',
+      });
+      applyDetectedToListingForm(res);
+    } catch {
+      // ignore
+    } finally {
+      setDetectingImage(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!initialImageFile) return;
+    let active = true;
+    analyzeProductImageFile(initialImageFile, {
+      existingListings,
+      preferredRole: 'farmer',
+    })
+      .then((res) => {
+        if (!active) return;
+        applyDetectedToListingForm(res);
+      })
+      .catch(() => {
+        // ignore
+      })
+      .finally(() => {
+        if (active) setDetectingImage(false);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialImageFile]);
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    void runSmartListingPhotoScan(file);
+  };
+
+  const handleSwitchTemplate = (tpl: SmartProductTemplate) => {
+    if (!detectedResult) return;
+    const nextRes = switchDetectedTemplate(tpl, detectedResult, undefined, existingListings);
+    applyDetectedToListingForm(nextRes);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
     const formData = new FormData(event.currentTarget);
-    const title = String(formData.get('title') ?? '').trim();
-    const description = String(formData.get('description') ?? '').trim() || null;
-    const priceRaw = String(formData.get('price_ksh') ?? '').trim();
-    const price = Number(priceRaw);
+    const cleanTitle = title.trim();
+    const cleanDesc = description.trim() || null;
+    const price = Number(priceKsh.trim());
     const locationCounty = String(formData.get('location_county') ?? '') || 'Other';
     const contactName = String(formData.get('contact_name') ?? '').trim() || null;
     const contactPhone = String(formData.get('contact_phone') ?? '').trim() || null;
 
-    if (!title) {
+    if (!cleanTitle) {
       setError('Give your listing a short, clear title.');
       return;
     }
-    if (!priceRaw || !Number.isFinite(price) || price < 0) {
+    if (!priceKsh.trim() || !Number.isFinite(price) || price < 0) {
       setError('Enter a valid asking price in KSh.');
       return;
     }
+
+    // Save in Smart Price Memory so next time the farmer uploads this item, its price is remembered automatically
+    rememberSmartProductPrice({
+      imageHash: detectedResult?.imageHash,
+      fileNameKey: detectedResult?.fileName,
+      name: cleanTitle,
+      agroCategory: detectedResult?.agroCategory ?? 'Feed',
+      farmerCategory: category,
+      emoji: detectedResult?.emoji ?? '🌾',
+      description: cleanDesc ?? undefined,
+      sellPrice: price,
+      negotiable,
+      farmerAttributes: attributes,
+    });
+
     setSaving(true);
     try {
+      const finalAttrs = imageUrl ? { ...attributes, image_url: imageUrl } : attributes;
       const listing = await createMarketplaceListing({
         category,
-        title,
-        description,
+        title: cleanTitle,
+        description: cleanDesc,
         price_ksh: price,
         negotiable,
-        attributes,
+        attributes: finalAttrs,
         location_county: locationCounty,
         contact_name: contactName,
         contact_phone: contactPhone,
@@ -2966,16 +3778,16 @@ function PostListingDialog({ defaultCounty, onClose, onCreated }: {
         role="dialog"
         aria-modal="true"
         aria-label="Post a listing"
-        className="w-full max-w-lg rounded-lg border border-[#2A4033] bg-[#111D18] p-5 shadow-2xl sm:p-6"
+        className="w-full max-w-xl rounded-lg border border-[#2A4033] bg-[#111D18] p-5 shadow-2xl sm:p-6"
       >
-        <div className="mb-5 flex items-start justify-between gap-4">
+        <div className="mb-4 flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#F59E0B]/15 text-[#FCD34D]">
               <ShoppingBag className="size-5" />
             </span>
             <div>
-              <p className="text-[10px] font-bold tracking-[0.16em] text-[#F59E0B]">MARKETPLACE</p>
-              <h2 className="mt-0.5 text-xl font-bold text-[#F0F5F2]">Post a listing</h2>
+              <p className="text-[10px] font-bold tracking-[0.16em] text-[#F59E0B]">MARKETPLACE · SMART PHOTO VISION</p>
+              <h2 className="mt-0.5 text-xl font-bold text-[#F0F5F2]">Post or Update a Listing</h2>
             </div>
           </div>
           <button
@@ -2989,8 +3801,131 @@ function PostListingDialog({ defaultCounty, onClose, onCreated }: {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* SMART PHOTO UPLOAD & AUTO-DETECTION PANEL */}
+          <div
+            className={`rounded-xl border p-3.5 transition-all ${
+              detectedResult
+                ? 'border-[#34D399]/60 bg-gradient-to-br from-[#0F291E]/90 to-[#0B1511]'
+                : 'border-dashed border-[#22D3EE]/45 bg-[#0D2025]/50'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={imageUrl}
+                    alt="Uploaded item"
+                    className="size-14 shrink-0 rounded-lg border-2 border-[#34D399] object-cover"
+                  />
+                ) : (
+                  <div className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-[#22D3EE]/35 bg-[#22D3EE]/10 text-2xl">
+                    📸
+                  </div>
+                )}
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-extrabold text-[#6EE7B7]">
+                      ✨ Upload Item Photo · Auto-Detect Details &amp; Price Memory
+                    </span>
+                    {detectingImage && (
+                      <span className="rounded-full bg-[#22D3EE]/20 px-2 py-0.5 text-[10px] font-bold text-[#67E8F9]">
+                        🔍 Detecting item details…
+                      </span>
+                    )}
+                    {detectedResult && !detectingImage && (
+                      <span className="rounded-full bg-[#34D399]/20 px-2 py-0.5 text-[10px] font-bold text-[#6EE7B7]">
+                        ✅ {detectedResult.confidencePct}% Match · {detectedResult.farmerCategory} Cluster
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#9AA9A0]">
+                    {detectedResult
+                      ? `Detected "${detectedResult.name}" — category, specifications & description updated automatically.`
+                      : 'Upload a photo of your livestock, produce, feed, or equipment to auto-fill all details!'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-[#34D399] px-3 py-1.5 text-xs font-bold text-[#07150F] transition-colors hover:bg-[#6EE7B7]"
+                >
+                  <Camera className="size-3.5" /> {imageUrl ? 'Change Photo' : 'Upload Photo'}
+                </button>
+                {imageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImageUrl('');
+                      setDetectedResult(null);
+                    }}
+                    className="min-h-9 rounded-md border border-[#2A4033] px-2.5 py-1.5 text-xs font-semibold text-[#9AA9A0] hover:text-white"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {detectedResult && (
+              <div className="mt-3 space-y-2 border-t border-[#24372D] pt-2.5">
+                <div
+                  className={`rounded-md border px-3 py-2 text-[11px] font-semibold ${
+                    detectedResult.rememberedPrice
+                      ? 'border-[#34D399]/40 bg-[#34D399]/15 text-[#6EE7B7]'
+                      : 'border-[#F59E0B]/45 bg-[#F59E0B]/15 text-[#FCD34D]'
+                  }`}
+                >
+                  {detectedResult.rememberedPrice ? (
+                    <>
+                      🧠 <strong>Remembered Previous Price ({formatKsh(detectedResult.rememberedSellPrice ?? Number(priceKsh))}):</strong>{' '}
+                      Your previous price and item details were restored automatically — ready to post!
+                    </>
+                  ) : (
+                    <>
+                      ✏️ <strong>Details Auto-Detected!</strong> We didn&apos;t find a previous price for this item in your memory — confirm or edit the{' '}
+                      <strong>Asking Price</strong> below (it will be remembered next time).
+                    </>
+                  )}
+                </div>
+
+                {/* Quick 1-click item switcher for generic filenames */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-[#829189]">🎯 Detected Item (click to switch):</span>
+                  {SMART_PRODUCT_TEMPLATES.map((tpl) => {
+                    const isSelected = detectedResult.templateId === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => handleSwitchTemplate(tpl)}
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold transition-colors ${
+                          isSelected
+                            ? 'border-[#34D399] bg-[#34D399]/20 text-[#6EE7B7]'
+                            : 'border-[#24372D] bg-[#0B1511] text-[#9AA9A0] hover:text-white'
+                        }`}
+                      >
+                        {tpl.emoji} {tpl.name.split(' (')[0]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
           <div>
-            <span className="text-xs font-semibold text-[#C4D0C9]">Category</span>
+            <span className="text-xs font-semibold text-[#C4D0C9]">Category Cluster</span>
             <div className="mt-2 flex flex-wrap gap-2">
               {LISTING_CATEGORIES.map((option) => (
                 <button
@@ -3009,12 +3944,14 @@ function PostListingDialog({ defaultCounty, onClose, onCreated }: {
           </div>
 
           <label className="block text-xs font-semibold text-[#C4D0C9]">
-            Title
+            Title {detectedResult && <span className="ml-1 text-[10px] font-bold text-[#34D399]">· ✨ Auto-filled from photo</span>}
             <input
               name="title"
               type="text"
               required
               maxLength={120}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Friesian heifer, 18 months"
               className="mt-2 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none placeholder:text-[#596A60] focus:border-[#F59E0B]"
             />
@@ -3060,26 +3997,42 @@ function PostListingDialog({ defaultCounty, onClose, onCreated }: {
           </div>
 
           <label className="block text-xs font-semibold text-[#C4D0C9]">
-            Description
+            Description {detectedResult && <span className="ml-1 text-[10px] font-bold text-[#34D399]">· ✨ Auto-filled from photo</span>}
             <textarea
               name="description"
               rows={3}
               maxLength={2000}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
               className="mt-2 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 py-2 text-sm text-white outline-none focus:border-[#F59E0B]"
               placeholder="Age, breed, weight, health status, packaging, delivery…"
             />
           </label>
 
           <label className="block text-xs font-semibold text-[#C4D0C9]">
-            Asking price (KSh)
+            Asking price (KSh){' '}
+            {detectedResult && (
+              <span className={`ml-1 text-[10px] font-bold ${detectedResult.rememberedPrice ? 'text-[#34D399]' : 'text-[#FCD34D]'}`}>
+                {detectedResult.rememberedPrice
+                  ? '· 🧠 Remembered from your previous price'
+                  : '· ✏️ Edit if needed (will be remembered next time)'}
+              </span>
+            )}
             <input
+              ref={priceInputRef}
               name="price_ksh"
               type="number"
               min="0"
               step="0.01"
               required
+              value={priceKsh}
+              onChange={(e) => setPriceKsh(e.target.value)}
               placeholder="e.g. 85000"
-              className="mt-2 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none placeholder:text-[#596A60] focus:border-[#F59E0B]"
+              className={`mt-2 h-10 w-full rounded-md border bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none placeholder:text-[#596A60] focus:border-[#F59E0B] ${
+                detectedResult && !detectedResult.rememberedPrice
+                  ? 'border-[#F59E0B] ring-2 ring-[#F59E0B]/25'
+                  : 'border-[#2A4033]'
+              }`}
             />
           </label>
 
@@ -3144,8 +4097,31 @@ function PostListingDialog({ defaultCounty, onClose, onCreated }: {
   );
 }
 
-function ProviderCard({ provider, onBook }: { provider: typeof providers[number]; onBook: () => void }) {
-  return <article className="rounded-lg border border-[#24372D] bg-[#111D18] p-4"><div className="flex items-start gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-[#67E8F9]/20 bg-[#67E8F9]/10 text-[#67E8F9]"><Stethoscope className="size-5" /></span><div className="min-w-0"><h2 className="truncate text-sm font-bold text-[#E7EFEA]">{provider.name}</h2><p className="mt-1 text-[10px] text-[#829189]">{provider.specialty}</p></div></div><div className="mt-4 flex justify-between gap-2 text-[10px]"><span className="text-[#9AA9A0]">{provider.location}</span><span className="font-bold text-[#FCD34D]">★ {provider.rating}</span></div><button type="button" onClick={onBook} className="mt-4 min-h-9 w-full rounded-md bg-[#67E8F9]/10 text-xs font-bold text-[#67E8F9] hover:bg-[#67E8F9]/15">Request appointment</button></article>;
+function ProviderCard({ provider }: { provider: VeterinarianProfile }) {
+  return (
+    <article className="rounded-lg border border-[#24372D] bg-[#111D18] p-4">
+      <div className="flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-[#67E8F9]/20 bg-[#67E8F9]/10 text-[#67E8F9]">
+          <Stethoscope className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-bold text-[#E7EFEA]">{provider.fullName}</h2>
+          <p className="mt-1 text-[10px] text-[#829189]">{provider.professionalTitle} · {provider.specialty}</p>
+        </div>
+      </div>
+      <div className="mt-4 space-y-2 text-xs">
+        <p className="text-[#C4D0C9]">{provider.county} · {provider.serviceArea}</p>
+        <p className="text-[#9AA9A0]"><span className="font-semibold text-[#C4D0C9]">Availability:</span> {provider.availability}</p>
+        <p className="text-[#9AA9A0]"><span className="font-semibold text-[#C4D0C9]">Phone:</span> {provider.phone}</p>
+      </div>
+      <a
+        href={`tel:${provider.phone.replace(/[^\d+]/g, '')}`}
+        className="mt-4 flex min-h-9 w-full items-center justify-center rounded-md bg-[#67E8F9]/10 text-xs font-bold text-[#67E8F9] hover:bg-[#67E8F9]/15"
+      >
+        Call veterinarian
+      </a>
+    </article>
+  );
 }
 
 function PartnerRow({ name, detail, badge, onClick }: { name: string; detail: string; badge: string; onClick: () => void }) {
@@ -3154,10 +4130,6 @@ function PartnerRow({ name, detail, badge, onClick }: { name: string; detail: st
 
 function DistributionRow({ label, value, total, color }: { label: string; value: number; total: number; color: string }) {
   return <div className="mb-4 last:mb-0"><div className="mb-2 flex justify-between text-xs"><span className="text-[#C4D0C9]">{label}</span><span className="font-mono text-[#9AA9A0]">{value}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-[#24372D]"><div className="h-full rounded-full" style={{ width: `${total ? Math.max(8, value / total * 100) : 0}%`, backgroundColor: color }} /></div></div>;
-}
-
-function Field({ label, name, type = 'text', defaultValue, placeholder, required, readOnly, min }: { label: string; name: string; type?: string; defaultValue?: string; placeholder?: string; required?: boolean; readOnly?: boolean; min?: string }) {
-  return <label className="block text-xs font-semibold text-[#C4D0C9]">{label}<input name={name} type={type} defaultValue={defaultValue} placeholder={placeholder} required={required} readOnly={readOnly} min={min} className="mt-2 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none placeholder:text-[#596A60] focus:border-[#34D399] read-only:opacity-60" /></label>;
 }
 
 function ToggleRow({ title, note, checked, onChange }: { title: string; note: string; checked: boolean; onChange: (checked: boolean) => void }) {
@@ -3601,4 +4573,697 @@ function AddMedicineDialog({ animals, defaultAnimalId, onClose, onSaved }: {
     </div>
   );
 }
+
+function AgroStoreProductCard({
+  product,
+}: {
+  product: AgroStoreProduct;
+}) {
+  const outOfStock = product.stock <= 0;
+  const phoneHref = product.shopPhone?.trim().replace(/[^+0-9]/g, '');
+  const mappedCategory: ListingCategory =
+    product.category === 'Drugs'
+      ? 'Medicines'
+      : product.category === 'Feed'
+        ? 'Feed'
+        : product.category === 'Supplements'
+          ? 'Supplements'
+          : 'Equipment';
+
+  return (
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[#2C4739] bg-[#111D18] transition-colors hover:border-[#34D399]/60">
+      <div className="relative flex h-28 items-center justify-center overflow-hidden border-b border-[#24372D] bg-[#0B1511] p-2 sm:h-32">
+          {product.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={product.imageUrl}
+              alt={product.name}
+              className="size-full object-contain"
+            />
+          ) : (
+            <div className="flex size-full flex-col items-center justify-center">
+              <span className="text-4xl">{product.emoji || '🧪'}</span>
+              <span className="mt-1 text-[9px] font-semibold text-[#829189]">No product photo</span>
+            </div>
+          )}
+      </div>
+
+      <div className="flex flex-1 flex-col p-2.5">
+        <div className="mb-1 flex items-center justify-between gap-1">
+          <span className={`inline-flex min-w-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[9px] font-bold ${listingCategoryTone(mappedCategory)}`}>
+            {listingCategoryIcon(mappedCategory)} {mappedCategory}
+          </span>
+          <span className="truncate text-[9px] text-[#829189]">{product.shopCounty || 'Other'}</span>
+        </div>
+        <h3 className="line-clamp-2 min-h-8 text-xs font-bold leading-4 text-[#F0F5F2]">{product.name}</h3>
+        <p className="mt-0.5 truncate text-[10px] font-medium text-[#9AA9A0]">{product.shopName || 'Agro-Chemist shop'}</p>
+        <p className="mt-1 font-mono text-sm font-black text-[#6EE7B7]">
+          {formatKsh(product.sellPrice)}
+          <span className="ml-1 text-[9px] font-normal text-[#829189]">/ {product.packSize || 'unit'}</span>
+        </p>
+        <p className={`mt-0.5 text-[9px] ${outOfStock ? 'text-[#FDA4AF]' : 'text-[#829189]'}`}>
+          {outOfStock ? 'Out of stock' : `${product.stock} in stock`}
+        </p>
+        {phoneHref ? (
+          <a
+            href={`tel:${phoneHref}`}
+            aria-label={`Call ${product.shopName || 'shop'} at ${product.shopPhone}`}
+            className="mt-2 inline-flex min-h-8 items-center justify-center gap-1 rounded bg-[#34D399] px-2 py-1 text-[10px] font-bold text-[#07150F] hover:bg-[#6EE7B7]"
+          >
+            <Phone aria-hidden="true" className="size-3" />
+            <span className="truncate">Call {product.shopPhone}</span>
+          </a>
+        ) : (
+          <span className="mt-2 inline-flex min-h-8 items-center justify-center rounded border border-[#2A4033] px-2 py-1 text-[10px] font-semibold text-[#829189]">
+            Shop phone unavailable
+          </span>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function AgroOnlineCheckoutModal({
+  products,
+  cart,
+  farmerName,
+  farmerEmail,
+  farmerPhone,
+  defaultCounty,
+  defaultAddress,
+  onChangeQty,
+  onClose,
+  onOrderPlaced,
+}: {
+  products: AgroStoreProduct[];
+  cart: Record<string, number>;
+  farmerName: string;
+  farmerEmail: string;
+  farmerPhone: string;
+  defaultCounty: string;
+  defaultAddress: string;
+  onChangeQty: (productId: string, qty: number, maxStock: number) => void;
+  onClose: () => void;
+  onOrderPlaced: (order: OnlineAgroOrder) => Promise<void>;
+}) {
+  const [fulfilment, setFulfilment] = useState<'delivery' | 'pickup'>('delivery');
+  const [paymentMethod, setPaymentMethod] = useState<'M-Pesa' | 'Credit' | 'Bank/Card'>('M-Pesa');
+  const [phone, setPhone] = useState(farmerPhone);
+  const [county, setCounty] = useState(defaultCounty);
+  const [deliveryAddress, setDeliveryAddress] = useState(defaultAddress);
+  const [consultationNote, setConsultationNote] = useState('');
+  const [mpesaCode, setMpesaCode] = useState('');
+  const [checkoutError, setCheckoutError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  // Negotiated unit price offers per productId
+  const [offeredPrices, setOfferedPrices] = useState<Record<string, string>>({});
+
+  const items: OnlineOrderItem[] = Object.entries(cart)
+    .map(([productId, qty]) => {
+      const p = products.find((prod) => prod.id === productId);
+      if (!p || qty <= 0 || p.stock <= 0) return null;
+      const safeQty = Math.min(qty, p.stock);
+      const minFloor = p.minNegotiablePrice
+        ? Math.max(p.buyPrice, p.minNegotiablePrice)
+        : Math.max(p.buyPrice, Math.round(p.sellPrice * 0.85));
+      const rawOffer = Number(offeredPrices[p.id]);
+      const validNegotiatedUnit =
+        p.negotiable && Number.isFinite(rawOffer) && rawOffer >= minFloor && rawOffer < p.sellPrice
+          ? Math.round(rawOffer)
+          : null;
+
+      const qualifiesBulk =
+        !validNegotiatedUnit &&
+        (p.bulkMinQty ?? 0) > 0 &&
+        (p.bulkDiscountPct ?? 0) > 0 &&
+        safeQty >= (p.bulkMinQty ?? 0);
+      const discountPct = qualifiesBulk ? (p.bulkDiscountPct ?? 0) : 0;
+      const effectiveUnit = validNegotiatedUnit ?? Math.round(p.sellPrice * (1 - discountPct / 100));
+
+      return {
+        productId: p.id,
+        productName: p.name,
+        category: p.category,
+        emoji: p.emoji || '🧪',
+        imageUrl: p.imageUrl,
+        packSize: p.packSize,
+        qty: safeQty,
+        unitPrice: p.sellPrice,
+        offeredUnitPrice: validNegotiatedUnit ?? undefined,
+        negotiable: Boolean(p.negotiable),
+        buyPrice: p.buyPrice,
+        discountPct,
+        lineTotal: effectiveUnit * safeQty,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const rawSubtotal = items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
+  const discountedSubtotal = items.reduce((sum, i) => sum + i.lineTotal, 0);
+  const discountTotal = rawSubtotal - discountedSubtotal;
+  const deliveryFee =
+    fulfilment === 'delivery' && items.length > 0
+      ? Math.max(
+          ...items.map((it) => {
+            const prod = products.find((p) => p.id === it.productId);
+            return prod?.deliveryFeeKsh ?? 250;
+          }),
+        )
+      : 0;
+  const grandTotal = discountedSubtotal + deliveryFee;
+
+  const firstShop = products.find((p) => cart[p.id] > 0) ?? products[0];
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (items.length === 0 || submitting) return;
+    const sellers = new Set(
+      items
+        .map(item => products.find(product => product.id === item.productId)?.shopOwnerId)
+        .filter((sellerId): sellerId is string => Boolean(sellerId)),
+    );
+    if (sellers.size !== 1 || items.some(item => !products.find(product => product.id === item.productId)?.shopOwnerId)) {
+      setCheckoutError('Choose products from one shop at a time. Refresh the marketplace if the shop details are missing.');
+      return;
+    }
+    const now = new Date();
+    const orderId = `ORD-${now.getFullYear()}-${crypto.randomUUID()}`;
+
+    const selectedShop = products.find(product => cart[product.id] > 0);
+    const sellerId = [...sellers][0];
+    if (
+      !selectedShop?.shopName?.trim() ||
+      !selectedShop.shopPermit?.trim() ||
+      !selectedShop.shopPhone?.trim()
+    ) {
+      setCheckoutError('Shop details are incomplete. Refresh the marketplace or contact the shop owner.');
+      return;
+    }
+
+    const order: OnlineAgroOrder = {
+      id: orderId,
+      sellerId,
+      createdAt: now.toISOString(),
+      dateIso: now.toISOString().split('T')[0],
+      farmerName,
+      farmerEmail,
+      farmerPhone: phone.trim(),
+      farmerCounty: county,
+      deliveryAddress: fulfilment === 'delivery' ? deliveryAddress.trim() || county : 'Shop Pickup',
+      fulfilment,
+      paymentMethod,
+      mpesaCode: paymentMethod === 'M-Pesa' ? mpesaCode.trim().toUpperCase() : undefined,
+      consultationNote: consultationNote.trim() || undefined,
+      items,
+      subtotal: rawSubtotal,
+      discountTotal,
+      deliveryFee,
+      total: grandTotal,
+      status: 'Pending',
+      shopName: selectedShop.shopName,
+      shopPermit: selectedShop.shopPermit,
+      shopPhone: selectedShop.shopPhone,
+    };
+
+    setCheckoutError('');
+    setSubmitting(true);
+    try {
+      await onOrderPlaced(order);
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : 'We could not place the order. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[95] grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label="Online Agro-Chemist Checkout"
+        className="w-full max-w-2xl rounded-xl border border-[#34D399]/40 bg-[#111D18] p-5 shadow-2xl sm:p-6"
+      >
+        <div className="mb-4 flex items-start justify-between gap-4 border-b border-[#24372D] pb-4">
+          <div>
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#34D399]">
+              MARKETPLACE ORDER · PAYMENT NOT PROCESSED · TAX INVOICE PENDING
+            </p>
+            <h2 className="mt-1 text-xl font-black text-[#F0F5F2]">
+              🛒 Complete Your Online Agro-Vet Order
+            </h2>
+            <p className="mt-0.5 text-xs text-[#9AA9A0]">
+              {firstShop?.shopName || 'Agro-Chemist Shop'} · Permit {firstShop?.shopPermit || 'Not provided'} · Stock reserved on confirmation
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close checkout"
+            className="flex size-9 items-center justify-center rounded-md border border-[#2A4033] text-[#9AA9A0] hover:text-white"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        {items.length === 0 ? (
+          <div className="py-10 text-center">
+            <p className="text-base font-bold text-[#F0F5F2]">Your Agro-Chemist cart is empty</p>
+            <p className="mt-1 text-xs text-[#829189]">
+              Browse the Marketplace &amp; click &ldquo;+ Add to Cart&rdquo; or &ldquo;⚡ Buy Online&rdquo; on any Agro-Vet product.
+            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              className="mt-4 rounded-lg bg-[#34D399] px-4 py-2 text-xs font-extrabold text-[#07150F]"
+            >
+              Back to Marketplace
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {checkoutError && (
+              <p role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-200">
+                {checkoutError}
+              </p>
+            )}
+            {/* Cart Items List */}
+            <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-[#24372D] bg-[#0B1511] p-3">
+              {items.map((item) => {
+                const prod = products.find((p) => p.id === item.productId);
+                const maxStock = prod?.stock ?? item.qty;
+                const minFloor = prod?.minNegotiablePrice
+                  ? Math.max(prod.buyPrice, prod.minNegotiablePrice)
+                  : prod
+                    ? Math.max(prod.buyPrice, Math.round(prod.sellPrice * 0.85))
+                    : item.unitPrice;
+                const offerInput = offeredPrices[item.productId] ?? '';
+                const rawOfferNum = Number(offerInput);
+                const offerTooLow =
+                  offerInput.trim() !== '' && Number.isFinite(rawOfferNum) && rawOfferNum < minFloor;
+
+                return (
+                  <div
+                    key={item.productId}
+                    className="space-y-2 rounded-md border border-[#1F3429] bg-[#111D18] px-3 py-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xl">{item.emoji}</span>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-xs font-bold text-[#F0F5F2]">
+                              {item.productName}{' '}
+                              {item.packSize && <span className="text-[10px] text-[#829189]">({item.packSize})</span>}
+                            </p>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
+                                item.negotiable
+                                  ? 'bg-[#FBBF24]/15 text-[#FCD34D]'
+                                  : 'bg-[#1F3429] text-[#829189]'
+                              }`}
+                            >
+                              {item.negotiable ? '🤝 Negotiable' : '🔒 Fixed'}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-[#829189]">
+                            Listed: {formatKsh(item.unitPrice)} each
+                            {item.offeredUnitPrice && (
+                              <span className="ml-1.5 rounded bg-[#34D399]/20 px-1.5 py-0.5 font-bold text-[#6EE7B7]">
+                                ✓ Agreed Offer: {formatKsh(item.offeredUnitPrice)}/unit
+                              </span>
+                            )}
+                            {item.discountPct > 0 && (
+                              <span className="ml-1.5 rounded bg-[#F59E0B]/20 px-1.5 py-0.5 font-bold text-[#FCD34D]">
+                                −{item.discountPct}% Bulk Discount
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-1.5 rounded border border-[#2A4033] bg-[#0B1511] px-1.5 py-0.5">
+                          <button
+                            type="button"
+                            onClick={() => onChangeQty(item.productId, item.qty - 1, maxStock)}
+                            className="px-1.5 text-xs font-black text-[#6EE7B7]"
+                          >
+                            −
+                          </button>
+                          <span className="font-mono text-xs font-bold text-white">{item.qty}</span>
+                          <button
+                            type="button"
+                            disabled={item.qty >= maxStock}
+                            onClick={() => onChangeQty(item.productId, item.qty + 1, maxStock)}
+                            className="px-1.5 text-xs font-black text-[#6EE7B7] disabled:opacity-40"
+                          >
+                            +
+                          </button>
+                        </div>
+                        <span className="min-w-[82px] text-right font-mono text-xs font-black text-[#6EE7B7]">
+                          {formatKsh(item.lineTotal)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {item.negotiable && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#FBBF24]/25 bg-[#0B1511] px-2.5 py-1.5 text-[11px]">
+                        <span className="text-[#FCD34D]">
+                          🤝 Negotiate unit price (Shop min: <strong>{formatKsh(minFloor)}</strong>):
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min={minFloor}
+                            max={item.unitPrice}
+                            step="1"
+                            value={offerInput}
+                            onChange={(e) =>
+                              setOfferedPrices((prev) => ({
+                                ...prev,
+                                [item.productId]: e.target.value,
+                              }))
+                            }
+                            placeholder={`Offer (${minFloor}–${item.unitPrice})`}
+                            className="h-7 w-36 rounded border border-[#2A4033] bg-[#111D18] px-2 font-mono text-xs text-white outline-none focus:border-[#FBBF24]"
+                          />
+                          {offerTooLow && (
+                            <span className="text-[10px] font-bold text-[#FDA4AF]">
+                              Min {formatKsh(minFloor)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Fulfilment Mode */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setFulfilment('delivery')}
+                className={`rounded-lg border p-3 text-left transition-colors ${
+                  fulfilment === 'delivery'
+                    ? 'border-[#34D399] bg-[#34D399]/12 text-[#F0F5F2]'
+                    : 'border-[#24372D] bg-[#0B1511] text-[#9AA9A0]'
+                }`}
+              >
+                <p className="text-xs font-extrabold">🚚 Express Farm Gate Delivery</p>
+                <p className="mt-0.5 text-[11px] text-[#829189]">
+                  Boda / Pickup dispatch direct to your ranch ({formatKsh(deliveryFee)})
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFulfilment('pickup')}
+                className={`rounded-lg border p-3 text-left transition-colors ${
+                  fulfilment === 'pickup'
+                    ? 'border-[#34D399] bg-[#34D399]/12 text-[#F0F5F2]'
+                    : 'border-[#24372D] bg-[#0B1511] text-[#9AA9A0]'
+                }`}
+              >
+                <p className="text-xs font-extrabold">🏪 Click &amp; Collect at Agro-Chemist</p>
+                <p className="mt-0.5 text-[11px] text-[#829189]">
+                  Reserved on confirmation · Free pickup at {firstShop?.shopLocation || 'Shop location not provided'}
+                </p>
+              </button>
+            </div>
+
+            {/* Delivery & Contact Fields */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-semibold text-[#C4D0C9]">
+                Farmer Phone (shop / delivery contact)
+                <input
+                  type="text"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="mt-1.5 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm text-white outline-none focus:border-[#34D399]"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-[#C4D0C9]">
+                County
+                <select
+                  value={county}
+                  onChange={(e) => setCounty(e.target.value)}
+                  className="mt-1.5 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm text-white outline-none focus:border-[#34D399]"
+                >
+                  {KENYA_COUNTIES.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {fulfilment === 'delivery' && (
+              <label className="block text-xs font-semibold text-[#C4D0C9]">
+                Farm Gate / Drop-Off Directions
+                <input
+                  type="text"
+                  required
+                  value={deliveryAddress}
+                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  placeholder="e.g. Olerai Ranch Gate B, 2km off Sotik Highway"
+                  className="mt-1.5 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm text-white outline-none focus:border-[#34D399]"
+                />
+              </label>
+            )}
+
+            {/* Payment Method */}
+            <div>
+              <span className="text-xs font-semibold text-[#C4D0C9]">Payment Method</span>
+              <div className="mt-1.5 grid gap-2.5 sm:grid-cols-3">
+                {([
+                  { id: 'M-Pesa', label: '📱 M-Pesa (manual)', sub: 'Payment is not processed here' },
+                  { id: 'Credit', label: '🤝 Shop credit', sub: 'Recorded as a shop debt' },
+                  { id: 'Bank/Card', label: '💳 Bank / card (manual)', sub: 'Payment is not processed here' },
+                ] as const).map((pm) => (
+                  <button
+                    key={pm.id}
+                    type="button"
+                    onClick={() => setPaymentMethod(pm.id)}
+                    className={`rounded-lg border p-2.5 text-left transition-colors ${
+                      paymentMethod === pm.id
+                        ? 'border-[#34D399] bg-[#34D399]/15 text-white'
+                        : 'border-[#24372D] bg-[#0B1511] text-[#9AA9A0]'
+                    }`}
+                  >
+                    <p className="text-xs font-bold">{pm.label}</p>
+                    <p className="text-[10px] text-[#829189]">{pm.sub}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {paymentMethod === 'M-Pesa' && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#FCD34D]/30 bg-[#0B1511] p-3">
+                <div>
+                  <p className="text-xs font-bold text-[#FCD34D]">M-Pesa is not connected; no payment request will be sent.</p>
+                  <p className="text-[10px] text-[#829189]">You can enter a payment reference after arranging payment directly with the shop.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={mpesaCode}
+                    onChange={(e) => setMpesaCode(e.target.value)}
+                    aria-label="M-Pesa reference code"
+                    placeholder="Optional reference"
+                    className="h-8 w-32 rounded border border-[#2A4033] bg-[#111D18] px-2 font-mono text-xs font-bold text-[#6EE7B7]"
+                  />
+                </div>
+              </div>
+            )}
+
+            <label className="block text-xs font-semibold text-[#C4D0C9]">
+              Optional Vet / Pharmacist Consultation Note
+              <input
+                type="text"
+                value={consultationNote}
+                onChange={(e) => setConsultationNote(e.target.value)}
+                placeholder="e.g. For 3 lactating Friesians (450kg) — please include withdrawal instructions"
+                className="mt-1.5 h-9 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-xs text-white outline-none focus:border-[#34D399]"
+              />
+            </label>
+
+            {/* Financial Breakdown */}
+            <div className="rounded-lg border border-[#24372D] bg-[#0B1511] p-3.5 text-xs space-y-1.5">
+              <div className="flex justify-between text-[#9AA9A0]">
+                <span>Items Subtotal ({items.reduce((s, i) => s + i.qty, 0)} units)</span>
+                <span className="font-mono">{formatKsh(rawSubtotal)}</span>
+              </div>
+              {discountTotal > 0 && (
+                <div className="flex justify-between text-[#FCD34D]">
+                  <span>Bulk Tier Savings</span>
+                  <span className="font-mono">−{formatKsh(discountTotal)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-[#9AA9A0]">
+                <span>{fulfilment === 'delivery' ? 'Express Farm Delivery' : 'Shop Pickup'}</span>
+                <span className="font-mono">{deliveryFee > 0 ? formatKsh(deliveryFee) : 'FREE'}</span>
+              </div>
+              <div className="flex justify-between border-t border-[#24372D] pt-2 text-sm font-black text-[#F0F5F2]">
+                <span>Order total (payment not processed)</span>
+                <span className="font-mono text-[#6EE7B7]">{formatKsh(grandTotal)}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-10 rounded-lg border border-[#2A4033] px-4 text-xs font-semibold text-[#C4D0C9]"
+              >
+                Continue Shopping
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || items.length === 0}
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#34D399] px-5 text-xs font-black text-[#07150F] shadow-lg transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ShieldCheck className="size-4" /> {submitting ? 'Submitting…' : `Confirm Order · ${formatKsh(grandTotal)}`}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function OnlineOrderReceiptModal({
+  order,
+  onClose,
+  onLogMedicine,
+}: {
+  order: OnlineAgroOrder;
+  onClose: () => void;
+  onLogMedicine: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-[95] grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label="Agro-Chemist Order Receipt"
+        className="w-full max-w-lg rounded-xl border border-[#34D399]/50 bg-[#111D18] p-5 shadow-2xl sm:p-6"
+      >
+        <div className="flex items-start justify-between border-b border-[#24372D] pb-4">
+          <div>
+            <span className="rounded-full border border-[#FCD34D]/40 bg-[#FCD34D]/15 px-2.5 py-0.5 text-[10px] font-extrabold text-[#FCD34D]">
+            ORDER RECEIPT · TAX INVOICE PENDING
+            </span>
+            <h2 className="mt-1.5 text-lg font-black text-[#F0F5F2]">{order.shopName}</h2>
+            <p className="text-[11px] text-[#829189]">
+              Permit: {order.shopPermit} · Tel: {order.shopPhone} · Tax invoice: <strong className="font-mono text-[#FCD34D]">{order.etimsRef || 'Pending KRA setup'}</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex size-8 items-center justify-center rounded-md border border-[#2A4033] text-[#9AA9A0] hover:text-white"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        <div className="my-4 space-y-2 rounded-lg border border-[#24372D] bg-[#0B1511] p-3.5 text-xs">
+          <div className="flex justify-between">
+            <span className="text-[#829189]">Order ID:</span>
+            <span className="font-mono font-bold text-[#6EE7B7]">{order.id}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-[#829189]">Buyer / Ranch:</span>
+            <span className="font-bold text-white">{order.farmerName} ({order.farmerPhone})</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-[#829189]">Fulfilment:</span>
+            <span className="font-semibold text-[#E7EFEA]">
+              {order.fulfilment === 'delivery' ? `🚚 Delivery to ${order.deliveryAddress}` : '🏪 Shop Pickup'} ({order.status})
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-[#829189]">Payment:</span>
+            <span className="font-semibold text-[#6EE7B7]">
+              {order.paymentMethod} {order.mpesaCode ? `(${order.mpesaCode})` : ''}
+            </span>
+          </div>
+        </div>
+
+        <div className="divide-y divide-[#24372D] rounded-lg border border-[#24372D] bg-[#0B1511] px-3.5">
+          {order.items.map((item) => (
+            <div key={item.productId} className="flex items-center justify-between py-2.5 text-xs">
+              <div>
+                <p className="font-bold text-[#F0F5F2]">
+                  {item.emoji} {item.qty}× {item.productName}
+                </p>
+                <p className="text-[10px] text-[#829189]">
+                  @ {formatKsh(item.unitPrice)} {item.discountPct > 0 ? `(−${item.discountPct}% bulk)` : ''}
+                </p>
+              </div>
+              <span className="font-mono font-bold text-[#E7EFEA]">{formatKsh(item.lineTotal)}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-3 space-y-1 text-xs">
+          {order.discountTotal > 0 && (
+            <div className="flex justify-between text-[#FCD34D]">
+              <span>Bulk Discount Saved</span>
+              <span className="font-mono">−{formatKsh(order.discountTotal)}</span>
+            </div>
+          )}
+          <div className="flex justify-between text-[#9AA9A0]">
+            <span>Delivery Fee</span>
+            <span className="font-mono">{order.deliveryFee > 0 ? formatKsh(order.deliveryFee) : 'FREE'}</span>
+          </div>
+          <div className="flex justify-between border-t border-[#24372D] pt-2 text-sm font-black text-white">
+            <span>Order total (payment not processed)</span>
+            <span className="font-mono text-[#6EE7B7]">{formatKsh(order.total)}</span>
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-wrap justify-between gap-2 border-t border-[#24372D] pt-4">
+          <button
+            type="button"
+            onClick={onLogMedicine}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/15 px-3 py-1.5 text-xs font-bold text-[#FDA4AF]"
+          >
+            💉 Log Purchased Medicine to Herd
+          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="min-h-9 rounded-lg border border-[#2A4033] px-3 py-1.5 text-xs font-semibold text-[#C4D0C9] hover:text-white"
+            >
+              🖨️ Print Order Receipt
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-9 rounded-lg bg-[#34D399] px-4 py-1.5 text-xs font-black text-[#07150F]"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 

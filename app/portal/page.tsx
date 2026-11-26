@@ -89,7 +89,11 @@ const roleBundles = [
   { roles: 'Farmer + Veterinarian + Agro-chemist', calculation: 'KSh 100 + KSh 50 + KSh 50', total: 'KSh 200' },
 ];
 
-export default async function PortalPage() {
+export default async function PortalPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ accessRequired?: string | string[] }>;
+}) {
   if (!getSupabasePublicConfig()) redirect('/login?authError=configuration');
 
   const supabase = await createClient();
@@ -97,6 +101,17 @@ export default async function PortalPage() {
 
   const { data: claims, error } = await supabase.auth.getClaims();
   if (error || !claims) redirect('/login?authError=unauthorized');
+
+  const params = await searchParams;
+  const accessRequired = Array.isArray(params.accessRequired) ? params.accessRequired[0] : params.accessRequired;
+  const accessRoleLabel =
+    accessRequired === 'agro-chemist'
+      ? 'Agro-chemist'
+      : accessRequired === 'veterinarian'
+        ? 'Veterinarian'
+        : accessRequired === 'farmer'
+          ? 'Farmer'
+          : null;
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#F1F2EB] text-zinc-950">
@@ -114,6 +129,13 @@ export default async function PortalPage() {
           </div>
         </div>
       </header>
+
+      {accessRoleLabel && (
+        <div className="border-b border-[#E49B0F]/40 bg-[#FFF9EA] px-4 py-3 text-center text-sm text-zinc-800">
+          <strong>{accessRoleLabel} dashboard access requires an active paid subscription.</strong>{' '}
+          Choose or renew a plan below. Payment access is not granted automatically.
+        </div>
+      )}
 
       <section className="relative isolate overflow-hidden bg-[#063D2D] text-white">
         <div

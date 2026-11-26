@@ -1,0 +1,57 @@
+/*
+.agrochemist-dashboard-container {
+  display: flex;
+  min-height: 100vh;
+  background-color: #1e1e2f; 
+}
+
+.sidebar-nav {
+  width: 250px;
+  background-color: #12121e; 
+  padding: 15px 0;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.sidebar-nav ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 20px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  border-left: 3px solid transparent;
+}
+
+.nav-item:hover {
+  background-color: #2a2a3a;
+}
+
+.nav-item .icon {
+  margin-right: 15px;
+  font-size: 1.2em;
+}
+
+.nav-item span:last-child {
+    white-space: nowrap;
+    font-size: 0.95em;
+}
+
+.dashboard-content {
+  flex-grow: 1;
+  padding: 20px;
+  background-color: #1e1e2f;
+}
+
+.dashboard-content .title {
+    color: #ffffff;
+    border-bottom: 1px solid #333;
+    padding-bottom: 10px;
+    margin-bottom: 20px;
+}
+*/
