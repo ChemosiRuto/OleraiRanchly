@@ -1,10 +1,10 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowRight, ArrowRightLeft, Beef, Check, ShieldCheck, ShoppingCart, Stethoscope } from 'lucide-react';
+import BrandLogo from '@/components/brand/BrandLogo';
+import MotionRanchBackdrop from '@/components/visuals/MotionRanchBackdrop';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
-import logo from '../../images/logoF.png';
 
 export const metadata = {
   title: 'Choose your workspace | Olerai Ranchly',
@@ -38,8 +38,8 @@ const workspaces = [
   },
   {
     number: '03',
-    role: 'AGRO-CHEMIST',
-    title: 'Agro-chemist dashboard',
+    role: 'AGRO-VET',
+    title: 'Agro-Vet dashboard',
     description: 'Showcase products, manage inquiries and reach nearby farmers.',
     href: '/dashboard/agro-chemist',
     icon: ShoppingCart,
@@ -71,12 +71,12 @@ const plans = [
     labelStyle: 'text-[#A9462D] bg-[#F8EAE4]',
   },
   {
-    name: 'Agro-chemist',
+    name: 'Agro-Vet',
     audience: 'PRO ACCESS',
     price: 'KSh 100',
-    description: 'Full Agro-chemist Pro access for a standalone account.',
-    features: ['All Agro-chemist Pro dashboard features', 'Storefront and product catalogue', 'Farmer inquiries and seller tools'],
-    upgradeNote: 'Already on a paid role? Add Agro-chemist access for +KSh 50/month.',
+    description: 'Full Agro-Vet Pro access for a standalone account.',
+    features: ['All Agro-Vet Pro dashboard features', 'Storefront and product catalogue', 'Farmer inquiries and seller tools'],
+    upgradeNote: 'Already on a paid role? Add Agro-Vet access for +KSh 50/month.',
     style: 'border-zinc-200 bg-white',
     labelStyle: 'text-[#805500] bg-[#FFF1D0]',
   },
@@ -84,9 +84,9 @@ const plans = [
 
 const roleBundles = [
   { roles: 'Farmer + Veterinarian', calculation: 'KSh 100 + KSh 50', total: 'KSh 150' },
-  { roles: 'Farmer + Agro-chemist', calculation: 'KSh 100 + KSh 50', total: 'KSh 150' },
-  { roles: 'Veterinarian + Agro-chemist', calculation: 'KSh 100 + KSh 50', total: 'KSh 150' },
-  { roles: 'Farmer + Veterinarian + Agro-chemist', calculation: 'KSh 100 + KSh 50 + KSh 50', total: 'KSh 200' },
+  { roles: 'Farmer + Agro-Vet', calculation: 'KSh 100 + KSh 50', total: 'KSh 150' },
+  { roles: 'Veterinarian + Agro-Vet', calculation: 'KSh 100 + KSh 50', total: 'KSh 150' },
+  { roles: 'Farmer + Veterinarian + Agro-Vet', calculation: 'KSh 100 + KSh 50 + KSh 50', total: 'KSh 200' },
 ];
 
 export default async function PortalPage({
@@ -106,7 +106,7 @@ export default async function PortalPage({
   const accessRequired = Array.isArray(params.accessRequired) ? params.accessRequired[0] : params.accessRequired;
   const accessRoleLabel =
     accessRequired === 'agro-chemist'
-      ? 'Agro-chemist'
+      ? 'Agro-Vet'
       : accessRequired === 'veterinarian'
         ? 'Veterinarian'
         : accessRequired === 'farmer'
@@ -117,11 +117,8 @@ export default async function PortalPage({
     <main className="min-h-screen overflow-hidden bg-[#F1F2EB] text-zinc-950">
       <header className="relative z-10 border-b border-zinc-200/80 bg-[#FCFBF7]">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-          <Link href="/" aria-label="Olerai Ranchly home" className="flex items-center gap-3">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#FFF1C7] ring-1 ring-[#E49B0F]/60">
-              <Image src={logo} alt="" priority className="size-10 object-contain" />
-            </span>
-            <span className="text-lg font-bold leading-none text-black">Olerai<span className="text-[#E49B0F]">Ranchly</span></span>
+          <Link href="/" aria-label="Olerai Ranchly home" className="flex items-center">
+            <BrandLogo theme="light" size={44} priority showTagline />
           </Link>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500 sm:gap-5">
             <span className="hidden items-center gap-2 sm:inline-flex"><ShieldCheck aria-hidden="true" className="size-4 text-[#004700]" /> Member portal</span>
@@ -138,15 +135,8 @@ export default async function PortalPage({
       )}
 
       <section className="relative isolate overflow-hidden bg-[#063D2D] text-white">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 opacity-30"
-          style={{
-            backgroundImage: 'linear-gradient(rgba(255,255,255,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.07) 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-          }}
-        />
-        <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:px-8 lg:py-20">
+        <MotionRanchBackdrop showPhoto showGrid intensity="rich" />
+        <div className="relative z-10 mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:px-8 lg:py-20">
           <div>
             <p className="mb-5 flex items-center gap-3 text-[11px] font-bold tracking-[0.2em] text-[#F3C96A]">
               <span className="h-px w-8 bg-[#E49B0F]" /> RANCHLY / MEMBER ACCESS
@@ -280,7 +270,23 @@ export default async function PortalPage({
             <ArrowRightLeft aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#004700] sm:mt-0" />
             <p className="text-xs leading-relaxed text-zinc-600">After access, add, pause or switch roles from your dashboard. Farmer free access is for farmers only; paid prices above unlock the full Pro feature set for each role.</p>
           </div>
-          <p className="mt-4 text-xs leading-relaxed text-zinc-500">All amounts are monthly in Kenyan shillings. Combined-role totals use the upgrade prices shown above.</p>
+          <div className="mt-4 rounded-sm border border-zinc-200 bg-white p-4 text-xs leading-relaxed text-zinc-600">
+            <p className="font-bold text-zinc-900">Billing &amp; subscription terms (Google Play compliant)</p>
+            <ul className="mt-2 list-disc space-y-1 pl-4">
+              <li>
+                <strong>Digital workspace subscriptions:</strong> Optional paid monthly plans (KSh 100–200/month) on Android will be billed exclusively through <strong>Google Play Billing</strong> (which supports M-Pesa Xpress, cards, and carrier billing in Kenya) once store billing is activated. Subscriptions renew monthly unless cancelled at least 24 hours before renewal in Google Play &rarr; Payments &amp; subscriptions.
+              </li>
+              <li>
+                <strong>Introductory access:</strong> New accounts receive 40 days of full access with no automatic charge at the end of day 40. Core Farmer tools remain free.
+              </li>
+              <li>
+                <strong>Physical goods &amp; on-farm services:</strong> Livestock marketplace sales, physical agro-vet supplies, and in-person veterinary consultations are settled directly between buyer and provider outside Google Play Billing.
+              </li>
+            </ul>
+            <p className="mt-2 text-[11px] text-zinc-500">
+              See our <Link href="/terms" className="font-semibold text-[#004700] underline underline-offset-4">Terms of Service</Link> and <Link href="/privacy" className="font-semibold text-[#004700] underline underline-offset-4">Privacy Policy</Link> for full details.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -304,18 +310,15 @@ export default async function PortalPage({
 
       <footer className="bg-[#063D2D] text-emerald-50">
         <div className="mx-auto grid w-full min-w-0 gap-9 px-4 py-10 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center lg:px-8">
-          <Link href="/" aria-label="Olerai Ranchly home" className="flex items-center gap-3 justify-self-start">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#FFF1C7] ring-1 ring-[#E49B0F]/70">
-              <Image src={logo} alt="" className="size-11 object-contain" />
-            </span>
-            <span className="flex flex-col">
-              <span className="text-lg font-bold leading-none text-white">Olerai<span className="text-[#F3C96A]">Ranchly</span></span>
-              <span className="mt-1 text-[9px] font-bold tracking-[0.16em] text-emerald-100/60">MEMBER WORKSPACE</span>
-            </span>
+          <Link href="/" aria-label="Olerai Ranchly home" className="flex items-center justify-self-start">
+            <BrandLogo theme="dark" size={48} subtitle="MEMBER WORKSPACE" />
           </Link>
           <nav aria-label="Portal footer" className="flex max-w-full flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium text-emerald-50/80 md:justify-end">
             <Link href="#workspaces" className="transition-colors hover:text-[#F3C96A]">Workspaces</Link>
             <Link href="#pricing" className="transition-colors hover:text-[#F3C96A]">Pricing</Link>
+            <Link href="/privacy" className="transition-colors hover:text-[#F3C96A]">Privacy</Link>
+            <Link href="/terms" className="transition-colors hover:text-[#F3C96A]">Terms</Link>
+            <Link href="/account-deletion" className="transition-colors hover:text-[#F3C96A]">Delete account</Link>
             <Link href="/" className="transition-colors hover:text-[#F3C96A]">Main site</Link>
           </nav>
         </div>

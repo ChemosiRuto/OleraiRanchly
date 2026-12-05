@@ -5,7 +5,7 @@ export type DashboardRole = 'farmer' | 'veterinarian' | 'agro-chemist';
 
 export type DashboardAccess = {
   allowed: boolean;
-  reason: 'paid' | 'grace' | 'payment_required' | 'unauthenticated' | 'invalid_role';
+  reason: 'paid' | 'grace' | 'free' | 'payment_required' | 'unauthenticated' | 'invalid_role';
   accessUntil?: string;
 };
 

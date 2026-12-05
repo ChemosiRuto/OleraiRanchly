@@ -1,33 +1,100 @@
 'use client';
-import { useState } from 'react';
-import { Plus } from 'lucide-react';
 
-const faqItems = [
-  { q: 'Is OleraiRanchly really free to start?', a: 'Yes. The Free plan includes record-keeping for up to 20 animals, marketplace access, community Q&A, and service locator.' },
-  { q: 'Do I need a smartphone to use it?', a: 'No. The app works on smartphones, but we support USSD and SMS on feature phones.' },
-  { q: 'Is my money safe? Does OleraiRanchly hold funds?', a: 'We don\'t hold or manage any money. Payments go directly between farmers, buyers, vets and agro-chemists via M-Pesa.' },
-];
+import { useState } from 'react';
+import Link from 'next/link';
+import { Minus, Plus } from 'lucide-react';
+
+const FAQ_ITEMS = [
+  {
+    q: 'What is included when I create an account today?',
+    a: 'Every new account starts with 40 days of full workspace access (including 10 bonus days) across Farmer, Veterinarian, and Agro-Vet tools. No payment card is collected at signup, and after day 40 the core Farmer tier remains free while optional Pro plans start at KSh 100/month.',
+  },
+  {
+    q: 'Can one account switch between Farmer, Veterinarian, and Agro-Vet?',
+    a: 'Yes. Many Kenyan agribusiness owners both rear livestock and operate an agro-vet shop or veterinary practice. One Olerai Ranchly account lets you open and switch between workspaces directly from your sidebar or Member Portal.',
+  },
+  {
+    q: 'How do payments work for subscriptions vs. supplies and vet visits?',
+    a: 'Olerai Ranchly never holds user money. Physical agro-vet supplies, marketplace livestock sales, and clinic or on-farm veterinary consultations settle directly between buyer and provider (for example via M-Pesa or cash). Optional digital Pro workspace subscriptions on Android are billed exclusively through Google Play Billing.',
+  },
+  {
+    q: 'Does Olerai Ranchly issue loans or livestock insurance?',
+    a: 'No. Olerai Ranchly is not a bank, CBK Digital Credit Provider (DCP), money lender, or IRA-licensed insurer. The Finance & Cover tab provides educational herd valuation, repayment calculators, and non-binding comparison guides only — no loans or insurance policies are issued inside the app.',
+  },
+  {
+    q: 'How is my farm or clinical data protected, and can I delete my account?',
+    a: 'Your herd records, milk logs, animal photos, clinical patients, and shop books are isolated to your authenticated Supabase account using Row Level Security. You can permanently delete your account and associated data anytime in Settings or via our web Account Deletion page.',
+  },
+] as const;
 
 export default function FAQ() {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section id="faq" className="py-24" style={{ backgroundColor: '#f4f4f5' }}>
-      <div className="container mx-auto px-4 max-w-3xl">
-        <h2 className="text-4xl font-bold text-center mb-16 text-zinc-950">Everything you need <span className="text-[#004700] italic">to know</span></h2>
-        <div className="space-y-4">
-          {faqItems.map((item, i) => (
-            <div key={i} className="bg-white rounded-xl border border-zinc-200 p-6">
-              <button
-                onClick={() => setOpenIndex(openIndex === i ? null : i)}
-                className="flex w-full justify-between items-center font-semibold text-left text-zinc-950"
-              >
-                {item.q}
-                <Plus className={`w-5 h-5 transition-transform ${openIndex === i ? 'rotate-45' : ''} text-[#004700]`} />
-              </button>
-              {openIndex === i && <p className="mt-4 text-zinc-600 text-sm leading-relaxed">{item.a}</p>}
-            </div>
-          ))}
+    <section
+      id="faq"
+      className="scroll-mt-20 border-b border-zinc-900/10 bg-white py-16 sm:py-20 lg:py-24"
+      aria-labelledby="faq-heading"
+    >
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:gap-16 lg:px-8">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#063D2D]">
+            Common questions
+          </p>
+          <h2
+            id="faq-heading"
+            className="mt-2.5 text-3xl font-bold tracking-[-0.025em] leading-tight text-zinc-950 sm:text-4xl"
+          >
+            Straight answers before you sign up.
+          </h2>
+          <p className="mt-4 text-sm leading-relaxed text-zinc-600">
+            Looking for full legal terms, data handling details, or account removal instructions?
+          </p>
+          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-[#063D2D]">
+            <Link href="/privacy" className="underline decoration-[#063D2D]/30 underline-offset-4 hover:decoration-[#063D2D]">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="underline decoration-[#063D2D]/30 underline-offset-4 hover:decoration-[#063D2D]">
+              Terms of Service
+            </Link>
+            <Link href="/account-deletion" className="underline decoration-[#063D2D]/30 underline-offset-4 hover:decoration-[#063D2D]">
+              Account Deletion
+            </Link>
+          </div>
+        </div>
+
+        {/* Hairline-divided editorial accordion (zero card boxes) */}
+        <div className="min-w-0 divide-y divide-zinc-900/10 border-y border-zinc-900/10">
+          {FAQ_ITEMS.map((item, index) => {
+            const isOpen = openIndex === index;
+            return (
+              <div key={item.q}>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={`faq-answer-${index}`}
+                  onClick={() => setOpenIndex(isOpen ? null : index)}
+                  className="flex w-full items-start justify-between gap-4 py-5 text-left transition-colors hover:text-[#063D2D]"
+                >
+                  <span className="text-sm font-bold leading-snug text-zinc-950 sm:text-base">
+                    {item.q}
+                  </span>
+                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center text-[#063D2D]">
+                    {isOpen ? (
+                      <Minus aria-hidden="true" className="size-4" />
+                    ) : (
+                      <Plus aria-hidden="true" className="size-4" />
+                    )}
+                  </span>
+                </button>
+                {isOpen && (
+                  <div id={`faq-answer-${index}`} className="pb-5 pr-8">
+                    <p className="text-sm leading-relaxed text-zinc-600">{item.a}</p>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>

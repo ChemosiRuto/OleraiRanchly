@@ -237,13 +237,13 @@ export default function VetRecordConsultModal({
           className="relative z-10 flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#1C3A4A] bg-[#042230] shadow-2xl"
         >
           {/* Sticky Header */}
-          <div className="flex items-center justify-between gap-3 border-b border-[#1C3A4A] bg-[#062E40]/60 px-5 py-4">
-            <div className="flex items-center gap-3">
-              <span className="flex size-9 items-center justify-center rounded-lg border border-[#22D3EE]/40 bg-[#22D3EE]/15 text-[#22D3EE]">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#1C3A4A] bg-[#062E40]/60 px-4 py-3.5 sm:px-5 sm:py-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#22D3EE]/40 bg-[#22D3EE]/15 text-[#22D3EE]">
                 <Stethoscope className="size-5" aria-hidden="true" />
               </span>
-              <div>
-                <h3 id="record-consult-title" className="text-base font-bold text-[#F0F7FA]">
+              <div className="min-w-0">
+                <h3 id="record-consult-title" className="text-sm font-bold text-[#F0F7FA] sm:text-base">
                   {consultToEdit ? 'Update consultation record' : 'Record consultation'}
                 </h3>
                 <p className="text-[11px] text-[#93B3C3]">
@@ -255,14 +255,15 @@ export default function VetRecordConsultModal({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="rounded-md p-1.5 text-[#93B3C3] hover:bg-white/5 hover:text-white"
+              className="shrink-0 rounded-md p-1.5 text-[#93B3C3] hover:bg-white/5 hover:text-white"
             >
               <X className="size-5" />
             </button>
           </div>
 
           {/* Scrollable Form */}
-          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-5">
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
             {error && (
               <div className="flex items-center gap-2 rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/10 px-3 py-2.5 text-xs font-medium text-[#FDA4AF]">
                 <AlertTriangle className="size-4 shrink-0" />
@@ -583,9 +584,10 @@ export default function VetRecordConsultModal({
                 />
               </div>
             </div>
+            </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-end gap-2 border-t border-[#1C3A4A] pt-4">
+            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-[#1C3A4A] bg-[#042230] px-4 py-3 sm:flex-row sm:items-center sm:justify-end sm:px-5 sm:py-4">
               <button
                 type="button"
                 onClick={onClose}

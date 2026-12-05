@@ -457,10 +457,10 @@ export default function VetPatientDialog({
         className="my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#26536B] bg-[#062E40] shadow-[0_28px_90px_rgba(0,0,0,0.72)] sm:max-h-[calc(100dvh-2rem)]"
       >
         {/* Sticky Clinical Header + Live Preview */}
-        <header className="shrink-0 border-b border-[#1C3A4A] bg-[#042230]/95 px-5 py-4 backdrop-blur sm:px-7">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-3.5">
-              <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#22D3EE]/35 bg-[#09394F] font-mono text-base font-black text-[#67E8F9]">
+        <header className="shrink-0 border-b border-[#1C3A4A] bg-[#042230]/95 px-3.5 py-2.5 backdrop-blur sm:px-7 sm:py-4">
+          <div className="flex items-start justify-between gap-2.5 sm:gap-4">
+            <div className="flex min-w-0 items-start gap-2.5 sm:gap-3.5">
+              <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#22D3EE]/35 bg-[#09394F] font-mono text-sm font-black text-[#67E8F9] sm:size-12 sm:text-base">
                 {photoDataUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -473,31 +473,31 @@ export default function VetPatientDialog({
                 )}
               </div>
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#67E8F9]">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-[#67E8F9] sm:gap-1.5 sm:px-2.5 sm:text-[10px]">
                     {isEdit ? <Pencil className="size-3" /> : <Plus className="size-3" />}
-                    {isEdit ? 'Edit patient chart' : 'Clinical patient intake'}
+                    {isEdit ? 'Edit chart' : 'Patient intake'}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${activeStatusMeta.badgeClass}`}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold sm:gap-1.5 sm:px-2.5 sm:text-[10px] ${activeStatusMeta.badgeClass}`}
                   >
                     <ActiveStatusIcon className="size-3" aria-hidden="true" />
                     {activeStatusMeta.label}
                   </span>
                   <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${PATIENT_PRIORITY_META[priority].badgeClass}`}
+                    className={`hidden items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold sm:inline-flex ${PATIENT_PRIORITY_META[priority].badgeClass}`}
                   >
                     {PATIENT_PRIORITY_META[priority].label}
                   </span>
                   {withdrawalSummary.hasActiveWithdrawal && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#FBBF24]/50 bg-[#FBBF24]/15 px-2 py-0.5 text-[10px] font-bold text-[#FCD34D]">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#FBBF24]/50 bg-[#FBBF24]/15 px-2 py-0.5 text-[9px] font-bold text-[#FCD34D] sm:text-[10px]">
                       <AlertTriangle className="size-3" /> Withdrawal active
                     </span>
                   )}
                 </div>
                 <h2
                   id="vet-patient-dialog-title"
-                  className="mt-1.5 truncate text-lg font-bold text-[#F0F7FA] sm:text-xl"
+                  className="mt-1 break-words text-base font-bold leading-snug text-[#F0F7FA] sm:mt-1.5 sm:text-xl"
                 >
                   {isEdit
                     ? `${patientToEdit?.name} (${patientToEdit?.tag})`
@@ -505,7 +505,7 @@ export default function VetPatientDialog({
                     ? `${name.trim()}${tag.trim() ? ` · ${tag.trim()}` : ''}`
                     : 'Register new veterinary patient'}
                 </h2>
-                <p className="mt-0.5 text-xs text-[#7A95A3]">
+                <p className="mt-0.5 truncate text-[11px] text-[#7A95A3] sm:text-xs">
                   {resolvedSpecies}
                   {breed.trim() ? ` · ${breed.trim()}` : ''}
                   {owner.trim() ? ` · Owner: ${owner.trim()}` : ''}
@@ -525,7 +525,7 @@ export default function VetPatientDialog({
 
           {/* Section View Tabs */}
           <div
-            className="mt-3.5 flex flex-wrap items-center gap-1.5"
+            className="mt-2.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:mt-3.5 sm:flex-wrap sm:overflow-visible sm:pb-0"
             role="tablist"
             aria-label="Patient intake sections"
           >
@@ -538,7 +538,7 @@ export default function VetPatientDialog({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-3 text-[11px] font-bold transition-colors ${
+                  className={`inline-flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-bold transition-colors sm:px-3 ${
                     selected
                       ? 'border-[#22D3EE]/60 bg-[#22D3EE]/15 text-[#67E8F9]'
                       : 'border-[#1C3A4A] bg-[#062E40] text-[#93B3C3] hover:border-[#26536B] hover:text-white'
@@ -564,7 +564,7 @@ export default function VetPatientDialog({
 
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
+          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-3.5 py-4 sm:space-y-7 sm:px-7 sm:py-6">
             {error && (
               <div
                 role="alert"
@@ -1112,7 +1112,7 @@ export default function VetPatientDialog({
                       </button>
                     )}
                   </div>
-                  <div className="mt-3 grid grid-cols-5 gap-2">
+                  <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-5 sm:gap-2">
                     {BODY_CONDITION_GUIDE.map((item) => {
                       const active = bodyConditionScore === item.score;
                       return (
@@ -1121,14 +1121,14 @@ export default function VetPatientDialog({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setBodyConditionScore(active ? null : item.score)}
-                          className={`flex flex-col items-center rounded-lg border px-2 py-2 text-center transition-colors ${
+                          className={`flex min-w-0 flex-col items-center rounded-lg border px-1.5 py-2 text-center transition-colors sm:px-2 ${
                             active
                               ? 'border-[#22D3EE] bg-[#22D3EE]/15 text-white ring-1 ring-[#22D3EE]/35'
                               : 'border-[#1C3A4A] bg-[#062E40] text-[#B8CDD8] hover:border-[#26536B] hover:text-white'
                           }`}
                         >
                           <span className="font-mono text-sm font-black">{item.score}</span>
-                          <span className="mt-0.5 text-[10px] font-semibold leading-tight">
+                          <span className="mt-0.5 w-full truncate text-[10px] font-semibold leading-tight">
                             {item.label}
                           </span>
                         </button>
@@ -1584,7 +1584,7 @@ export default function VetPatientDialog({
           </div>
 
           {/* Sticky Footer with Readiness Status */}
-          <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-[#1C3A4A] bg-[#042230]/95 px-5 py-3.5 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-7">
+          <footer className="flex shrink-0 flex-col gap-2 border-t border-[#1C3A4A] bg-[#042230]/95 px-3.5 py-2.5 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-3.5">
             <div className="flex flex-wrap items-center gap-2 text-[11px]">
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-semibold ${
@@ -1607,20 +1607,20 @@ export default function VetPatientDialog({
                 <span className="text-[#7A95A3]">{medications.length} Rx</span>
               )}
             </div>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row">
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-10 rounded-lg border border-[#26536B] px-4 text-xs font-semibold text-[#B8CDD8] transition-colors hover:border-[#3A7596] hover:text-white"
+                className="min-h-10 rounded-lg border border-[#26536B] px-3 text-xs font-semibold text-[#B8CDD8] transition-colors hover:border-[#3A7596] hover:text-white sm:px-4"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#22D3EE] px-5 text-xs font-bold text-[#031A26] shadow-[0_0_24px_rgba(34,211,238,0.28)] transition-colors hover:bg-[#67E8F9]"
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[#22D3EE] px-3 text-xs font-bold text-[#031A26] shadow-[0_0_24px_rgba(34,211,238,0.28)] transition-colors hover:bg-[#67E8F9] sm:gap-2 sm:px-5"
               >
-                <CheckCircle2 className="size-4" aria-hidden="true" />
-                {isEdit ? 'Save patient changes' : 'Create patient record'}
+                <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{isEdit ? 'Save changes' : 'Create patient'}</span>
               </button>
             </div>
           </footer>

@@ -39,12 +39,13 @@ import { STATUS_ICONS } from './VetPatientDialog';
 
 export type PatientConsultItem = {
   id: string;
+  patientId?: string;
   patient: string;
   owner: string;
   date: string;
   time: string;
   type: string;
-  status: 'completed' | 'upcoming';
+  status: 'completed' | 'upcoming' | 'missed';
   fee: number;
 };
 
@@ -94,7 +95,9 @@ export default function VetPatientDetailsModal({
     patient.vitals.heartRateBpm !== null ||
     patient.vitals.respiratoryRateRpm !== null ||
     patient.vitals.hydration !== 'not-assessed';
-  const patientConsults = consults.filter((c) => c.patient === patient.name);
+  const patientConsults = consults.filter((c) =>
+    c.patientId ? c.patientId === patient.id : c.patient === patient.name,
+  );
 
   const handleApplyStatus = () => {
     if (selectedStatus === patient.status && !statusNote.trim()) return;
@@ -117,10 +120,10 @@ export default function VetPatientDetailsModal({
         className="my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#26536B] bg-[#062E40] shadow-[0_28px_90px_rgba(0,0,0,0.72)] sm:max-h-[calc(100dvh-2rem)]"
       >
         {/* Header */}
-        <header className="shrink-0 border-b border-[#1C3A4A] bg-[#042230]/95 px-5 py-4 backdrop-blur sm:px-7">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-3.5">
-              <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#22D3EE]/35 bg-[#09394F] font-mono text-base font-black text-[#67E8F9]">
+        <header className="shrink-0 border-b border-[#1C3A4A] bg-[#042230]/95 px-3.5 py-3 backdrop-blur sm:px-7 sm:py-4">
+          <div className="flex items-start justify-between gap-2.5 sm:gap-4">
+            <div className="flex min-w-0 items-start gap-2.5 sm:gap-3.5">
+              <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#22D3EE]/35 bg-[#09394F] font-mono text-sm font-black text-[#67E8F9] sm:size-14 sm:text-base">
                 {patient.photoDataUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -133,29 +136,29 @@ export default function VetPatientDetailsModal({
                 )}
               </div>
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <h2
                     id="vet-patient-details-title"
-                    className="truncate text-lg font-bold text-[#F0F7FA] sm:text-xl"
+                    className="break-words text-base font-bold text-[#F0F7FA] sm:text-xl"
                   >
                     {patient.name}
                   </h2>
-                  <span className="rounded-md border border-[#1C3A4A] bg-[#09394F] px-2 py-0.5 font-mono text-[11px] font-bold text-[#B8CDD8]">
+                  <span className="rounded-md border border-[#1C3A4A] bg-[#09394F] px-2 py-0.5 font-mono text-[10px] font-bold text-[#B8CDD8] sm:text-[11px]">
                     {patient.tag}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusMeta.badgeClass}`}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold sm:gap-1.5 sm:px-2.5 sm:text-[11px] ${statusMeta.badgeClass}`}
                   >
                     <StatusIcon className="size-3" aria-hidden="true" />
                     {statusMeta.label}
                   </span>
                   <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${PATIENT_PRIORITY_META[patient.priority].badgeClass}`}
+                    className={`hidden items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold sm:inline-flex ${PATIENT_PRIORITY_META[patient.priority].badgeClass}`}
                   >
                     {PATIENT_PRIORITY_META[patient.priority].label}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-[#7A95A3]">
+                <p className="mt-1 break-words text-[11px] text-[#7A95A3] sm:text-xs">
                   {patient.species} · {patient.breed}
                   {patient.sex !== 'unknown'
                     ? ` · ${patient.sex === 'neutered' ? 'Neutered / Castrated' : patient.sex.charAt(0).toUpperCase() + patient.sex.slice(1)}`
@@ -177,7 +180,7 @@ export default function VetPatientDetailsModal({
         </header>
 
         {/* Scrollable Body */}
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3.5 py-4 sm:space-y-5 sm:px-7 sm:py-6">
           {/* Active Withdrawal Safety Banner */}
           {withdrawal.hasActiveWithdrawal && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FBBF24]/50 bg-[#FBBF24]/12 px-4 py-3 text-xs text-[#FCD34D]">
@@ -621,17 +624,30 @@ export default function VetPatientDetailsModal({
                 {patientConsults.map((c) => (
                   <div
                     key={c.id}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-[#1C3A4A]/70 bg-[#062E40] px-3 py-2.5"
+                    className="flex flex-col gap-2 rounded-lg border border-[#1C3A4A]/70 bg-[#062E40] px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-[#F0F7FA]">{c.type}</p>
+                      <p className="break-words text-xs font-semibold text-[#F0F7FA]">{c.type}</p>
                       <p className="mt-0.5 text-[10px] text-[#7A95A3]">
                         {c.date} · {c.time}
                       </p>
                     </div>
-                    <span className="font-mono text-xs font-bold text-[#67E8F9]">
-                      KSh {c.fee.toLocaleString('en-KE')}
-                    </span>
+                    <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
+                      <span
+                        className={`rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                          c.status === 'completed'
+                            ? 'border-[#34D399]/35 bg-[#34D399]/10 text-[#6EE7B7]'
+                            : c.status === 'missed'
+                            ? 'border-[#FB7185]/35 bg-[#FB7185]/10 text-[#FDA4AF]'
+                            : 'border-[#22D3EE]/35 bg-[#22D3EE]/10 text-[#67E8F9]'
+                        }`}
+                      >
+                        {c.status}
+                      </span>
+                      <span className="whitespace-nowrap font-mono text-xs font-bold text-[#67E8F9]">
+                        KSh {c.fee.toLocaleString('en-KE')}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -644,10 +660,10 @@ export default function VetPatientDetailsModal({
         </div>
 
         {/* Footer Actions */}
-        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#1C3A4A] bg-[#042230]/95 px-5 py-3.5 backdrop-blur sm:px-7">
+        <footer className="flex shrink-0 flex-col gap-2 border-t border-[#1C3A4A] bg-[#042230]/95 px-3.5 py-2.5 backdrop-blur sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-7 sm:py-3.5">
           <div>
             {confirmDelete ? (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-[#FDA4AF]">Remove record?</span>
                 <button
                   type="button"
@@ -668,34 +684,34 @@ export default function VetPatientDetailsModal({
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-semibold text-[#7A95A3] transition-colors hover:border-[#FB7185]/30 hover:bg-[#FB7185]/10 hover:text-[#FDA4AF]"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-semibold text-[#7A95A3] transition-colors hover:border-[#FB7185]/30 hover:bg-[#FB7185]/10 hover:text-[#FDA4AF] sm:min-h-9 sm:px-2.5"
               >
                 <Trash2 className="size-3.5" /> Delete record
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-10 rounded-lg border border-[#26536B] px-4 text-xs font-semibold text-[#B8CDD8] hover:text-white"
+              className="hidden min-h-10 rounded-lg border border-[#26536B] px-4 text-xs font-semibold text-[#B8CDD8] hover:text-white sm:inline-flex sm:items-center"
             >
               Close
             </button>
             <button
               type="button"
               onClick={() => onEdit(patient.id)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#22D3EE]/40 bg-[#22D3EE]/10 px-4 text-xs font-bold text-[#67E8F9] hover:bg-[#22D3EE]/20"
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[#22D3EE]/40 bg-[#22D3EE]/10 px-3 text-xs font-bold text-[#67E8F9] hover:bg-[#22D3EE]/20 sm:min-h-10 sm:px-4"
             >
-              <Pencil className="size-3.5" /> Edit patient
+              <Pencil className="size-3.5 shrink-0" /> Edit
             </button>
             <button
               type="button"
               onClick={() => onRecordConsult(patient.id)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#22D3EE] px-4 text-xs font-bold text-[#031A26] hover:bg-[#67E8F9]"
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[#22D3EE] px-3 text-xs font-bold text-[#031A26] hover:bg-[#67E8F9] sm:min-h-10 sm:px-4"
             >
-              <Stethoscope className="size-3.5" /> Record consult
+              <Stethoscope className="size-3.5 shrink-0" /> Record consult
             </button>
           </div>
         </footer>

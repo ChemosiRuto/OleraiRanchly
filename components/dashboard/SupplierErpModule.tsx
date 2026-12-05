@@ -48,6 +48,10 @@ function formatKsh(n: number): string {
   return 'Ksh ' + Math.round(n).toLocaleString('en-KE');
 }
 
+function createAuditEntryId(entityId: string): string {
+  return `AUD-${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${entityId}`;
+}
+
 type ErpTab = 'suppliers' | 'grn' | 'invoices' | 'notes' | 'reports';
 
 export function SupplierErpWorkspace({
@@ -106,8 +110,8 @@ export function SupplierErpWorkspace({
     action: SupplierAuditLog['action'],
     summary: string,
   ): SupplierAuditLog => ({
-    id: `AUD-${String(erpState.auditLogs.length + 1).padStart(3, '0')}-${entityId}`,
-    timestamp: `${todayIso}T12:00:00Z`,
+    id: createAuditEntryId(entityId),
+    timestamp: new Date().toISOString(),
     actorName: operatorRole === 'Manager' ? managerName : 'Peter Korir',
     actorRole: operatorRole,
     entityType,
@@ -244,15 +248,17 @@ export function SupplierErpWorkspace({
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', maxWidth: '100%' }}>
           {/* Role Governance Switch */}
           <div
             style={{
-              display: 'inline-flex',
+              display: 'flex',
+              flexWrap: 'wrap',
               alignItems: 'center',
+              maxWidth: '100%',
               background: 'var(--surface-2)',
               border: '1px solid var(--border)',
-              borderRadius: 999,
+              borderRadius: 12,
               padding: 3,
               gap: 4,
             }}
@@ -345,49 +351,49 @@ export function SupplierErpWorkspace({
       {/* Top KPI Cards */}
       <div className="stat-grid">
         <div className="stat-card">
-          <div className="stat-top">
-            <span className="stat-label">Total Supplier Debt (AP)</span>
-            <div className="stat-icon red">🏦</div>
+          <div className="sc-head">
+            <span className="sc-label">Total Supplier Debt (AP)</span>
+            <div className="sc-icon red">🏦</div>
           </div>
-          <div className="stat-value danger">{formatKsh(globalMetrics.totalPayableDebt)}</div>
-          <div className="stat-sub">
+          <div className="sc-value" style={{ color: '#f87171' }}>{formatKsh(globalMetrics.totalPayableDebt)}</div>
+          <div className="sc-sub">
             Across {erpState.suppliers.length} registered wholesale suppliers
           </div>
         </div>
 
         <div className="stat-card">
-          <div className="stat-top">
-            <span className="stat-label">Overdue Supplier Balances</span>
-            <div className="stat-icon gold">⏰</div>
+          <div className="sc-head">
+            <span className="sc-label">Overdue Supplier Balances</span>
+            <div className="sc-icon gold">⏰</div>
           </div>
-          <div className={`stat-value ${globalMetrics.totalOverdueDebt > 0 ? 'danger' : 'success'}`}>
+          <div className="sc-value" style={{ color: globalMetrics.totalOverdueDebt > 0 ? '#f87171' : '#34d399' }}>
             {formatKsh(globalMetrics.totalOverdueDebt)}
           </div>
-          <div className="stat-sub">
+          <div className="sc-sub">
             {globalMetrics.overdueInvoicesCount} invoice{globalMetrics.overdueInvoicesCount === 1 ? '' : 's'} past agreed credit period
           </div>
         </div>
 
         <div className="stat-card">
-          <div className="stat-top">
-            <span className="stat-label">Cash vs Credit Purchases</span>
-            <div className="stat-icon blue">⚖️</div>
+          <div className="sc-head">
+            <span className="sc-label">Cash vs Credit Purchases</span>
+            <div className="sc-icon blue">⚖️</div>
           </div>
-          <div className="stat-value">
+          <div className="sc-value">
             {formatKsh(globalMetrics.totalCashPurchases + globalMetrics.totalSplitDeposits)} Cash
           </div>
-          <div className="stat-sub">
+          <div className="sc-sub">
             {formatKsh(globalMetrics.totalCreditFinanced)} financed on Supplier Credit
           </div>
         </div>
 
         <div className="stat-card">
-          <div className="stat-top">
-            <span className="stat-label">Debit / Credit Note Savings</span>
-            <div className="stat-icon green">🛡️</div>
+          <div className="sc-head">
+            <span className="sc-label">Debit / Credit Note Savings</span>
+            <div className="sc-icon green">🛡️</div>
           </div>
-          <div className="stat-value success">{formatKsh(globalMetrics.totalNotesRecovered)}</div>
-          <div className="stat-sub">
+          <div className="sc-value" style={{ color: '#34d399' }}>{formatKsh(globalMetrics.totalNotesRecovered)}</div>
+          <div className="sc-sub">
             Deducted for damages, expired returns &amp; rebates ({globalMetrics.pendingApprovals} pending lock)
           </div>
         </div>
@@ -483,19 +489,19 @@ export function SupplierErpWorkspace({
                   const overLimit = sum.runningBalance > sup.creditLimit;
                   return (
                     <tr key={sup.id}>
-                      <td>
+                      <td data-label="Supplier & PIN">
                         <div style={{ fontWeight: 800, color: 'var(--text)' }}>{sup.name}</div>
                         <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 2 }}>
                           PIN: <strong>{sup.kraPin}</strong> {sup.kvmdLicense ? `· ${sup.kvmdLicense}` : ''}
                         </div>
                         <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>📍 {sup.location}</div>
                       </td>
-                      <td>
+                      <td data-label="Contact">
                         <div style={{ fontWeight: 700 }}>{sup.contactPerson}</div>
                         <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>📞 {sup.phone}</div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>✉️ {sup.email}</div>
+                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', wordBreak: 'break-all' }}>✉️ {sup.email}</div>
                       </td>
-                      <td>
+                      <td data-label="Payment Channels">
                         {sup.mpesaPaybill && (
                           <div style={{ fontSize: '0.73rem', marginBottom: 3 }}>
                             📱 <strong>Paybill:</strong> <span className="mono">{sup.mpesaPaybill}</span> · Acc:{' '}
@@ -513,14 +519,14 @@ export function SupplierErpWorkspace({
                           </div>
                         )}
                       </td>
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <td data-label="Credit Terms">
+                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                           <span className="tag-pill">{sup.creditDays} Days Credit</span>
                           <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                             Limit: <strong>{formatKsh(sup.creditLimit)}</strong>
                           </span>
                         </div>
-                        <div style={{ marginTop: 6, width: 160 }}>
+                        <div style={{ marginTop: 6, width: '100%', maxWidth: 180 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.66rem', marginBottom: 2 }}>
                             <span>Utilization</span>
                             <strong style={{ color: overLimit ? '#ef4444' : utilPct > 80 ? '#fbbf24' : '#34d399' }}>
@@ -538,7 +544,7 @@ export function SupplierErpWorkspace({
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Running Debt">
                         <div className="mono" style={{ fontSize: '0.92rem', fontWeight: 900, color: sum.runningBalance > 0 ? '#f87171' : '#34d399' }}>
                           {formatKsh(sum.runningBalance)}
                         </div>
@@ -546,16 +552,16 @@ export function SupplierErpWorkspace({
                           Total Purchased: {formatKsh(sum.totalPurchases)}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Overdue">
                         {sum.overdueBalance > 0 ? (
-                          <span className="etims-badge pending" style={{ background: 'rgba(239,68,68,0.16)', color: '#f87171' }}>
+                          <span className="etims-badge etims-pending" style={{ background: 'rgba(239,68,68,0.16)', color: '#f87171' }}>
                             ⚠️ {formatKsh(sum.overdueBalance)} ({sum.overdueCount})
                           </span>
                         ) : (
-                          <span className="etims-badge ok">✅ 0 Overdue</span>
+                          <span className="etims-badge etims-ok">✅ 0 Overdue</span>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Actions">
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                           <button
                             type="button"
@@ -619,10 +625,10 @@ export function SupplierErpWorkspace({
                 Every delivery is logged with Delivery Note No., Receiving Staff, Batch No., Expiry Date, Unit of Measure, Ordered vs Received Good vs Damaged/Short Variances, and Cash/Credit/Split classification.
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', width: '100%' }}>
               <select
                 className="form-select"
-                style={{ width: 'auto', minWidth: 190 }}
+                style={{ width: 'auto', minWidth: 0, maxWidth: '100%', flex: '1 1 180px' }}
                 value={selectedSupplierFilter}
                 onChange={e => setSelectedSupplierFilter(e.target.value)}
               >
@@ -753,10 +759,10 @@ export function SupplierErpWorkspace({
                           const daysToExpiry = line.expiryDate ? daysBetweenIso(todayIso, line.expiryDate) : null;
                           return (
                             <tr key={line.id}>
-                              <td><strong>{line.productName}</strong></td>
-                              <td><span className="tag-pill">{line.uom}</span></td>
-                              <td className="mono">{line.batchNo}</td>
-                              <td>
+                              <td data-label="Product"><strong>{line.productName}</strong></td>
+                              <td data-label="UoM"><span className="tag-pill">{line.uom}</span></td>
+                              <td data-label="Batch No." className="mono">{line.batchNo}</td>
+                              <td data-label="Expiry Date">
                                 {line.expiryDate ? (
                                   <span
                                     style={{
@@ -775,16 +781,16 @@ export function SupplierErpWorkspace({
                                   <span style={{ color: 'var(--text-muted)' }}>N/A (Equipment)</span>
                                 )}
                               </td>
-                              <td className="mono">{line.orderedQty}</td>
-                              <td className="mono"><strong style={{ color: '#34d399' }}>+{line.receivedGoodQty}</strong></td>
-                              <td className="mono" style={{ color: line.damagedQty > 0 ? '#ef4444' : 'var(--text-muted)', fontWeight: line.damagedQty > 0 ? 800 : 400 }}>
+                              <td data-label="Ordered" className="mono">{line.orderedQty}</td>
+                              <td data-label="Received Good" className="mono"><strong style={{ color: '#34d399' }}>+{line.receivedGoodQty}</strong></td>
+                              <td data-label="Damaged" className="mono" style={{ color: line.damagedQty > 0 ? '#ef4444' : 'var(--text-muted)', fontWeight: line.damagedQty > 0 ? 800 : 400 }}>
                                 {line.damagedQty}
                               </td>
-                              <td className="mono" style={{ color: line.shortQty > 0 ? '#fbbf24' : 'var(--text-muted)', fontWeight: line.shortQty > 0 ? 800 : 400 }}>
+                              <td data-label="Short" className="mono" style={{ color: line.shortQty > 0 ? '#fbbf24' : 'var(--text-muted)', fontWeight: line.shortQty > 0 ? 800 : 400 }}>
                                 {line.shortQty}
                               </td>
-                              <td className="mono">{formatKsh(line.unitCost)}</td>
-                              <td className="mono"><strong>{formatKsh(line.receivedGoodQty * line.unitCost)}</strong></td>
+                              <td data-label="Unit Cost" className="mono">{formatKsh(line.unitCost)}</td>
+                              <td data-label="Accepted Value" className="mono"><strong>{formatKsh(line.receivedGoodQty * line.unitCost)}</strong></td>
                             </tr>
                           );
                         })}
@@ -814,10 +820,10 @@ export function SupplierErpWorkspace({
                 Links physical supplier invoices to verified GRNs, calculates automatic due dates from supplier credit periods, and flags overdue balances.
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', width: '100%' }}>
               <select
                 className="form-select"
-                style={{ width: 'auto', minWidth: 170 }}
+                style={{ width: 'auto', minWidth: 0, maxWidth: '100%', flex: '1 1 160px' }}
                 value={selectedSupplierFilter}
                 onChange={e => setSelectedSupplierFilter(e.target.value)}
               >
@@ -828,7 +834,7 @@ export function SupplierErpWorkspace({
               </select>
               <select
                 className="form-select"
-                style={{ width: 'auto' }}
+                style={{ width: 'auto', minWidth: 0, maxWidth: '100%', flex: '1 1 150px' }}
                 value={invoiceClassFilter}
                 onChange={e => setInvoiceClassFilter(e.target.value as 'ALL' | PaymentClassification)}
               >
@@ -839,7 +845,7 @@ export function SupplierErpWorkspace({
               </select>
               <select
                 className="form-select"
-                style={{ width: 'auto' }}
+                style={{ width: 'auto', minWidth: 0, maxWidth: '100%', flex: '1 1 150px' }}
                 value={invoiceAgingFilter}
                 onChange={e => setInvoiceAgingFilter(e.target.value)}
               >
@@ -885,18 +891,18 @@ export function SupplierErpWorkspace({
                     const isOverdue = aging.daysOverdue > 0;
                     return (
                       <tr key={inv.id}>
-                        <td>
+                        <td data-label="Invoice / GRN">
                           <div style={{ fontWeight: 800 }}>{inv.supplierInvoiceNo}</div>
                           <div className="mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                             {inv.id} · Linked: {inv.grnId} {inv.locked ? '🔒' : '⏳'}
                           </div>
                         </td>
-                        <td><strong>{inv.supplierName}</strong></td>
-                        <td>
+                        <td data-label="Supplier"><strong>{inv.supplierName}</strong></td>
+                        <td data-label="Class">
                           <span className="tag-pill">{inv.paymentClassification}</span>
                         </td>
-                        <td className="mono">{inv.invoiceDate}</td>
-                        <td className="mono">
+                        <td data-label="Invoice Date" className="mono">{inv.invoiceDate}</td>
+                        <td data-label="Due Date" className="mono">
                           <div style={{ fontWeight: 700, color: isOverdue ? '#f87171' : 'var(--text)' }}>{inv.dueDate}</div>
                           {aging.balance > 0 && (
                             <div style={{ fontSize: '0.66rem', color: isOverdue ? '#ef4444' : '#34d399' }}>
@@ -904,18 +910,18 @@ export function SupplierErpWorkspace({
                             </div>
                           )}
                         </td>
-                        <td className="mono">{formatKsh(inv.totalAmount)}</td>
-                        <td className="mono" style={{ color: '#22d3ee' }}>{formatKsh(inv.depositPaidOnEntry)}</td>
-                        <td className="mono" style={{ color: inv.debitCreditAdjustments > 0 ? '#a855f7' : 'var(--text-muted)' }}>
+                        <td data-label="Billed Total" className="mono">{formatKsh(inv.totalAmount)}</td>
+                        <td data-label="Deposit Paid" className="mono" style={{ color: '#22d3ee' }}>{formatKsh(inv.depositPaidOnEntry)}</td>
+                        <td data-label="DN/CN Adjusted" className="mono" style={{ color: inv.debitCreditAdjustments > 0 ? '#a855f7' : 'var(--text-muted)' }}>
                           {inv.debitCreditAdjustments > 0 ? `-${formatKsh(inv.debitCreditAdjustments)}` : 'Ksh 0'}
                         </td>
-                        <td className="mono" style={{ color: '#34d399' }}>{formatKsh(inv.installmentsPaid)}</td>
-                        <td className="mono">
+                        <td data-label="Installments" className="mono" style={{ color: '#34d399' }}>{formatKsh(inv.installmentsPaid)}</td>
+                        <td data-label="Balance Due" className="mono">
                           <strong style={{ color: aging.balance > 0 ? '#f87171' : '#34d399' }}>
                             {formatKsh(aging.balance)}
                           </strong>
                         </td>
-                        <td>
+                        <td data-label="Aging Status">
                           <span
                             className="etims-badge"
                             style={{
@@ -936,7 +942,7 @@ export function SupplierErpWorkspace({
                             {aging.status}
                           </span>
                         </td>
-                        <td>
+                        <td data-label="Actions">
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                             {aging.balance > 0 && (
                               <button
@@ -1012,7 +1018,7 @@ export function SupplierErpWorkspace({
               <tbody>
                 {erpState.notes.map(note => (
                   <tr key={note.id}>
-                    <td>
+                    <td data-label="Note ID & Type">
                       <div style={{ fontWeight: 800 }}>{note.id}</div>
                       <span
                         style={{
@@ -1027,14 +1033,14 @@ export function SupplierErpWorkspace({
                         {note.type === 'DEBIT_NOTE' ? '📤 Debit Note (Issued)' : `📥 Credit Note (${note.supplierCreditNoteRef || 'Supplier'})`}
                       </span>
                     </td>
-                    <td className="mono">{note.date}</td>
-                    <td>
+                    <td data-label="Date" className="mono">{note.date}</td>
+                    <td data-label="Supplier & Invoice">
                       <div><strong>{note.supplierName}</strong></div>
                       <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                         Invoice: {note.supplierInvoiceNo} {note.grnId ? `· ${note.grnId}` : ''}
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Reason & Items">
                       <div style={{ fontWeight: 700 }}>{note.reasonCategory}</div>
                       {note.items.length > 0 && (
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -1043,7 +1049,7 @@ export function SupplierErpWorkspace({
                       )}
                       {note.notes && <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{note.notes}</div>}
                     </td>
-                    <td>
+                    <td data-label="Inventory Impact">
                       {note.affectInventory ? (
                         <span style={{ color: '#f87171', fontWeight: 800, fontSize: '0.74rem' }}>
                           📉 Stock Deducted (-{note.items.reduce((s, i) => s + i.qty, 0)} units)
@@ -1054,12 +1060,12 @@ export function SupplierErpWorkspace({
                         </span>
                       )}
                     </td>
-                    <td className="mono">
+                    <td data-label="Debt Reduction" className="mono">
                       <strong style={{ color: '#34d399' }}>-{formatKsh(note.amount)}</strong>
                     </td>
-                    <td>
+                    <td data-label="Approval & Lock">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span className={`etims-badge ${note.locked ? 'ok' : 'pending'}`}>
+                        <span className={`etims-badge ${note.locked ? 'etims-ok' : 'etims-pending'}`}>
                           {note.locked ? '🔒 Approved & Locked' : '⏳ Pending Manager'}
                         </span>
                         {!note.locked && (
@@ -1119,7 +1125,7 @@ export function SupplierErpWorkspace({
                       const limitPct = (s.creditLimit / maxScale) * 100;
                       return (
                         <div key={s.id}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: 4 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4, fontSize: '0.74rem', marginBottom: 4 }}>
                             <strong>{s.name}</strong>
                             <span className="mono">
                               Balance: <strong>{formatKsh(sum.runningBalance)}</strong> (Overdue: {formatKsh(sum.overdueBalance)}) / Limit: {formatKsh(s.creditLimit)}
@@ -1149,7 +1155,7 @@ export function SupplierErpWorkspace({
                         </div>
                       );
                     })}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: 4 }}>
                       <span>Ksh 0 (Origin)</span>
                       <span>🔵 Current Debt · 🔴 Overdue Debt · 🟡 Credit Limit Marker</span>
                       <span>{formatKsh(maxScale)}</span>
@@ -1179,27 +1185,27 @@ export function SupplierErpWorkspace({
                     const sum = supplierSummaries.get(s.id)!;
                     return (
                       <tr key={s.id}>
-                        <td><strong>{s.name}</strong></td>
-                        <td>{s.creditDays} Days</td>
-                        <td className="mono">{formatKsh(sum.currentBucket)}</td>
-                        <td className="mono" style={{ color: sum.bucket1to30 > 0 ? '#fbbf24' : undefined, fontWeight: sum.bucket1to30 > 0 ? 800 : 400 }}>
+                        <td data-label="Supplier"><strong>{s.name}</strong></td>
+                        <td data-label="Credit Terms">{s.creditDays} Days</td>
+                        <td data-label="Current" className="mono">{formatKsh(sum.currentBucket)}</td>
+                        <td data-label="1–30d Overdue" className="mono" style={{ color: sum.bucket1to30 > 0 ? '#fbbf24' : undefined, fontWeight: sum.bucket1to30 > 0 ? 800 : 400 }}>
                           {formatKsh(sum.bucket1to30)}
                         </td>
-                        <td className="mono" style={{ color: sum.bucket31to60 > 0 ? '#f97316' : undefined, fontWeight: sum.bucket31to60 > 0 ? 800 : 400 }}>
+                        <td data-label="31–60d Overdue" className="mono" style={{ color: sum.bucket31to60 > 0 ? '#f97316' : undefined, fontWeight: sum.bucket31to60 > 0 ? 800 : 400 }}>
                           {formatKsh(sum.bucket31to60)}
                         </td>
-                        <td className="mono" style={{ color: sum.bucket61to90 > 0 ? '#ef4444' : undefined }}>
+                        <td data-label="61–90d Overdue" className="mono" style={{ color: sum.bucket61to90 > 0 ? '#ef4444' : undefined }}>
                           {formatKsh(sum.bucket61to90)}
                         </td>
-                        <td className="mono" style={{ color: sum.bucket90Plus > 0 ? '#ef4444' : undefined }}>
+                        <td data-label="90+d Overdue" className="mono" style={{ color: sum.bucket90Plus > 0 ? '#ef4444' : undefined }}>
                           {formatKsh(sum.bucket90Plus)}
                         </td>
-                        <td className="mono">
+                        <td data-label="Total Payable" className="mono">
                           <strong style={{ color: sum.runningBalance > 0 ? '#f87171' : '#34d399' }}>
                             {formatKsh(sum.runningBalance)}
                           </strong>
                         </td>
-                        <td>
+                        <td data-label="Statement">
                           <button
                             type="button"
                             className="btn btn-outline btn-sm"
@@ -1246,14 +1252,14 @@ export function SupplierErpWorkspace({
                     const sum = supplierSummaries.get(s.id)!;
                     return (
                       <tr key={s.id}>
-                        <td><strong>{s.name}</strong></td>
-                        <td className="mono"><strong>{formatKsh(sum.totalPurchases)}</strong></td>
-                        <td className="mono" style={{ color: '#34d399' }}>{formatKsh(sum.cashOnDeliveryTotal)}</td>
-                        <td className="mono" style={{ color: '#22d3ee' }}>{formatKsh(sum.splitDepositsTotal)}</td>
-                        <td className="mono" style={{ color: '#fbbf24' }}>{formatKsh(sum.creditInvoicedTotal)}</td>
-                        <td className="mono" style={{ color: '#c084fc' }}>-{formatKsh(sum.totalNotesAdjusted)}</td>
-                        <td className="mono" style={{ color: '#34d399' }}>{formatKsh(sum.totalInstallmentsPaid)}</td>
-                        <td className="mono"><strong>{formatKsh(sum.runningBalance)}</strong></td>
+                        <td data-label="Supplier"><strong>{s.name}</strong></td>
+                        <td data-label="Total Billed" className="mono"><strong>{formatKsh(sum.totalPurchases)}</strong></td>
+                        <td data-label="Cash (COD)" className="mono" style={{ color: '#34d399' }}>{formatKsh(sum.cashOnDeliveryTotal)}</td>
+                        <td data-label="Split Deposits" className="mono" style={{ color: '#22d3ee' }}>{formatKsh(sum.splitDepositsTotal)}</td>
+                        <td data-label="On Credit" className="mono" style={{ color: '#fbbf24' }}>{formatKsh(sum.creditInvoicedTotal)}</td>
+                        <td data-label="DN/CN Rebates" className="mono" style={{ color: '#c084fc' }}>-{formatKsh(sum.totalNotesAdjusted)}</td>
+                        <td data-label="Installments" className="mono" style={{ color: '#34d399' }}>{formatKsh(sum.totalInstallmentsPaid)}</td>
+                        <td data-label="Closing Debt" className="mono"><strong>{formatKsh(sum.runningBalance)}</strong></td>
                       </tr>
                     );
                   })}
@@ -1299,11 +1305,11 @@ export function SupplierErpWorkspace({
                       );
                       return (
                         <tr key={`${g.id}-${line.id}`}>
-                          <td className="mono">{g.id} · {g.receivedDate}</td>
-                          <td>{g.supplierName}</td>
-                          <td><strong>{line.productName}</strong> ({line.uom})</td>
-                          <td className="mono">{line.batchNo}</td>
-                          <td>
+                          <td data-label="GRN & Date" className="mono">{g.id} · {g.receivedDate}</td>
+                          <td data-label="Supplier">{g.supplierName}</td>
+                          <td data-label="Product & UoM"><strong>{line.productName}</strong> ({line.uom})</td>
+                          <td data-label="Batch No." className="mono">{line.batchNo}</td>
+                          <td data-label="Expiry & Shelf Life">
                             {line.expiryDate ? (
                               <span
                                 style={{
@@ -1322,18 +1328,18 @@ export function SupplierErpWorkspace({
                               'Non-perishable'
                             )}
                           </td>
-                          <td className="mono">{line.receivedGoodQty}</td>
-                          <td className="mono" style={{ color: varUnits > 0 ? '#f87171' : 'var(--text-muted)' }}>
+                          <td data-label="Good Stocked" className="mono">{line.receivedGoodQty}</td>
+                          <td data-label="Damaged / Short" className="mono" style={{ color: varUnits > 0 ? '#f87171' : 'var(--text-muted)' }}>
                             {varUnits > 0 ? `${line.damagedQty} dmg / ${line.shortQty} short` : '0'}
                           </td>
-                          <td className="mono">{formatKsh(varVal)}</td>
-                          <td>
+                          <td data-label="Variance Value" className="mono">{formatKsh(varVal)}</td>
+                          <td data-label="Recovery Status">
                             {varVal === 0 ? (
-                              <span className="etims-badge ok">✅ Zero Loss</span>
+                              <span className="etims-badge etims-ok">✅ Zero Loss</span>
                             ) : hasNote ? (
-                              <span className="etims-badge ok">🛡️ Recovered via Debit Note</span>
+                              <span className="etims-badge etims-ok">🛡️ Recovered via Debit Note</span>
                             ) : (
-                              <span className="etims-badge pending">⚠️ Unrecovered — Issue DN</span>
+                              <span className="etims-badge etims-pending">⚠️ Unrecovered — Issue DN</span>
                             )}
                           </td>
                         </tr>
@@ -1372,18 +1378,18 @@ export function SupplierErpWorkspace({
                 <tbody>
                   {erpState.payments.map(pay => (
                     <tr key={pay.id}>
-                      <td className="mono"><strong>{pay.id}</strong></td>
-                      <td className="mono">{pay.paymentDate}</td>
-                      <td><strong>{pay.supplierName}</strong></td>
-                      <td>
+                      <td data-label="Voucher ID" className="mono"><strong>{pay.id}</strong></td>
+                      <td data-label="Date" className="mono">{pay.paymentDate}</td>
+                      <td data-label="Supplier"><strong>{pay.supplierName}</strong></td>
+                      <td data-label="Mode & Ref">
                         <div><strong>{pay.paymentMode}</strong></div>
                         <div className="mono" style={{ fontSize: '0.7rem', color: '#34d399' }}>Ref: {pay.referenceCode}</div>
                       </td>
-                      <td><span className="tag-pill">{pay.allocationMethod}</span></td>
-                      <td>
+                      <td data-label="Allocation"><span className="tag-pill">{pay.allocationMethod}</span></td>
+                      <td data-label="Invoices Settled">
                         {pay.allocations.map(a => `${a.supplierInvoiceNo} (${formatKsh(a.allocatedAmount)})`).join(' + ')}
                       </td>
-                      <td className="mono"><strong style={{ color: '#34d399' }}>{formatKsh(pay.amount)}</strong></td>
+                      <td data-label="Amount Paid" className="mono"><strong style={{ color: '#34d399' }}>{formatKsh(pay.amount)}</strong></td>
                     </tr>
                   ))}
                 </tbody>
@@ -1392,32 +1398,39 @@ export function SupplierErpWorkspace({
 
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
               <div style={{ fontSize: '0.8rem', fontWeight: 800, marginBottom: 8 }}>📜 User Governance &amp; Audit Trail</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 260, overflowY: 'auto' }}>
-                {erpState.auditLogs.map(log => (
-                  <div
-                    key={log.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: '8px 12px',
-                      borderRadius: 8,
-                      background: 'var(--surface-2)',
-                      border: '1px solid var(--border)',
-                      fontSize: '0.74rem',
-                    }}
-                  >
-                    <div>
-                      <span className="tag-pill" style={{ marginRight: 8 }}>{log.entityType} · {log.entityId}</span>
-                      <strong>{log.actorName} ({log.actorRole}):</strong> {log.summary}
+              {erpState.auditLogs.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 260, overflowY: 'auto' }}>
+                  {erpState.auditLogs.map(log => (
+                    <div
+                      key={log.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        background: 'var(--surface-2)',
+                        border: '1px solid var(--border)',
+                        fontSize: '0.74rem',
+                      }}
+                    >
+                      <div>
+                        <span className="tag-pill" style={{ marginRight: 8 }}>{log.entityType} · {log.entityId}</span>
+                        <strong>{log.actorName} ({log.actorRole}):</strong> {log.summary}
+                      </div>
+                      <span className="mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                        {log.timestamp.replace('T', ' ').slice(0, 16)}
+                      </span>
                     </div>
-                    <span className="mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                      {log.timestamp.replace('T', ' ').slice(0, 16)}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ padding: '16px 12px', borderRadius: 10, border: '1px dashed var(--border)', textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  No recorded activity yet. Supplier profiles, GRNs, notes, and settlements will be logged here automatically.
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1628,17 +1641,21 @@ export function SupplierErpWorkspace({
         />
       )}
 
-      {statementSupplierId && (
-        <SupplierStatementModal
-          supplier={erpState.suppliers.find(s => s.id === statementSupplierId)!}
-          grns={erpState.grns.filter(g => g.supplierId === statementSupplierId)}
-          invoices={erpState.invoices.filter(i => i.supplierId === statementSupplierId)}
-          notes={erpState.notes.filter(n => n.supplierId === statementSupplierId)}
-          payments={erpState.payments.filter(p => p.supplierId === statementSupplierId)}
-          todayIso={todayIso}
-          onClose={() => setStatementSupplierId(null)}
-        />
-      )}
+      {statementSupplierId && (() => {
+        const statementSupplier = erpState.suppliers.find(s => s.id === statementSupplierId);
+        if (!statementSupplier) return null;
+        return (
+          <SupplierStatementModal
+            supplier={statementSupplier}
+            grns={erpState.grns.filter(g => g.supplierId === statementSupplierId)}
+            invoices={erpState.invoices.filter(i => i.supplierId === statementSupplierId)}
+            notes={erpState.notes.filter(n => n.supplierId === statementSupplierId)}
+            payments={erpState.payments.filter(p => p.supplierId === statementSupplierId)}
+            todayIso={todayIso}
+            onClose={() => setStatementSupplierId(null)}
+          />
+        );
+      })()}
     </div>
   );
 }
@@ -1686,7 +1703,7 @@ function SupplierProfileModal({
       return;
     }
     onSave({
-      id: initial?.id ?? `SUP-${String(Date.now()).slice(-4)}`,
+      id: initial?.id ?? `SUP-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       name: name.trim(),
       kraPin: cleanPin,
       kvmdLicense: kvmdLicense.trim() || undefined,
@@ -1745,7 +1762,7 @@ function SupplierProfileModal({
             </div>
             <div className="form-group">
               <label className="form-label">Email &amp; Depot Location</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
                 <input className="form-input" value={email} onChange={e => setEmail(e.target.value)} placeholder="credit@supplier.co.ke" />
                 <input className="form-input" value={location} onChange={e => setLocation(e.target.value)} placeholder="e.g. Nakuru / Industrial Area" />
               </div>
@@ -1755,14 +1772,14 @@ function SupplierProfileModal({
           <div className="form-grid">
             <div className="form-group">
               <label className="form-label">M-Pesa Paybill &amp; Account Number</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
                 <input className="form-input" value={mpesaPaybill} onChange={e => setMpesaPaybill(e.target.value)} placeholder="Paybill (e.g. 514800)" />
                 <input className="form-input" value={mpesaAccount} onChange={e => setMpesaAccount(e.target.value)} placeholder="Account No." />
               </div>
             </div>
             <div className="form-group">
               <label className="form-label">Bank Name, Branch &amp; Account No.</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
                 <input className="form-input" value={bankName} onChange={e => setBankName(e.target.value)} placeholder="e.g. KCB Bank" />
                 <input className="form-input" value={bankAccountNo} onChange={e => setBankAccountNo(e.target.value)} placeholder="Account No." />
               </div>
@@ -1847,7 +1864,7 @@ function ReceiveGrnModal({
   const [paymentClassification, setPaymentClassification] = useState<PaymentClassification>('Credit');
   const [depositPaid, setDepositPaid] = useState('');
   const [paymentMode, setPaymentMode] = useState<SupplierPaymentChannel>('M-Pesa Paybill');
-  const [paymentRef, setPaymentRef] = useState('SGN82K41Q');
+  const [paymentRef, setPaymentRef] = useState('');
   const [autoIssueDebitForVariance, setAutoIssueDebitForVariance] = useState(true);
   const [lockImmediately, setLockImmediately] = useState(operatorRole === 'Manager');
   const [notes, setNotes] = useState('');
@@ -1985,8 +2002,9 @@ function ReceiveGrnModal({
       return;
     }
 
-    const grnId = `GRN-2026-${String(nextGrnSeq).padStart(3, '0')}`;
-    const invId = `PINV-2026-${String(nextInvSeq).padStart(3, '0')}`;
+    const yearStr = receivedDate.slice(0, 4) || todayIso.slice(0, 4);
+    const grnId = `GRN-${yearStr}-${String(nextGrnSeq).padStart(3, '0')}`;
+    const invId = `PINV-${yearStr}-${String(nextInvSeq).padStart(3, '0')}`;
     const isLocked = operatorRole === 'Manager' && lockImmediately;
 
     const normalizedLines: GrnLineItem[] = lines.map((l, i) => ({
@@ -2040,7 +2058,7 @@ function ReceiveGrnModal({
     if (autoIssueDebitForVariance && totalVarianceValue > 0) {
       const varLines = normalizedLines.filter(l => l.damagedQty + l.shortQty > 0);
       autoDebitNote = {
-        id: `DN-2026-${String(nextNoteSeq).padStart(3, '0')}`,
+        id: `DN-${yearStr}-${String(nextNoteSeq).padStart(3, '0')}`,
         type: 'DEBIT_NOTE',
         supplierId: activeSupplier.id,
         supplierName: activeSupplier.name,
@@ -2072,7 +2090,7 @@ function ReceiveGrnModal({
     let immediatePayment: SupplierPayment | undefined;
     if (depositNum > 0) {
       immediatePayment = {
-        id: `SPAY-2026-${String(nextPaySeq).padStart(3, '0')}`,
+        id: `SPAY-${yearStr}-${String(nextPaySeq).padStart(3, '0')}`,
         supplierId: activeSupplier.id,
         supplierName: activeSupplier.name,
         paymentDate: receivedDate,
@@ -2125,7 +2143,7 @@ function ReceiveGrnModal({
                 </select>
               )}
               {isCreatingNewSupplier && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 6 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 6 }}>
                   <input
                     className="form-input"
                     value={newSupplierName}
@@ -2146,7 +2164,7 @@ function ReceiveGrnModal({
             </div>
             <div className="form-group">
               <label className="form-label">Physical Delivery Note No. &amp; Supplier Invoice No. *</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
                 <input className="form-input" value={deliveryNoteNo} onChange={e => setDeliveryNoteNo(e.target.value)} placeholder="Delivery Note No." />
                 <input className="form-input" value={supplierInvoiceNo} onChange={e => setSupplierInvoiceNo(e.target.value)} placeholder="Supplier Invoice / eTIMS No." />
               </div>
@@ -2156,14 +2174,14 @@ function ReceiveGrnModal({
           <div className="form-grid">
             <div className="form-group">
               <label className="form-label">Delivery Date &amp; Receiving Staff</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
                 <input className="form-input" type="date" max={todayIso} value={receivedDate} onChange={e => setReceivedDate(e.target.value)} />
                 <input className="form-input" value={receivedBy} onChange={e => setReceivedBy(e.target.value)} placeholder="Receiving clerk name" />
               </div>
             </div>
             <div className="form-group">
               <label className="form-label">Cash vs. Credit Classification *</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100px, 100%), 1fr))', gap: 6 }}>
                 {(['Cash', 'Credit', 'Split'] as const).map(cls => (
                   <button
                     key={cls}
@@ -2189,7 +2207,7 @@ function ReceiveGrnModal({
 
           {/* GRN Line Items Builder */}
           <div style={{ marginBottom: 14, padding: 12, borderRadius: 10, border: '1px solid var(--border)', background: 'var(--surface-2)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
               <span style={{ fontSize: '0.78rem', fontWeight: 800 }}>📦 Delivery Line Items (Batch, Expiry, UoM &amp; Variances)</span>
               <button type="button" className="btn btn-outline btn-sm" onClick={addLine}>+ Add Product Line</button>
             </div>
@@ -2197,13 +2215,7 @@ function ReceiveGrnModal({
             {lines.map((line, idx) => (
               <div
                 key={line.id}
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1.6fr 1fr 1fr 1.1fr 0.7fr 0.7fr 0.7fr 0.9fr',
-                  gap: 6,
-                  alignItems: 'end',
-                  marginBottom: 8,
-                }}
+                className="grn-line-grid"
               >
                 <div>
                   <label className="form-label" style={{ fontSize: '0.65rem' }}>Product</label>
@@ -2466,7 +2478,7 @@ function DebitCreditNoteModal({
     const isLocked = operatorRole === 'Manager';
 
     onSave({
-      id: `${prefix}-2026-${String(nextSeq).padStart(3, '0')}`,
+      id: `${prefix}-${todayIso.slice(0, 4)}-${String(nextSeq).padStart(3, '0')}`,
       type,
       supplierId: supplier.id,
       supplierName: supplier.name,
@@ -2572,7 +2584,7 @@ function DebitCreditNoteModal({
           <div className="form-grid">
             <div className="form-group">
               <label className="form-label">Product &amp; Batch No.</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
                 <select
                   className="form-select"
                   value={productId}
@@ -2591,7 +2603,7 @@ function DebitCreditNoteModal({
             </div>
             <div className="form-group">
               <label className="form-label">Quantity &amp; Unit Cost / Adjustment (Ksh)</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 8 }}>
                 <input className="form-input" type="number" min={1} value={qty} onChange={e => setQty(e.target.value)} />
                 <input className="form-input" type="number" min={1} value={unitCost} onChange={e => setUnitCost(e.target.value)} />
               </div>
@@ -2653,7 +2665,7 @@ function SupplierPaymentModal({
   const [specificInvoiceId, setSpecificInvoiceId] = useState(defaultInvoiceId || '');
   const [amount, setAmount] = useState('');
   const [paymentMode, setPaymentMode] = useState<SupplierPaymentChannel>('M-Pesa Paybill');
-  const [referenceCode, setReferenceCode] = useState('SGP91M40K');
+  const [referenceCode, setReferenceCode] = useState('');
   const [paymentDate, setPaymentDate] = useState(todayIso);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
@@ -2706,7 +2718,7 @@ function SupplierPaymentModal({
     }
     const allocatedSum = allocationsPreview.reduce((s, a) => s + a.allocatedAmount, 0);
     onSave({
-      id: `SPAY-2026-${String(nextSeq).padStart(3, '0')}`,
+      id: `SPAY-${(paymentDate || todayIso).slice(0, 4)}-${String(nextSeq).padStart(3, '0')}`,
       supplierId: supplier.id,
       supplierName: supplier.name,
       paymentDate,
@@ -2790,9 +2802,10 @@ function SupplierPaymentModal({
               <label className="form-label">
                 Payment Amount (Ksh) · Unpaid Total: {formatKsh(totalUnpaidForSupplier)}
               </label>
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 <input
                   className="form-input"
+                  style={{ flex: '1 1 160px' }}
                   type="number"
                   min={1}
                   max={totalUnpaidForSupplier}
@@ -2811,7 +2824,7 @@ function SupplierPaymentModal({
             </div>
             <div className="form-group">
               <label className="form-label">Payment Channel &amp; Date</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: 8 }}>
                 <select
                   className="form-select"
                   value={paymentMode}
@@ -2946,17 +2959,18 @@ function SupplierStatementModal({
   const closingBalance = ledgerRows.length > 0 ? ledgerRows[ledgerRows.length - 1].runningBalance : 0;
 
   const downloadCsv = () => {
+    const escapeCsv = (val: string | number) => `"${String(val ?? '').replace(/"/g, '""')}"`;
     const header = ['Date', 'Reference', 'Transaction Type', 'Description', 'Billed / Debit (Ksh)', 'Paid / Credit (Ksh)', 'Running Balance (Ksh)'];
     const rows = ledgerRows.map(r => [
-      r.date,
-      `"${r.ref}"`,
-      `"${r.type}"`,
-      `"${r.description}"`,
+      escapeCsv(r.date),
+      escapeCsv(r.ref),
+      escapeCsv(r.type),
+      escapeCsv(r.description),
       r.debitBilled,
       r.creditPaid,
       r.runningBalance,
     ]);
-    const csv = [header.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const csv = [header.map(escapeCsv).join(','), ...rows.map(r => r.join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -2991,15 +3005,15 @@ function SupplierStatementModal({
             <tbody>
               {ledgerRows.map((row, idx) => (
                 <tr key={`${row.ref}-${idx}`}>
-                  <td className="mono">{row.date}</td>
-                  <td className="mono"><strong>{row.ref}</strong></td>
-                  <td>{row.type}</td>
-                  <td>{row.description}</td>
-                  <td className="mono">{row.debitBilled > 0 ? formatKsh(row.debitBilled) : '—'}</td>
-                  <td className="mono" style={{ color: '#34d399' }}>
+                  <td data-label="Date" className="mono">{row.date}</td>
+                  <td data-label="Reference" className="mono"><strong>{row.ref}</strong></td>
+                  <td data-label="Type">{row.type}</td>
+                  <td data-label="Description">{row.description}</td>
+                  <td data-label="Billed (+)" className="mono">{row.debitBilled > 0 ? formatKsh(row.debitBilled) : '—'}</td>
+                  <td data-label="Paid / Adj (-)" className="mono" style={{ color: '#34d399' }}>
                     {row.creditPaid > 0 ? `-${formatKsh(row.creditPaid)}` : '—'}
                   </td>
-                  <td className="mono"><strong>{formatKsh(row.runningBalance)}</strong></td>
+                  <td data-label="Running Balance" className="mono"><strong>{formatKsh(row.runningBalance)}</strong></td>
                 </tr>
               ))}
             </tbody>

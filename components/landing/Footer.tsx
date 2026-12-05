@@ -1,47 +1,93 @@
-import Image from 'next/image';
 import Link from 'next/link';
-import { FaFacebookF, FaLinkedinIn, FaTiktok, FaXTwitter } from 'react-icons/fa6';
-import logo from '../../images/logoF.png';
+import BrandLogo from '@/components/brand/BrandLogo';
+
+const FOOTER_GROUPS = [
+  {
+    heading: 'Platform',
+    links: [
+      { label: 'Workspaces', href: '#workspaces' },
+      { label: 'How it connects', href: '#ecosystem' },
+      { label: 'Pricing', href: '#pricing' },
+      { label: 'FAQ', href: '#faq' },
+    ],
+  },
+  {
+    heading: 'Workspaces',
+    links: [
+      { label: 'Farmer dashboard', href: '/dashboard/farmer' },
+      { label: 'Veterinarian dashboard', href: '/dashboard/veterinarian' },
+      { label: 'Agro-Vet dashboard', href: '/dashboard/agro-chemist' },
+      { label: 'Member portal', href: '/portal' },
+    ],
+  },
+  {
+    heading: 'Account',
+    links: [
+      { label: 'Log in', href: '/login' },
+      { label: 'Create account', href: '#header-start-free' },
+      { label: 'Update password', href: '/account/update-password' },
+    ],
+  },
+  {
+    heading: 'Legal & Safety',
+    links: [
+      { label: 'Privacy Policy', href: '/privacy' },
+      { label: 'Terms of Service', href: '/terms' },
+      { label: 'Data Protection (Kenya DPA)', href: '/privacy' },
+      { label: 'Delete Account & Data', href: '/account-deletion' },
+    ],
+  },
+] as const;
 
 export default function Footer() {
-  const links = {
-    Product: ['Features', 'How it works', 'For farmers', 'For vets', 'For agro-chemists'],
-    Resources: ['Blog', 'FAQ', 'Getting started', 'For providers'],
-    Company: ['About us', 'Partners', 'Careers', 'Contact'],
-    Legal: ['Privacy policy', 'Terms of service', 'Data protection', 'Cookie policy'],
-  };
-
   return (
-    <footer className="text-emerald-100 py-20" style={{ backgroundColor: '#004700' }}>
-      <div className="container mx-auto px-4 grid md:grid-cols-6 gap-16">
+    <footer className="bg-[#04241B] text-emerald-50/80">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-6 lg:gap-12 lg:px-8">
         <div className="md:col-span-2">
-          <Link href="/" aria-label="Olerai Ranchly home" className="mb-6 inline-flex items-center gap-3">
-            <Image src={logo} alt="" priority className="size-20 shrink-0 rounded-full bg-[#FFF1C7] p-2 ring-2 ring-[#E49B0F] object-contain" />
-            <span className="text-2xl font-bold text-black">Olerai<span className="text-[#E49B0F]">Ranchly</span></span>
+          <Link href="/" aria-label="Olerai Ranchly home" className="inline-flex items-center">
+            <BrandLogo theme="dark" size={48} showTagline />
           </Link>
-          <p className="text-sm leading-relaxed text-emerald-100/80 mb-6">
-            Digitizing livestock farming for rural farmers, vets and agro-chemists across Kenya — turning traditional practice into a data-driven agribusiness.
+          <p className="mt-4 max-w-xs text-xs leading-relaxed text-emerald-100/70 sm:text-sm">
+            Connected livestock record-keeping, veterinary bookings, and agro-vet operations
+            built for Kenyan farms, clinics, and shops.
           </p>
-          <div className="flex gap-4">
-            <a href="#" aria-label="Facebook" className="flex size-10 items-center justify-center rounded-full bg-emerald-950 text-[#E49B0F] transition-colors hover:bg-[#E49B0F] hover:text-black"><FaFacebookF aria-hidden="true" className="size-4" /></a>
-            <a href="#" aria-label="X (Twitter)" className="flex size-10 items-center justify-center rounded-full bg-emerald-950 text-[#E49B0F] transition-colors hover:bg-[#E49B0F] hover:text-black"><FaXTwitter aria-hidden="true" className="size-4" /></a>
-            <a href="#" aria-label="LinkedIn" className="flex size-10 items-center justify-center rounded-full bg-emerald-950 text-[#E49B0F] transition-colors hover:bg-[#E49B0F] hover:text-black"><FaLinkedinIn aria-hidden="true" className="size-4" /></a>
-            <a href="#" aria-label="TikTok" className="flex size-10 items-center justify-center rounded-full bg-emerald-950 text-[#E49B0F] transition-colors hover:bg-[#E49B0F] hover:text-black"><FaTiktok aria-hidden="true" className="size-4" /></a>
-          </div>
         </div>
-        {Object.entries(links).map(([title, items]) => (
-          <div key={title}>
-            <h4 className="font-semibold text-white mb-6">{title}</h4>
-            <ul className="space-y-4 text-sm">
-              {items.map(item => (
-                <li key={item}><a href="#" className="hover:text-[#E49B0F] transition-colors text-emerald-100">{item}</a></li>
+
+        {FOOTER_GROUPS.map((group) => (
+          <div key={group.heading}>
+            <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-white">
+              {group.heading}
+            </h3>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              {group.links.map((item) => (
+                <li key={item.label}>
+                  {item.href.startsWith('/') ? (
+                    <Link
+                      href={item.href}
+                      className="text-emerald-100/75 transition-colors hover:text-[#F3C96A]"
+                    >
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <a
+                      href={item.href}
+                      className="text-emerald-100/75 transition-colors hover:text-[#F3C96A]"
+                    >
+                      {item.label}
+                    </a>
+                  )}
+                </li>
               ))}
             </ul>
           </div>
         ))}
       </div>
-      <div className="container mx-auto px-4 mt-20 pt-8 border-t border-emerald-800 text-sm text-center text-emerald-300">
-        &copy; 2026 OleraiRanchly Livestock. Made in Kenya 🇰🇪
+
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-emerald-100/55 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+          <span>&copy; 2026 Olerai Ranchly. Built in Kenya.</span>
+          <span>Farmer · Veterinarian · Agro-Vet</span>
+        </div>
       </div>
     </footer>
   );

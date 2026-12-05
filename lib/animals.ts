@@ -284,7 +284,9 @@ export async function updateMyAnimal(
     throw new AnimalDataError('Animal record could not be found.');
   }
 
-  let photoPath = currentAnimal.photo_path;
+  const oldPhotoPath = currentAnimal.photo_path;
+  let nextPhotoPath = oldPhotoPath;
+  let uploadedNewPhotoPath: string | null = null;
 
   if (photo) {
     const extensions: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
@@ -303,21 +305,17 @@ export async function updateMyAnimal(
       throw new AnimalDataError('We could not upload the new photo. Try again.');
     }
 
-    // Remove old photo if exists
-    if (photoPath) {
-      await supabase.storage.from('animal-photos').remove([photoPath]);
-    }
-    photoPath = newPhotoPath;
-  } else if (removePhoto && photoPath) {
-    await supabase.storage.from('animal-photos').remove([photoPath]);
-    photoPath = null;
+    uploadedNewPhotoPath = newPhotoPath;
+    nextPhotoPath = newPhotoPath;
+  } else if (removePhoto && oldPhotoPath) {
+    nextPhotoPath = null;
   }
 
   const { data, error } = await supabase
     .from('animals')
     .update({
       ...input,
-      photo_path: photoPath,
+      photo_path: nextPhotoPath,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
@@ -326,7 +324,14 @@ export async function updateMyAnimal(
     .single();
 
   if (error) {
+    if (uploadedNewPhotoPath) {
+      await supabase.storage.from('animal-photos').remove([uploadedNewPhotoPath]).catch(() => {});
+    }
     throw new AnimalDataError(animalServiceMessage(error));
+  }
+
+  if (oldPhotoPath && (uploadedNewPhotoPath || removePhoto)) {
+    await supabase.storage.from('animal-photos').remove([oldPhotoPath]).catch(() => {});
   }
 
   return toAnimal(data as unknown as AnimalRow);

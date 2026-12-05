@@ -4,8 +4,15 @@ export type SupabasePublicConfig = {
 };
 
 export function getSupabasePublicConfig(): SupabasePublicConfig | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const rawKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+  if (!rawUrl || !rawKey) return null;
+
+  const url = rawUrl.trim().replace(/^["']|["']$/g, '');
+  const publishableKey = rawKey.trim().replace(/^["']|["']$/g, '');
 
   if (!url || !publishableKey) return null;
 

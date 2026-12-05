@@ -270,12 +270,12 @@ export function computeSupplierLedgerSummary(
   const totalPurchases = supInvoices.reduce((s, i) => s + i.totalAmount, 0);
   const cashOnDeliveryTotal = supInvoices
     .filter(i => i.paymentClassification === 'Cash')
-    .reduce((s, i) => s + i.totalAmount, 0);
+    .reduce((s, i) => s + i.depositPaidOnEntry, 0);
   const splitDepositsTotal = supInvoices
     .filter(i => i.paymentClassification === 'Split')
     .reduce((s, i) => s + i.depositPaidOnEntry, 0);
   const creditInvoicedTotal = supInvoices.reduce(
-    (s, i) => s + (i.totalAmount - i.depositPaidOnEntry),
+    (s, i) => s + Math.max(0, i.totalAmount - i.debitCreditAdjustments - i.depositPaidOnEntry),
     0,
   );
   const totalInstallmentsPaid = supInvoices.reduce((s, i) => s + i.installmentsPaid, 0);

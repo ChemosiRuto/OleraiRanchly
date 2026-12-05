@@ -3,6 +3,7 @@ import FarmerDashboard from '@/components/dashboard/FarmerDashboard';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 import { requireDashboardAccess } from '@/lib/dashboardAccess';
+import { resolveDashboardFirstName } from '@/lib/userDisplayNameServer';
 
 export const metadata = {
   title: 'Farmer dashboard | Olerai Ranchly',
@@ -22,5 +23,6 @@ export default async function FarmerDashboardPage() {
   if (error || !claims) redirect('/login?authError=unauthorized');
 
   const email = typeof claims.claims.email === 'string' ? claims.claims.email : 'Farmer';
-  return <FarmerDashboard email={email} />;
+  const { firstName, fullName } = await resolveDashboardFirstName(supabase, email, 'farmer');
+  return <FarmerDashboard email={email} initialFirstName={firstName} initialFullName={fullName} />;
 }

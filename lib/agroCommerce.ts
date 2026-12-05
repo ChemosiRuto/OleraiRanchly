@@ -114,7 +114,7 @@ export class AgroCommerceDataError extends Error {
 
 function commerceServiceMessage(error: { code?: string } | null | undefined) {
   if (error?.code === 'PGRST202' || error?.code === 'PGRST205' || error?.code === '42P01') {
-    return 'Online agro-chemist orders are not configured yet. Apply the online orders migration in Supabase, then try again.';
+    return 'Online agro-vet orders are not configured yet. Apply the online orders migration in Supabase, then try again.';
   }
   if (error?.code === '42501') return 'You do not have permission to access this online order.';
   if (error?.code === '23505') return 'This order was already submitted.';
@@ -178,21 +178,199 @@ export async function subscribeToMyFarmerAgroOrders(onUpdate: () => void): Promi
   return () => { void supabase.removeChannel(channel); };
 }
 
-export async function subscribeToMyAgroOrders(onUpdate: () => void): Promise<() => void> {
+export async function subscribeToMyAgroOrders(
+  onUpdate: (source: 'orders' | 'state') => void,
+): Promise<() => void> {
   const { supabase, user } = await getAgroCommerceUser();
   const channel = supabase
     .channel(`agro-chemist-orders-${user.id}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'agro_chemist_online_orders', filter: `seller_id=eq.${user.id}` },
-      onUpdate,
+      () => onUpdate('orders'),
     )
     .on(
       'postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'agro_chemist_dashboard_state', filter: `owner_id=eq.${user.id}` },
+      () => onUpdate('state'),
+    )
+    .subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+function isMissingSchemaError(error: { code?: string } | null | undefined): boolean {
+  return error?.code === 'PGRST205' || error?.code === '42P01';
+}
+
+type AgroPresenceRow = {
+  seller_id: string;
+  shop_name: string;
+  permit: string;
+  county: string;
+  location: string;
+  phone: string;
+  email: string;
+  shop_open: boolean;
+  is_online: boolean;
+  last_seen_at: string;
+};
+
+type FarmerPresenceRow = {
+  user_id: string;
+  email: string;
+  farmer_name: string;
+  farm_name: string;
+  county: string;
+  active_section: string;
+  is_online: boolean;
+  last_seen_at: string;
+};
+
+export async function upsertAgroShopPresenceToSupabase(
+  presence: Omit<AgroShopPresence, 'lastSeenMs'>,
+): Promise<void> {
+  updateAgroShopPresence(presence);
+  const supabase = createClient();
+  if (!supabase) return;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+
+  const { error } = await supabase.from('agro_chemist_presence').upsert(
+    {
+      seller_id: user.id,
+      shop_name: presence.shopName,
+      permit: presence.permit,
+      county: presence.county,
+      location: presence.location,
+      phone: presence.phone,
+      email: presence.email,
+      shop_open: presence.shopOpen,
+      is_online: presence.isOnline,
+      last_seen_at: new Date().toISOString(),
+    },
+    { onConflict: 'seller_id' },
+  );
+  if (error && !isMissingSchemaError(error)) {
+    // Non-fatal presence heartbeat error
+    return;
+  }
+}
+
+export async function loadAgroShopPresenceFromSupabase(): Promise<AgroShopPresence | null> {
+  const supabase = createClient();
+  if (!supabase) return loadAgroShopPresence();
+
+  const { data, error } = await supabase
+    .from('agro_chemist_presence')
+    .select('*')
+    .order('last_seen_at', { ascending: false })
+    .limit(5);
+
+  if (error) {
+    if (isMissingSchemaError(error)) return loadAgroShopPresence();
+    return loadAgroShopPresence();
+  }
+
+  const rows = (data ?? []) as AgroPresenceRow[];
+  if (rows.length === 0) return loadAgroShopPresence();
+
+  const now = Date.now();
+  const mapped: AgroShopPresence[] = rows.map((row) => {
+    const lastSeenMs = Date.parse(row.last_seen_at) || 0;
+    return {
+      shopName: row.shop_name,
+      permit: row.permit,
+      county: row.county,
+      location: row.location,
+      phone: row.phone,
+      email: row.email,
+      shopOpen: Boolean(row.shop_open),
+      isOnline: Boolean(row.is_online && now - lastSeenMs < 180_000),
+      lastSeenMs,
+    };
+  });
+
+  return mapped.find((s) => s.isOnline && s.shopOpen) ?? mapped.find((s) => s.isOnline) ?? mapped[0];
+}
+
+export async function upsertFarmerPresenceToSupabase(
+  presence: Omit<FarmerPresence, 'lastSeenMs'>,
+): Promise<void> {
+  updateFarmerPresence(presence);
+  const supabase = createClient();
+  if (!supabase) return;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+
+  await supabase.from('farmer_presence').upsert(
+    {
+      user_id: user.id,
+      email: presence.email,
+      farmer_name: presence.name,
+      farm_name: presence.farmName,
+      county: presence.county,
+      active_section: presence.activeSection,
+      is_online: presence.isOnline,
+      last_seen_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id' },
+  );
+}
+
+export async function loadOnlineFarmersFromSupabase(): Promise<FarmerPresence[]> {
+  const supabase = createClient();
+  if (!supabase) return loadOnlineFarmers();
+
+  const cutoffIso = new Date(Date.now() - 180_000).toISOString();
+  const { data, error } = await supabase
+    .from('farmer_presence')
+    .select('*')
+    .eq('is_online', true)
+    .gte('last_seen_at', cutoffIso)
+    .order('last_seen_at', { ascending: false })
+    .limit(25);
+
+  if (error) {
+    if (isMissingSchemaError(error)) return loadOnlineFarmers();
+    return loadOnlineFarmers();
+  }
+
+  const rows = (data ?? []) as FarmerPresenceRow[];
+  const now = Date.now();
+  return rows.map((row) => {
+    const lastSeenMs = Date.parse(row.last_seen_at) || 0;
+    return {
+      email: row.email,
+      name: row.farmer_name || 'Farmer',
+      farmName: row.farm_name || '',
+      county: row.county || '',
+      activeSection: row.active_section || 'overview',
+      isOnline: Boolean(row.is_online && now - lastSeenMs < 180_000),
+      lastSeenMs,
+    };
+  });
+}
+
+export async function subscribeToAgroPresence(onUpdate: () => void): Promise<() => void> {
+  const supabase = createClient();
+  if (!supabase) return () => {};
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return () => {};
+
+  const channel = supabase
+    .channel(`agro-presence-live-${user.id}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'agro_chemist_presence' },
+      onUpdate,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'farmer_presence' },
       onUpdate,
     )
     .subscribe();
+
   return () => { void supabase.removeChannel(channel); };
 }
 
@@ -478,19 +656,17 @@ export function toAgroStoreProductFromListing(listing: MarketplaceListing): Agro
   if (listing.attributes.source !== 'agro-chemist') return null;
 
   const serializedProduct = listing.attributes.agro_product_data;
-  if (!serializedProduct) {
-    throw new AgroCommerceDataError(`Agro-chemist listing "${listing.title}" is missing its product record.`);
-  }
+  if (!serializedProduct) return null;
 
   let product: unknown;
   try {
     product = JSON.parse(serializedProduct);
   } catch {
-    throw new AgroCommerceDataError(`Agro-chemist listing "${listing.title}" has invalid product data.`);
+    return null;
   }
 
   if (!product || typeof product !== 'object' || Array.isArray(product)) {
-    throw new AgroCommerceDataError(`Agro-chemist listing "${listing.title}" has invalid product data.`);
+    return null;
   }
 
   const record = product as Partial<AgroStoreProduct>;
@@ -501,11 +677,11 @@ export function toAgroStoreProductFromListing(listing: MarketplaceListing): Agro
     typeof record.stock !== 'number' ||
     !['Feed', 'Drugs', 'Supplements', 'Equipment'].includes(record.category ?? '')
   ) {
-    throw new AgroCommerceDataError(`Agro-chemist listing "${listing.title}" has incomplete product data.`);
+    return null;
   }
 
   return {
-    ...record as AgroStoreProduct,
+    ...(record as AgroStoreProduct),
     shopOwnerId: listing.ownerId,
     publishedOnline: true,
   };
@@ -941,18 +1117,98 @@ export function loadSmartProductMemory(): SmartProductMemoryEntry[] {
   }
 }
 
+type SmartPriceMemoryRow = {
+  owner_id: string;
+  name_key: string;
+  image_hash: string | null;
+  file_name_key: string | null;
+  name: string;
+  agro_category: AgroProductCategory;
+  farmer_category: ListingCategory;
+  emoji: string;
+  pack_size: string | null;
+  supplier: string | null;
+  target_species: string | null;
+  dosage_or_usage: string | null;
+  withdrawal_period: string | null;
+  description: string | null;
+  buy_price: number | null;
+  sell_price: number;
+  negotiable: boolean;
+  min_negotiable_price: number | null;
+  updated_at: string;
+};
+
+export async function hydrateSmartProductMemoryFromSupabase(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const supabase = createClient();
+  if (!supabase) return;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+
+  const { data, error } = await supabase
+    .from('agro_chemist_price_memory')
+    .select('*')
+    .eq('owner_id', user.id)
+    .order('updated_at', { ascending: false })
+    .limit(150);
+
+  if (error || !data) return;
+
+  const remoteEntries: SmartProductMemoryEntry[] = (data as unknown as SmartPriceMemoryRow[]).map((row) => ({
+    imageHash: row.image_hash ?? undefined,
+    fileNameKey: row.file_name_key ?? undefined,
+    nameKey: row.name_key,
+    name: row.name,
+    agroCategory: row.agro_category,
+    farmerCategory: row.farmer_category,
+    emoji: row.emoji || '📦',
+    packSize: row.pack_size ?? undefined,
+    supplier: row.supplier ?? undefined,
+    targetSpecies: row.target_species ?? undefined,
+    dosageOrUsage: row.dosage_or_usage ?? undefined,
+    withdrawalPeriod: row.withdrawal_period ?? undefined,
+    description: row.description ?? undefined,
+    buyPrice: row.buy_price !== null ? Number(row.buy_price) : undefined,
+    sellPrice: Number(row.sell_price),
+    negotiable: Boolean(row.negotiable),
+    minNegotiablePrice: row.min_negotiable_price !== null ? Number(row.min_negotiable_price) : undefined,
+    updatedAt: row.updated_at,
+  }));
+
+  const localEntries = loadSmartProductMemory();
+  const mergedMap = new Map<string, SmartProductMemoryEntry>();
+  for (const item of [...remoteEntries, ...localEntries]) {
+    const existing = mergedMap.get(item.nameKey);
+    if (!existing || Date.parse(item.updatedAt) > Date.parse(existing.updatedAt)) {
+      mergedMap.set(item.nameKey, item);
+    }
+  }
+
+  try {
+    window.localStorage.setItem(
+      SMART_MEMORY_KEY,
+      JSON.stringify(Array.from(mergedMap.values()).slice(0, 150)),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function rememberSmartProductPrice(entry: Omit<SmartProductMemoryEntry, 'nameKey' | 'updatedAt'>): void {
   if (typeof window === 'undefined') return;
+  const nameKey = normalizeKey(entry.name);
+  if (!nameKey) return;
+  const fileNameKey = entry.fileNameKey ? normalizeKey(entry.fileNameKey) : undefined;
+  const updatedAt = new Date().toISOString();
+
   try {
-    const nameKey = normalizeKey(entry.name);
-    if (!nameKey) return;
     const current = loadSmartProductMemory();
-    const fileNameKey = entry.fileNameKey ? normalizeKey(entry.fileNameKey) : undefined;
     const nextEntry: SmartProductMemoryEntry = {
       ...entry,
       nameKey,
       fileNameKey,
-      updatedAt: new Date().toISOString(),
+      updatedAt,
     };
     const filtered = current.filter(
       item =>
@@ -964,6 +1220,40 @@ export function rememberSmartProductPrice(entry: Omit<SmartProductMemoryEntry, '
   } catch {
     // Ignore storage quota errors
   }
+
+  // Best-effort sync to Supabase agro_chemist_price_memory
+  const supabase = createClient();
+  if (!supabase) return;
+  void supabase.auth.getUser().then(({ data }) => {
+    if (!data.user) return;
+    return supabase.from('agro_chemist_price_memory').upsert(
+      {
+        owner_id: data.user.id,
+        name_key: nameKey.slice(0, 160),
+        image_hash: entry.imageHash ?? null,
+        file_name_key: fileNameKey ?? null,
+        name: entry.name,
+        agro_category: entry.agroCategory,
+        farmer_category: entry.farmerCategory,
+        emoji: entry.emoji || '📦',
+        pack_size: entry.packSize ?? null,
+        supplier: entry.supplier ?? null,
+        target_species: entry.targetSpecies ?? null,
+        dosage_or_usage: entry.dosageOrUsage ?? null,
+        withdrawal_period: entry.withdrawalPeriod ?? null,
+        description: entry.description ?? null,
+        buy_price: typeof entry.buyPrice === 'number' && Number.isFinite(entry.buyPrice) ? entry.buyPrice : null,
+        sell_price: Math.max(0, Number(entry.sellPrice) || 0),
+        negotiable: Boolean(entry.negotiable),
+        min_negotiable_price:
+          typeof entry.minNegotiablePrice === 'number' && Number.isFinite(entry.minNegotiablePrice)
+            ? entry.minNegotiablePrice
+            : null,
+        updated_at: updatedAt,
+      },
+      { onConflict: 'owner_id,name_key' },
+    );
+  });
 }
 
 /**

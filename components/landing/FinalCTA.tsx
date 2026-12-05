@@ -1,20 +1,43 @@
-import { Button } from '@/components/ui/button';
-import { Zap } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import StartFreeTrigger from '@/components/auth/StartFreeTrigger';
+import MotionRanchBackdrop from '@/components/visuals/MotionRanchBackdrop';
 
 export default function FinalCTA() {
   return (
-    <section className="py-24 bg-white">
-      <div className="container mx-auto px-4">
-        {/* Updated green to #004700 */}
-        <div className="bg-[#004700] rounded-3xl p-16 text-center text-white shadow-2xl relative overflow-hidden">
-          {/* subtle gold rim */}
-          <div className="absolute inset-0 border-2 border-[#E49B0F]/20 rounded-3xl" />
+    <section
+      className="relative isolate overflow-hidden border-b border-white/10 bg-[#063D2D] text-white"
+      aria-labelledby="final-cta-heading"
+    >
+      <MotionRanchBackdrop showPhoto showGrid intensity="subtle" />
+      <div className="relative z-10 mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:px-8">
+        <div className="max-w-2xl">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3C96A]">
+            Ready in under two minutes
+          </p>
+          <h2
+            id="final-cta-heading"
+            className="mt-2.5 text-3xl font-bold tracking-[-0.025em] leading-tight text-white sm:text-4xl"
+          >
+            Bring your herd, practice, or agro-vet shop onto one platform.
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-emerald-50/80 sm:text-base">
+            Create your account with email and choose your workspace immediately. Start with 40
+            days of full access — no card required.
+          </p>
+        </div>
 
-          <h2 className="text-5xl font-extrabold mb-8 tracking-tight">Your Livestock Empire <span className="text-[#E49B0F] italic">Starts Today.</span></h2>
-          <p className="text-emerald-100 text-lg mb-12 max-w-xl mx-auto leading-relaxed">Join 2,400+ farmers, vets and agro-chemists already growing with OleraiRanchly. No risk. No card. Just results.</p>
-          <Button size="lg" className="bg-[#E49B0F] hover:bg-[#E49B0F]0 text-black font-bold gap-3 h-16 px-12 text-xl hover:scale-105 transition-transform">
-            <Zap className="w-6 h-6 fill-black" /> Start free today
-          </Button>
+        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+          <StartFreeTrigger className="h-12 rounded-md bg-[#E49B0F] px-6 text-sm font-bold text-zinc-950 transition-colors hover:bg-[#F3C96A]">
+            Create free account
+            <ArrowRight aria-hidden="true" className="ml-2 size-4" />
+          </StartFreeTrigger>
+          <Link
+            href="/login"
+            className="inline-flex h-12 items-center justify-center rounded-md border border-white/25 px-5 text-sm font-semibold text-white transition-colors hover:border-[#F3C96A] hover:text-[#F3C96A]"
+          >
+            Log in
+          </Link>
         </div>
       </div>
     </section>

@@ -1,32 +1,39 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CloudSun } from 'lucide-react';
+import BrandLogo from '@/components/brand/BrandLogo';
 import { createClient } from '@/lib/supabase/client';
 import {
   AgroChemistDataError,
+  DEFAULT_AGRO_SETTINGS,
+  loadMyAgroChemistAccount,
   loadMyAgroChemistDashboardState,
   saveMyAgroChemistDashboardState,
+  saveMyAgroChemistProfile,
+  saveMyAgroChemistSettings,
+  type AgroChemistSettingsRecord,
+  type AgroChemistVerificationStatus,
 } from '@/lib/agroChemistData';
 import {
   analyzeProductImageFile,
+  hydrateSmartProductMemoryFromSupabase,
   loadMyAgroChemistOrders,
-  loadOnlineFarmers,
+  loadOnlineFarmersFromSupabase,
   mapAgroCategoryToListingCategory,
   rememberSmartProductPrice,
   saveAgroStorefrontProducts,
   subscribeAgroCommerce,
+  subscribeToAgroPresence,
   subscribeToMyAgroOrders,
-  updateAgroShopPresence,
+  upsertAgroShopPresenceToSupabase,
   updateOnlineAgroOrderStatus,
   type FarmerPresence,
   type OnlineAgroOrder,
   type OnlineOrderStatus,
 } from '@/lib/agroCommerce';
-import logo from '../../images/logoF.png';
 import './AgroChemistDashboard.css';
 import {
   AddStockModal, InvoiceModal, RecordDebtModal,
@@ -50,6 +57,7 @@ import {
   type UnitOfMeasure,
 } from '@/lib/supplierErp';
 import { SupplierErpWorkspace } from './SupplierErpModule';
+import { extractFirstName } from '@/lib/userDisplayName';
 
 /* ============================================================
    TYPES
@@ -93,7 +101,7 @@ export type Product = {
 };
 type Sale = {
   id: string; date: string; customer: string; items: string; total: number;
-  units?: number; cost?: number; payment: string; etims: 'ok' | 'pending';
+  units?: number; cost?: number; payment: string; etims: 'ok' | 'pending'; notes?: string;
 };
 type Customer = {
   id: string; name: string; phone: string; location: string;
@@ -114,25 +122,43 @@ export type ExpenseEntry = {
 type CartItem = { product: Product; qty: number };
 type ReceiptData = {
   id: string; customer: string; payment: string; total: number; items: CartItem[]; stamp: string;
-  shopProfile: ShopProfile;
+  shopProfile: ShopProfile; notes?: string;
 };
 
-type AgroChemistDashboardProps = { email: string };
+type AgroChemistDashboardProps = {
+  email: string;
+  initialFirstName?: string;
+  initialFullName?: string;
+};
 
 /* ============================================================
    SHOP CONFIG & NAVIGATION
    ============================================================ */
-const SHOP = {
-  name: 'Your Agro-Chemist Shop',
+type ShopProfile = {
+  ownerFullName: string;
+  name: string;
+  town: string;
+  address: string;
+  phone: string;
+  kraPin: string;
+  permit: string;
+  hours: string;
+  verificationStatus: AgroChemistVerificationStatus;
+  verifiedOn: string;
+};
+
+const SHOP: ShopProfile = {
+  ownerFullName: '',
+  name: 'Your Agro-Vet Shop',
   town: '',
   address: '',
   phone: '',
   kraPin: '',
   permit: '',
   hours: '',
+  verificationStatus: 'Unverified',
   verifiedOn: 'Not verified',
 };
-type ShopProfile = typeof SHOP;
 
 const NAV: { group: string; items: { id: Page; label: string; icon: string }[] }[] = [
   {
@@ -193,7 +219,7 @@ const MOBILE_NAV_LABELS: Record<Page, string> = {
 const ROLES = [
   { key: 'farmer', label: 'Farmer', icon: '🐄', href: '/dashboard/farmer', bg: 'rgba(52,211,153,0.15)' },
   { key: 'vet', label: 'Veterinarian', icon: '🩺', href: '/dashboard/veterinarian', bg: 'rgba(34,211,238,0.15)' },
-  { key: 'agro', label: 'Agro-Chemist', icon: '🏪', href: '/dashboard/agro-chemist', bg: 'rgba(251,191,36,0.15)' },
+  { key: 'agro', label: 'Agro-Vet', icon: '🏪', href: '/dashboard/agro-chemist', bg: 'rgba(251,191,36,0.15)' },
 ];
 
 /* ============================================================
@@ -318,8 +344,38 @@ function initialsOf(name: string) {
 function nameFromEmail(email: string) {
   const local = email.split('@')[0] ?? '';
   const words = local.split(/[._-]+/).filter(Boolean);
-  if (words.length === 0) return 'Agro-chemist';
+  if (words.length === 0) return 'Agro-Vet';
   return words.map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+}
+
+function nextPrefixedId(ids: string[], prefix: string, pad = 3): string {
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const matcher = new RegExp(`^${escaped}(\\d+)$`);
+  let maxNum = 0;
+  for (const id of ids) {
+    const match = id.match(matcher);
+    if (match) {
+      const n = Number(match[1]);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  return `${prefix}${String(maxNum + 1).padStart(pad, '0')}`;
+}
+
+function normalizeProductsWithShop(
+  products: Product[],
+  shopProfile: ShopProfile,
+  email: string,
+): Product[] {
+  return products.map(product => ({
+    ...product,
+    shopName: shopProfile.name.trim() || product.shopName || '',
+    shopPermit: shopProfile.permit.trim() || product.shopPermit || '',
+    shopCounty: shopProfile.town.trim() || product.shopCounty || '',
+    shopLocation: shopProfile.address.trim() || product.shopLocation || '',
+    shopPhone: shopProfile.phone.trim() || product.shopPhone || '',
+    shopEmail: email || product.shopEmail || '',
+  }));
 }
 
 /* ============================================================
@@ -565,9 +621,9 @@ function SaleRow({ s, onClick }: { s: Sale; onClick: () => void }) {
   );
 }
 
-function DebtRow({ d, onCollect }: { d: Debt; onCollect: (d: Debt) => void }) {
+function DebtRow({ d, onCollect, overdueDays = 14 }: { d: Debt; onCollect: (d: Debt) => void; overdueDays?: number }) {
   const ageDays = daysSince(d.since);
-  const urgent = ageDays > 14;
+  const urgent = ageDays > overdueDays;
   return (
     <div className="debt-row">
       <div className="debt-avatar">{initialsOf(d.name)}</div>
@@ -603,21 +659,62 @@ function EtimsBadge({ status }: { status: Sale['etims'] }) {
     : <span className="etims-badge etims-pending">⏳ Pending</span>;
 }
 
-function Field({ label, value, readOnly }: { label: string; value: string; readOnly?: boolean }) {
+function Field({
+  label,
+  value,
+  readOnly,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  readOnly?: boolean;
+  onChange?: (value: string) => void;
+  placeholder?: string;
+}) {
   return (
     <div className="form-group">
       <label className="form-label">{label}</label>
-      <input className="form-input" type="text" defaultValue={value} readOnly={readOnly} />
+      <input
+        className="form-input"
+        type="text"
+        value={value}
+        readOnly={readOnly || !onChange}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+        placeholder={placeholder}
+      />
     </div>
   );
 }
 
-function ToggleRow({ label, initial, disabled = false }: { label: string; initial: boolean; disabled?: boolean }) {
-  const [on, setOn] = useState(initial);
+function ToggleRow({
+  label,
+  checked,
+  onChange,
+  disabled = false,
+  note,
+}: {
+  label: string;
+  checked: boolean;
+  onChange?: (next: boolean) => void;
+  disabled?: boolean;
+  note?: string;
+}) {
   return (
     <div className="setting-toggle">
-      <span>{label}</span>
-      <button type="button" role="switch" aria-checked={on} aria-label={label} className={`switch${on ? ' on' : ''}`} onClick={() => setOn(v => !v)} disabled={disabled} />
+      <div style={{ minWidth: 0, paddingRight: 12 }}>
+        <div style={{ fontWeight: 700, color: 'var(--text)' }}>{label}</div>
+        {note && <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: 2 }}>{note}</div>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        className={`switch${checked ? ' on' : ''}`}
+        onClick={() => onChange?.(!checked)}
+        disabled={disabled}
+      />
     </div>
   );
 }
@@ -645,7 +742,11 @@ type PageBase = {
   toast: (msg: string, icon?: string) => void;
   openModal: (m: QuickModal) => void;
   shopProfile: ShopProfile;
-  saveShopProfile: (profile: ShopProfile) => Promise<void>;
+  saveShopProfile: (profile: ShopProfile, options?: { requireCompleteShop?: boolean }) => Promise<boolean>;
+  agroSettings: AgroChemistSettingsRecord;
+  saveAgroSettings: (settings: AgroChemistSettingsRecord, overrideProfile?: ShopProfile) => Promise<void>;
+  savingData: boolean;
+  debtOverdueDays: number;
 };
 
 function OverviewPage({ products, sales, debts, openPOS, onViewSale, onCollect, ...base }: PageBase & {
@@ -679,7 +780,9 @@ function OverviewPage({ products, sales, debts, openPOS, onViewSale, onCollect, 
             <CloudSun aria-hidden="true" />
           </span>
           <div className="agro-weather-copy">
-            <span className="agro-weather-location">BOMET · SAMPLE</span>
+            <span className="agro-weather-location">
+              {(base.shopProfile.town.trim() || 'KENYA').toUpperCase()} · FORECAST
+            </span>
             <span className="agro-weather-condition">Partly cloudy</span>
           </div>
           <div className="agro-weather-temperature">
@@ -776,8 +879,8 @@ function OverviewPage({ products, sales, debts, openPOS, onViewSale, onCollect, 
               <div className="panel-title">✅ KRA eTIMS Status</div>
               <button className="panel-action" type="button" onClick={() => base.go('etims')}>Manage →</button>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 14, background: etimsPending > 0 ? 'rgba(251,191,36,0.08)' : 'rgba(52,211,153,0.08)', border: `1px solid ${etimsPending > 0 ? 'rgba(251,191,36,0.3)' : 'rgba(52,211,153,0.3)'}`, borderRadius: 12, marginBottom: 10 }}>
-              <div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: 14, background: etimsPending > 0 ? 'rgba(251,191,36,0.08)' : 'rgba(52,211,153,0.08)', border: `1px solid ${etimsPending > 0 ? 'rgba(251,191,36,0.3)' : 'rgba(52,211,153,0.3)'}`, borderRadius: 12, marginBottom: 10 }}>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 800, fontSize: '0.9rem' }}>{etimsPending > 0 ? `${etimsPending} Invoice${etimsPending === 1 ? '' : 's'} Pending` : 'KRA eTIMS not connected'}</div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>{etimsSynced} of {sales.length} transmitted</div>
               </div>
@@ -888,14 +991,14 @@ function OverviewPage({ products, sales, debts, openPOS, onViewSale, onCollect, 
             <div className="panel-title">💸 Top Debtors</div>
             <button className="panel-action" type="button" onClick={() => base.go('debts')}>Manage All →</button>
           </div>
-          {topDebtors.length > 0 ? topDebtors.map((d, idx) => <DebtRow key={`${d.customerId}-${d.since}-${idx}`} d={d} onCollect={onCollect} />) : <EmptyState icon="💸" title="No outstanding debts" subtitle="All farmers have settled their accounts." />}
+          {topDebtors.length > 0 ? topDebtors.map((d, idx) => <DebtRow key={`${d.customerId}-${d.since}-${idx}`} d={d} onCollect={onCollect} overdueDays={base.debtOverdueDays} />) : <EmptyState icon="💸" title="No outstanding debts" subtitle="All farmers have settled their accounts." />}
         </div>
         <div className="panel">
           <div className="panel-head">
             <div className="panel-title">🧾 Recent Sales</div>
             <button className="panel-action" type="button" onClick={() => base.go('sales')}>All Sales →</button>
           </div>
-          {sales.length > 0 ? sales.slice(0, 4).map(s => <SaleRow key={s.id} s={s} onClick={() => onViewSale(s)} />) : <EmptyState icon="🧾" title="No sales yet" subtitle="Record your first sale from Quick Actions → New Sale." />}
+          {sales.length > 0 ? sales.slice(0, 4).map(s => <SaleRow key={s.id} s={s} onClick={() => onViewSale(s)} />) : <EmptyState icon="🧾" title="No recorded activity" subtitle="No sales recorded yet. Record your first sale from Quick Actions → New Sale." />}
         </div>
       </div>
     </div>
@@ -916,13 +1019,17 @@ function PosPage({ openPOS, ...base }: PageBase & { openPOS: () => void }) {
   );
 }
 
-function SalesPage({ sales, ...base }: PageBase & { sales: Sale[] }) {
+function SalesPage({ sales, initialQuery = '', ...base }: PageBase & { sales: Sale[]; initialQuery?: string }) {
   const [payment, setPayment] = useState('');
   const [etims, setEtims] = useState('');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialQuery);
   const rows = sales.filter(s => {
-    const text = `${s.id} ${s.customer} ${s.items}`.toLowerCase();
-    return (!payment || s.payment === payment) && (!etims || s.etims === etims) && (!q || text.includes(q.toLowerCase()));
+    const text = `${s.id} ${s.customer} ${s.items} ${s.notes ?? ''}`.toLowerCase();
+    const matchesPay =
+      !payment ||
+      s.payment === payment ||
+      (payment === 'Bank Transfer' && (s.payment === 'Bank' || s.payment === 'Bank/Card'));
+    return matchesPay && (!etims || s.etims === etims) && (!q || text.includes(q.toLowerCase()));
   });
   return (
     <>
@@ -945,14 +1052,14 @@ function SalesPage({ sales, ...base }: PageBase & { sales: Sale[] }) {
               <tbody>
                 {rows.map(s => (
                   <tr key={s.id}>
-                    <td><span className="tag-pill">{s.id}</span></td>
-                    <td>{s.date}</td>
-                    <td><strong>{s.customer}</strong></td>
-                    <td>{s.items}</td>
-                    <td className="mono">{saleUnits(s)}</td>
-                    <td>{s.payment}</td>
-                    <td><EtimsBadge status={s.etims} /></td>
-                    <td><strong style={{ color: 'var(--brand-light)' }}>{formatKsh(s.total)}</strong></td>
+                    <td data-label="Receipt #"><span className="tag-pill">{s.id}</span></td>
+                    <td data-label="Date">{s.date}</td>
+                    <td data-label="Customer"><strong>{s.customer}</strong></td>
+                    <td data-label="Items">{s.items}</td>
+                    <td data-label="Units" className="mono">{saleUnits(s)}</td>
+                    <td data-label="Payment">{s.payment}</td>
+                    <td data-label="eTIMS"><EtimsBadge status={s.etims} /></td>
+                    <td data-label="Total"><strong style={{ color: 'var(--brand-light)' }}>{formatKsh(s.total)}</strong></td>
                   </tr>
                 ))}
               </tbody>
@@ -972,6 +1079,7 @@ function ProductsPage({
   onlineOrders,
   onlineFarmers,
   shopOpen,
+  initialQuery = '',
   onTogglePublish,
   onToggleNegotiable,
   onToggleProductPurchaseTerm,
@@ -986,6 +1094,7 @@ function ProductsPage({
   onlineOrders: OnlineAgroOrder[];
   onlineFarmers: FarmerPresence[];
   shopOpen: boolean;
+  initialQuery?: string;
   onTogglePublish: (id: string) => void;
   onToggleNegotiable: (id: string) => void;
   onToggleProductPurchaseTerm: (product: Product) => void;
@@ -997,7 +1106,7 @@ function ProductsPage({
   const [category, setCategory] = useState('');
   const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'shop-only' | 'marketplace'>('all');
   const [pricingFilter, setPricingFilter] = useState<'all' | 'negotiable' | 'fixed'>('all');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialQuery);
   const [editId, setEditId] = useState<string | null>(null);
   const editProduct = useMemo(() => products.find(p => p.id === editId) ?? null, [products, editId]);
 
@@ -1077,7 +1186,12 @@ function ProductsPage({
     if (!editProduct) return;
     const nextBuy = Math.max(1, Number(editBuyPrice) || editProduct.buyPrice);
     const nextSell = Math.max(1, Number(editPrice) || editProduct.sellPrice);
-    const nextMinNeg = editNegotiable && Number(editMinNegPrice) > 0 ? Number(editMinNegPrice) : undefined;
+    const rawMinNeg = editNegotiable && editMinNegPrice.trim() !== '' ? Number(editMinNegPrice) : undefined;
+    if (rawMinNeg !== undefined && (!(rawMinNeg > 0) || rawMinNeg >= nextSell)) {
+      base.toast('Minimum negotiable price must be lower than the selling price.', '⚠️');
+      return;
+    }
+    const nextMinNeg = rawMinNeg;
 
     rememberSmartProductPrice({
       name: editProduct.name,
@@ -1329,10 +1443,7 @@ function ProductsPage({
         </div>
 
         {rows.length > 0 ? (
-          <div
-            className="product-record-grid"
-            style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, alignItems: 'stretch' }}
-          >
+          <div className="product-record-grid">
             {rows.map(p => {
               const status = stockStatus(p);
               const label = status === 'ok' ? `${p.stock} in stock` : status === 'out' ? 'OUT OF STOCK' : `${p.stock} left`;
@@ -1563,15 +1674,17 @@ function ProductsPage({
 
                   return (
                     <tr key={order.id}>
-                      <td>
+                      <td data-label="Order / eTIMS">
                         <div><span className="tag-pill">{order.id}</span></div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: 3 }}>{order.dateIso} · {order.etimsRef}</div>
+                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: 3 }}>
+                          {order.dateIso} · {order.etimsRef || 'eTIMS pending'}
+                        </div>
                       </td>
-                      <td>
+                      <td data-label="Farmer">
                         <strong>{order.farmerName}</strong>
                         <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>📞 {order.farmerPhone}</div>
                       </td>
-                      <td>
+                      <td data-label="Items">
                         <div style={{ fontWeight: 700 }}>
                           {order.items.map(it => `${it.qty}× ${it.productName}`).join(' + ')}
                         </div>
@@ -1581,7 +1694,7 @@ function ProductsPage({
                           </div>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Fulfilment">
                         <span style={{ fontWeight: 700, color: order.fulfilment === 'delivery' ? '#22d3ee' : '#34d399' }}>
                           {order.fulfilment === 'delivery' ? '🚚 Farm Delivery' : '🏪 Shop Pickup'}
                         </span>
@@ -1589,15 +1702,15 @@ function ProductsPage({
                           📍 {order.farmerCounty} · {order.deliveryAddress}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Payment">
                         <div><strong>{order.paymentMethod}</strong></div>
                         {order.mpesaCode && <div className="mono" style={{ fontSize: '0.68rem', color: 'var(--green)' }}>Ref: {order.mpesaCode}</div>}
                       </td>
-                      <td>
+                      <td data-label="Total">
                         <strong style={{ color: 'var(--brand-light)' }}>{formatKsh(order.total)}</strong>
                       </td>
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <td data-label="Status">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                           <span
                             className="etims-badge"
                             style={{
@@ -1659,7 +1772,7 @@ function ProductsPage({
               <div className="form-grid">
                 <div className="form-group">
                   <label className="form-label">Product Photo</label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     {editImage ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={editImage} alt={editProduct.name} style={{ width: 52, height: 52, borderRadius: 10, objectFit: 'cover', border: '1px solid var(--border)' }} />
@@ -1759,7 +1872,7 @@ function ProductsPage({
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label">Marketplace Visibility Authority</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 8 }}>
                     <button
                       type="button"
                       onClick={() => setEditPublishedOnline(false)}
@@ -1989,11 +2102,11 @@ function StockPage({
                   const wholesale = getProductWholesaleSummary(p, supplierErpState);
                   return (
                     <tr key={p.id}>
-                      <td>
+                      <td data-label="Product">
                         <strong>{p.emoji} {p.name}</strong>
                         <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{p.category}</div>
                       </td>
-                      <td>
+                      <td data-label="Supplier">
                         <strong>{p.supplier}</strong>
                         {wholesale.invoiceNo !== '—' && (
                           <div className="mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
@@ -2001,8 +2114,8 @@ function StockPage({
                           </div>
                         )}
                       </td>
-                      <td>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
+                      <td data-label="Bought Terms">
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
                           <span
                             style={{
                               fontSize: '0.68rem',
@@ -2039,10 +2152,10 @@ function StockPage({
                           </button>
                         </div>
                       </td>
-                      <td><strong style={{ color: s === 'ok' ? 'var(--green)' : s === 'low' ? 'var(--gold)' : '#ef4444' }}>{p.stock}</strong> <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>(min {p.minStock})</span></td>
-                      <td className="mono">{formatKsh(p.buyPrice)}</td>
-                      <td className="mono">{formatKsh(p.sellPrice)}</td>
-                      <td>
+                      <td data-label="Stock"><strong style={{ color: s === 'ok' ? 'var(--green)' : s === 'low' ? 'var(--gold)' : '#ef4444' }}>{p.stock}</strong> <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>(min {p.minStock})</span></td>
+                      <td data-label="Cost" className="mono">{formatKsh(p.buyPrice)}</td>
+                      <td data-label="Sell" className="mono">{formatKsh(p.sellPrice)}</td>
+                      <td data-label="Pricing Terms">
                         <button
                           type="button"
                           className="btn btn-outline btn-sm"
@@ -2057,7 +2170,7 @@ function StockPage({
                           {isNeg ? '🤝 Negotiable' : '🔒 Fixed Price'}
                         </button>
                       </td>
-                      <td>
+                      <td data-label="Visibility">
                         <button
                           type="button"
                           className={`btn btn-sm ${isOnline ? 'btn-green' : 'btn-outline'}`}
@@ -2067,7 +2180,7 @@ function StockPage({
                           {isOnline ? '🌐 Marketplace Live' : '🏪 Shop Record Only'}
                         </button>
                       </td>
-                      <td className="mono">{formatKsh(p.buyPrice * p.stock)}</td>
+                      <td data-label="Value" className="mono">{formatKsh(p.buyPrice * p.stock)}</td>
                     </tr>
                   );
                 })}
@@ -2131,21 +2244,21 @@ function StockPage({
                   const itemsSummary = describeSupplierInvoiceItems(inv, supplierErpState.grns);
                   return (
                     <tr key={inv.id}>
-                      <td>
+                      <td data-label="GRN / Invoice">
                         <div><span className="tag-pill">{inv.grnId}</span></div>
                         <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 3 }}>
                           {inv.supplierInvoiceNo}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Date & Due">
                         <div>{inv.invoiceDate}</div>
                         <div style={{ fontSize: '0.68rem', color: aging.daysOverdue > 0 ? '#ef4444' : 'var(--text-muted)', fontWeight: aging.daysOverdue > 0 ? 800 : 500 }}>
                           Due: {inv.dueDate} ({aging.status})
                         </div>
                       </td>
-                      <td><strong>{inv.supplierName}</strong></td>
-                      <td style={{ maxWidth: 260 }}>{itemsSummary}</td>
-                      <td>
+                      <td data-label="Supplier"><strong>{inv.supplierName}</strong></td>
+                      <td data-label="Items" style={{ maxWidth: 260 }}>{itemsSummary}</td>
+                      <td data-label="Bought Terms">
                         <span
                           style={{
                             fontSize: '0.68rem',
@@ -2173,17 +2286,17 @@ function StockPage({
                               : '💵 Paid Cash on Delivery'}
                         </span>
                       </td>
-                      <td className="mono"><strong>{formatKsh(inv.totalAmount)}</strong></td>
-                      <td className="mono" style={{ color: 'var(--green)' }}>{formatKsh(paidOrAdj)}</td>
-                      <td className="mono">
+                      <td data-label="Cost" className="mono"><strong>{formatKsh(inv.totalAmount)}</strong></td>
+                      <td data-label="Paid / Adj" className="mono" style={{ color: 'var(--green)' }}>{formatKsh(paidOrAdj)}</td>
+                      <td data-label="Balance Owed" className="mono">
                         {aging.balance > 0 ? (
                           <strong style={{ color: '#ef4444' }}>{formatKsh(aging.balance)}</strong>
                         ) : (
                           <span style={{ color: 'var(--green)', fontWeight: 800 }}>✓ Clear (Ksh 0)</span>
                         )}
                       </td>
-                      <td>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <td data-label="Action">
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                           {aging.balance > 0 && (
                             <button
                               type="button"
@@ -2245,7 +2358,7 @@ function DebtsPage({
   const [supplierQ, setSupplierQ] = useState('');
 
   const total = debts.reduce((a, d) => a + d.amount, 0);
-  const overdue = debts.filter(d => daysSince(d.since) > 14);
+  const overdue = debts.filter(d => daysSince(d.since) > base.debtOverdueDays);
   const avgAge = debts.length ? Math.round(debts.reduce((a, d) => a + daysSince(d.since), 0) / debts.length) : 0;
 
   const currentMonth = todayLocal().slice(0, 7);
@@ -2285,7 +2398,7 @@ function DebtsPage({
   const rows = debts.filter(d => {
     const dAge = daysSince(d.since);
     const text = `${d.name} ${d.phone} ${d.item}`.toLowerCase();
-    const mAge = !age || (age === 'recent' && dAge <= 7) || (age === 'overdue' && dAge > 14);
+    const mAge = !age || (age === 'recent' && dAge <= 7) || (age === 'overdue' && dAge > base.debtOverdueDays);
     return mAge && (!q || text.includes(q.toLowerCase()));
   });
   return (
@@ -2395,21 +2508,21 @@ function DebtsPage({
                   const itemsSummary = describeSupplierInvoiceItems(inv, supplierErpState.grns);
                   return (
                     <tr key={inv.id}>
-                      <td>
+                      <td data-label="GRN / Invoice">
                         <div><span className="tag-pill">{inv.grnId}</span></div>
                         <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 3 }}>
                           {inv.supplierInvoiceNo}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Date & Due">
                         <div>{inv.invoiceDate}</div>
                         <div style={{ fontSize: '0.68rem', color: aging.daysOverdue > 0 ? '#ef4444' : 'var(--text-muted)', fontWeight: aging.daysOverdue > 0 ? 800 : 500 }}>
                           Due: {inv.dueDate} ({aging.status})
                         </div>
                       </td>
-                      <td><strong>{inv.supplierName}</strong></td>
-                      <td style={{ maxWidth: 260 }}>{itemsSummary}</td>
-                      <td>
+                      <td data-label="Supplier"><strong>{inv.supplierName}</strong></td>
+                      <td data-label="Items" style={{ maxWidth: 260 }}>{itemsSummary}</td>
+                      <td data-label="Bought Terms">
                         <span
                           style={{
                             fontSize: '0.68rem',
@@ -2437,17 +2550,17 @@ function DebtsPage({
                               : '💵 Bought on Cash'}
                         </span>
                       </td>
-                      <td className="mono"><strong>{formatKsh(inv.totalAmount)}</strong></td>
-                      <td className="mono" style={{ color: 'var(--green)' }}>{formatKsh(paidOrAdj)}</td>
-                      <td className="mono">
+                      <td data-label="Total Cost" className="mono"><strong>{formatKsh(inv.totalAmount)}</strong></td>
+                      <td data-label="Paid / Notes" className="mono" style={{ color: 'var(--green)' }}>{formatKsh(paidOrAdj)}</td>
+                      <td data-label="Balance Owed" className="mono">
                         {aging.balance > 0 ? (
                           <strong style={{ color: '#ef4444' }}>{formatKsh(aging.balance)}</strong>
                         ) : (
                           <span style={{ color: 'var(--green)', fontWeight: 800 }}>✓ Paid</span>
                         )}
                       </td>
-                      <td>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <td data-label="Actions">
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                           {aging.balance > 0 && (
                             <button
                               type="button"
@@ -2495,7 +2608,7 @@ function DebtsPage({
       </div>
       <div className="panel">
         {rows.length > 0 ? (
-          rows.map((d, idx) => <DebtRow key={`${d.customerId}-${d.since}-${idx}`} d={d} onCollect={onCollect} />)
+          rows.map((d, idx) => <DebtRow key={`${d.customerId}-${d.since}-${idx}`} d={d} onCollect={onCollect} overdueDays={base.debtOverdueDays} />)
         ) : (
           <EmptyState icon="💸" title="No outstanding farmer debts" subtitle="Record a credit sale or farmer debt to track farmer balances here." />
         )}
@@ -2543,12 +2656,12 @@ function EtimsPage({ sales, onSubmit, onSyncAll, ...base }: PageBase & {
               <tbody>
                 {sales.map(s => (
                   <tr key={s.id}>
-                    <td><span className="tag-pill">{s.id}</span></td>
-                    <td>{s.date}</td>
-                    <td><strong>{s.customer}</strong></td>
-                    <td><strong>{formatKsh(s.total)}</strong></td>
-                    <td><EtimsBadge status={s.etims} /></td>
-                    <td>{s.etims === 'pending' ? (
+                    <td data-label="Receipt #"><span className="tag-pill">{s.id}</span></td>
+                    <td data-label="Date">{s.date}</td>
+                    <td data-label="Customer"><strong>{s.customer}</strong></td>
+                    <td data-label="Total"><strong>{formatKsh(s.total)}</strong></td>
+                    <td data-label="eTIMS"><EtimsBadge status={s.etims} /></td>
+                    <td data-label="Action">{s.etims === 'pending' ? (
                       <button className="btn btn-sm btn-primary" type="button" onClick={() => onSubmit(s.id)} disabled title="KRA eTIMS integration is not configured">Submit →</button>
                     ) : null}</td>
                   </tr>
@@ -2622,11 +2735,11 @@ function ExpensesPage({ expenses, onAddExpense, ...base }: PageBase & {
               <tbody>
                 {expenses.map((e, i) => (
                   <tr key={e.id ?? i}>
-                    <td>{e.date}</td>
-                    <td><span className="tag-pill">{e.category}</span></td>
-                    <td>{e.desc}</td>
-                    <td>{e.method}</td>
-                    <td><strong style={{ color: '#ef4444' }}>-{formatKsh(e.amount)}</strong></td>
+                    <td data-label="Date">{e.date}</td>
+                    <td data-label="Category"><span className="tag-pill">{e.category}</span></td>
+                    <td data-label="Description">{e.desc}</td>
+                    <td data-label="Method">{e.method}</td>
+                    <td data-label="Amount"><strong style={{ color: '#ef4444' }}>-{formatKsh(e.amount)}</strong></td>
                   </tr>
                 ))}
               </tbody>
@@ -3369,7 +3482,7 @@ function IntelligencePage({
                           border: `1px solid ${catSlicer === row.cat ? 'var(--brand-light)' : 'var(--border)'}`,
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', fontWeight: 800, marginBottom: 5 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: '0.82rem', fontWeight: 800, marginBottom: 5 }}>
                           <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                             <span className="legend-dot" style={{ background: row.color }} />
                             {row.cat} ({row.count} SKU)
@@ -3379,7 +3492,7 @@ function IntelligencePage({
                         <div style={{ height: 7, background: 'var(--surface-3)', borderRadius: 4, overflow: 'hidden' }}>
                           <div style={{ width: `${row.share}%`, height: '100%', background: row.color, borderRadius: 4 }} />
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 5 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 5 }}>
                           <span>Stock Cost: {formatKsh(row.stockCost)}</span>
                           <span>30d Profit: {formatKsh(row.profit30d)}</span>
                         </div>
@@ -3400,7 +3513,7 @@ function IntelligencePage({
                         { label: 'Logged Operating Expenses', val: waterfallStats.opex, color: '#f87171', prefix: '-' },
                         { label: 'Net Operating Profit', val: waterfallStats.netProfit, color: waterfallStats.netProfit >= 0 ? '#fbbf24' : '#ef4444', prefix: '=' },
                       ].map(step => (
-                        <div key={step.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderBottom: '1px solid var(--border)', fontSize: '0.82rem' }}>
+                        <div key={step.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, padding: '9px 0', borderBottom: '1px solid var(--border)', fontSize: '0.82rem' }}>
                           <span style={{ color: 'var(--text-mid)', fontWeight: 700 }}>{step.label}</span>
                           <strong style={{ color: step.color, fontFamily: 'ui-monospace, monospace' }}>
                             {step.prefix} {formatKsh(step.val)}
@@ -3648,10 +3761,10 @@ function IntelligencePage({
   );
 }
 
-function CustomersPage({ customers, onAddCustomer, ...base }: PageBase & {
-  customers: Customer[]; onAddCustomer: (c: Omit<Customer, 'id'>) => void;
+function CustomersPage({ customers, onAddCustomer, initialQuery = '', ...base }: PageBase & {
+  customers: Customer[]; onAddCustomer: (c: Omit<Customer, 'id'>) => void; initialQuery?: string;
 }) {
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialQuery);
   const [openAdd, setOpenAdd] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -3704,12 +3817,12 @@ function CustomersPage({ customers, onAddCustomer, ...base }: PageBase & {
               <tbody>
                 {rows.map(c => (
                   <tr key={c.id}>
-                    <td><strong>{c.name}</strong></td>
-                    <td className="mono">{c.phone}</td>
-                    <td>{c.location}</td>
-                    <td>{c.orders}</td>
-                    <td className="mono">{formatKsh(c.totalSpent)}</td>
-                    <td>{c.debt > 0 ? <span style={{ color: '#ef4444', fontWeight: 900 }}>{formatKsh(c.debt)}</span> : <span style={{ color: 'var(--green)' }}>✓ Clear</span>}</td>
+                    <td data-label="Farmer"><strong>{c.name}</strong></td>
+                    <td data-label="Phone" className="mono">{c.phone}</td>
+                    <td data-label="Location">{c.location}</td>
+                    <td data-label="Orders">{c.orders}</td>
+                    <td data-label="Total Spent" className="mono">{formatKsh(c.totalSpent)}</td>
+                    <td data-label="Debt">{c.debt > 0 ? <span style={{ color: '#ef4444', fontWeight: 900 }}>{formatKsh(c.debt)}</span> : <span style={{ color: 'var(--green)' }}>✓ Clear</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -3829,45 +3942,83 @@ function ReportsPage({ sales, products, expenses, ...base }: PageBase & {
 }
 
 function ProfilePage(base: PageBase) {
-  const [draft, setDraft] = useState<ShopProfile>(base.shopProfile);
+  const [draft, setDraft] = useState<ShopProfile>(() => ({
+    ...base.shopProfile,
+    ownerFullName: base.shopProfile.ownerFullName || base.name,
+  }));
+  const [kraError, setKraError] = useState('');
+
   const updateDraft = (key: keyof ShopProfile, value: string) => {
     setDraft(current => ({ ...current, [key]: value }));
+    if (key === 'kraPin') setKraError('');
   };
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const pin = draft.kraPin.trim().toUpperCase();
+    if (pin && !/^[AP]\d{9}[A-Z]$/.test(pin)) {
+      setKraError('KRA PIN should match e.g. P051234567K or A012345678Z.');
+      return;
+    }
+    void base.saveShopProfile({ ...draft, kraPin: pin });
+  };
+
   return (
     <>
-      <PageHeader name={base.name} greeting={base.greeting} subtitle="Your shop profile and business details" />
+      <PageHeader name={base.name} greeting={base.greeting} subtitle="Your shop profile and business details synced to Supabase" />
       <div className="panel" style={{ maxWidth: 640 }}>
-        <div className="panel-head"><div className="panel-title">🏪 Shop Information</div></div>
-        <form onSubmit={event => { event.preventDefault(); void base.saveShopProfile(draft); }}>
+        <div className="panel-head">
+          <div className="panel-title">🏪 Shop Information</div>
+          <span className="etims-badge etims-ok">Supabase synced</span>
+        </div>
+        <form onSubmit={handleSubmit}>
+          <label className="form-group">
+            <span className="form-label">Owner / manager full name</span>
+            <input
+              className="form-input"
+              value={draft.ownerFullName}
+              onChange={event => updateDraft('ownerFullName', event.target.value)}
+              placeholder="e.g. Samuel Kipchoge"
+            />
+          </label>
           <label className="form-group">
             <span className="form-label">Shop name</span>
-            <input className="form-input" required value={draft.name} onChange={event => updateDraft('name', event.target.value)} />
+            <input className="form-input" required value={draft.name} onChange={event => updateDraft('name', event.target.value)} placeholder="e.g. Olerai Agro-Vet & Feeds" />
           </label>
           <label className="form-group">
             <span className="form-label">KVMD permit number</span>
-            <input className="form-input" required value={draft.permit} onChange={event => updateDraft('permit', event.target.value)} />
+            <input className="form-input" required value={draft.permit} onChange={event => updateDraft('permit', event.target.value)} placeholder="e.g. KVMD/2026/04812" />
           </label>
           <label className="form-group">
             <span className="form-label">KRA PIN</span>
-            <input className="form-input" value={draft.kraPin} onChange={event => updateDraft('kraPin', event.target.value)} />
+            <input
+              className="form-input mono"
+              value={draft.kraPin}
+              onChange={event => updateDraft('kraPin', event.target.value.toUpperCase())}
+              placeholder="e.g. P051234567K"
+              maxLength={11}
+            />
+            {kraError && <span className="form-error" role="alert">{kraError}</span>}
           </label>
           <label className="form-group">
             <span className="form-label">Phone number</span>
-            <input className="form-input" required value={draft.phone} onChange={event => updateDraft('phone', event.target.value)} />
+            <input className="form-input" required value={draft.phone} onChange={event => updateDraft('phone', event.target.value)} placeholder="e.g. 0712 345 678" />
           </label>
           <label className="form-group">
             <span className="form-label">Town / county</span>
-            <input className="form-input" required value={draft.town} onChange={event => updateDraft('town', event.target.value)} />
+            <input className="form-input" required value={draft.town} onChange={event => updateDraft('town', event.target.value)} placeholder="e.g. Bomet" />
           </label>
           <label className="form-group">
             <span className="form-label">Physical location</span>
-            <input className="form-input" required value={draft.address} onChange={event => updateDraft('address', event.target.value)} />
+            <input className="form-input" required value={draft.address} onChange={event => updateDraft('address', event.target.value)} placeholder="e.g. Highway Plaza, Ground Floor" />
           </label>
           <label className="form-group">
             <span className="form-label">Operating hours</span>
-            <input className="form-input" value={draft.hours} onChange={event => updateDraft('hours', event.target.value)} />
+            <input className="form-input" value={draft.hours} onChange={event => updateDraft('hours', event.target.value)} placeholder="e.g. Mon–Sat · 7:30 AM – 6:30 PM" />
           </label>
-          <button className="btn btn-primary btn-block btn-sm" type="submit" style={{ marginTop: 14 }}>Save Shop Profile</button>
+          <button className="btn btn-primary btn-block btn-sm" type="submit" disabled={base.savingData} style={{ marginTop: 14 }}>
+            {base.savingData ? 'Saving to Supabase…' : 'Save Shop Profile to Supabase'}
+          </button>
         </form>
       </div>
     </>
@@ -3875,53 +4026,336 @@ function ProfilePage(base: PageBase) {
 }
 
 function VerificationPage(base: PageBase) {
+  const ready = Boolean(
+    base.shopProfile.name.trim() &&
+      base.shopProfile.permit.trim() &&
+      base.shopProfile.phone.trim() &&
+      base.shopProfile.town.trim() &&
+      base.shopProfile.address.trim(),
+  );
+  const status = base.shopProfile.verificationStatus;
+
+  const submitForReview = () => {
+    if (!ready) {
+      base.toast('Complete your Shop Profile (name, KVMD permit, phone, town, location) first.', '⚠️');
+      base.go('profile');
+      return;
+    }
+    void base.saveShopProfile({
+      ...base.shopProfile,
+      verificationStatus: 'Pending Review',
+    });
+  };
+
   return (
     <>
       <PageHeader name={base.name} greeting={base.greeting} subtitle="Your shop credentials and verification status" />
       <div className="panel" style={{ maxWidth: 640 }}>
         <div className="verify-card">
-          <div className="verify-mark">🏪</div>
+          <div className="verify-mark">{status === 'Verified' ? '✅' : status === 'Pending Review' ? '⏳' : '🏪'}</div>
           <div>
-            <div style={{ fontWeight: 900, color: 'var(--brand-light)', fontSize: '1.1rem' }}>Verification status</div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>This app has not connected to a verification service.</div>
+            <div style={{ fontWeight: 900, color: 'var(--brand-light)', fontSize: '1.1rem' }}>
+              {status === 'Verified'
+                ? 'Verified Agro-Vet'
+                : status === 'Pending Review'
+                  ? 'Verification Submitted (Pending Review)'
+                  : 'Shop Credentials Not Submitted Yet'}
+            </div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              {status === 'Verified'
+                ? `Verified on ${base.shopProfile.verifiedOn}`
+                : status === 'Pending Review'
+                  ? 'Your KVMD permit and shop details are saved in Supabase awaiting compliance review.'
+                  : 'Complete your Shop Profile and submit your KVMD permit to verify your storefront.'}
+            </div>
           </div>
         </div>
         <Field label="Shop name" value={base.shopProfile.name} readOnly />
-        <Field label="KVMD permit number" value={base.shopProfile.permit} readOnly />
+        <Field label="KVMD permit number" value={base.shopProfile.permit || 'Not set'} readOnly />
+        <Field label="KRA PIN" value={base.shopProfile.kraPin || 'Not set'} readOnly />
+        <Field label="County & physical location" value={[base.shopProfile.town, base.shopProfile.address].filter(Boolean).join(' · ') || 'Not set'} readOnly />
         <Field label="Verified on" value={base.shopProfile.verifiedOn} readOnly />
         <Field label="Product categories" value="Feed, Drugs, Supplements, Equipment" readOnly />
-        <Field label="Status" value="Not verified by the app" readOnly />
+        <Field label="Status" value={status} readOnly />
+        <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
+          <button className="btn btn-outline btn-sm" type="button" onClick={() => base.go('profile')}>
+            ✏️ Edit Shop Profile
+          </button>
+          {status !== 'Verified' && (
+            <button
+              className="btn btn-primary btn-sm"
+              type="button"
+              disabled={base.savingData || status === 'Pending Review'}
+              onClick={submitForReview}
+            >
+              {status === 'Pending Review' ? '⏳ Submitted for Review' : '✅ Submit Credentials for Review'}
+            </button>
+          )}
+        </div>
       </div>
     </>
   );
 }
 
 function SettingsPage({ fullName, ...base }: PageBase & { fullName: string }) {
+  const [profileDraft, setProfileDraft] = useState<ShopProfile>(() => ({
+    ...base.shopProfile,
+    ownerFullName: base.shopProfile.ownerFullName || fullName,
+  }));
+  const [settingsDraft, setSettingsDraft] = useState<AgroChemistSettingsRecord>(base.agroSettings);
+  const [profileError, setProfileError] = useState('');
+
+  const updateProfileField = (key: keyof ShopProfile, value: string) => {
+    setProfileDraft(prev => ({ ...prev, [key]: value }));
+    if (profileError) setProfileError('');
+  };
+
+  const handleSaveProfileOnly = async () => {
+    const trimmedOwner = profileDraft.ownerFullName.trim();
+    if (!trimmedOwner) {
+      setProfileError('Enter your name before saving your profile.');
+      return;
+    }
+    setProfileError('');
+    await base.saveShopProfile(
+      { ...profileDraft, ownerFullName: trimmedOwner },
+      { requireCompleteShop: false },
+    );
+  };
+
+  const handleSaveAll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedOwner = profileDraft.ownerFullName.trim();
+    if (!trimmedOwner) {
+      setProfileError('Enter your name before saving.');
+      return;
+    }
+    setProfileError('');
+    const nextProfile: ShopProfile = {
+      ...profileDraft,
+      ownerFullName: trimmedOwner,
+    };
+    await base.saveAgroSettings(settingsDraft, nextProfile);
+  };
+
+  const handleReset = async () => {
+    setSettingsDraft(DEFAULT_AGRO_SETTINGS);
+    await base.saveAgroSettings(DEFAULT_AGRO_SETTINGS);
+  };
+
   return (
     <>
-      <PageHeader name={base.name} greeting={base.greeting} subtitle="Manage your account and preferences" />
-      <div className="panel-grid eq">
-        <div className="panel">
-          <div className="panel-head"><div className="panel-title">👤 Profile</div></div>
-          <Field label="Full name" value={fullName} />
-          <Field label="Phone number" value={base.shopProfile.phone} readOnly />
-          <Field label="Location" value={base.shopProfile.town} readOnly />
-          <button className="btn btn-primary btn-block btn-sm" type="button" style={{ marginTop: 14 }} onClick={() => base.go('profile')}>Edit Shop Profile</button>
+      <PageHeader name={base.name} greeting={base.greeting} subtitle="Manage your profile, alerts and POS preferences synced to Supabase" />
+      <form onSubmit={e => { void handleSaveAll(e); }}>
+        <div className="panel-grid eq">
+          <div className="panel">
+            <div className="panel-head">
+              <div className="panel-title">👤 Account &amp; Owner Profile</div>
+              <span className="etims-badge etims-ok">Editable</span>
+            </div>
+            <Field
+              label="Full name"
+              value={profileDraft.ownerFullName}
+              onChange={v => updateProfileField('ownerFullName', v)}
+              placeholder="e.g. Collins Ruto"
+            />
+            <div className="form-grid">
+              <Field
+                label="Phone number"
+                value={profileDraft.phone}
+                onChange={v => updateProfileField('phone', v)}
+                placeholder="e.g. 0712 345 678"
+              />
+              <Field
+                label="Town / county"
+                value={profileDraft.town}
+                onChange={v => updateProfileField('town', v)}
+                placeholder="e.g. Bomet"
+              />
+            </div>
+            <div className="form-grid">
+              <Field
+                label="Shop name"
+                value={profileDraft.name}
+                onChange={v => updateProfileField('name', v)}
+                placeholder="e.g. Olerai Agro-Vet"
+              />
+              <Field
+                label="KVMD permit number"
+                value={profileDraft.permit}
+                onChange={v => updateProfileField('permit', v)}
+                placeholder="e.g. KVMD/2026/04812"
+              />
+            </div>
+            <Field
+              label="Physical location"
+              value={profileDraft.address}
+              onChange={v => updateProfileField('address', v)}
+              placeholder="e.g. Highway Plaza, Ground Floor"
+            />
+            {profileError && (
+              <div className="form-error" role="alert" style={{ marginBottom: 10 }}>
+                {profileError}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+              <button
+                className="btn btn-primary btn-sm"
+                type="button"
+                disabled={base.savingData}
+                onClick={() => { void handleSaveProfileOnly(); }}
+                style={{ flex: 1 }}
+              >
+                {base.savingData ? 'Saving Profile…' : 'Save Profile to Supabase'}
+              </button>
+              <button
+                className="btn btn-outline btn-sm"
+                type="button"
+                onClick={() => base.go('profile')}
+              >
+                KRA PIN &amp; Hours →
+              </button>
+            </div>
+          </div>
+          <div className="panel">
+            <div className="panel-head"><div className="panel-title">🎭 My Roles &amp; POS Defaults</div></div>
+            <RoleToggle name="🏪 Agro-Vet" desc={`Active · ${profileDraft.permit || 'Permit not set'}`} active />
+            <div className="form-group" style={{ marginTop: 14 }}>
+              <label className="form-label" htmlFor="agro-default-pay">Default POS payment method</label>
+              <select
+                id="agro-default-pay"
+                className="form-select"
+                value={settingsDraft.defaultPaymentMethod}
+                onChange={e =>
+                  setSettingsDraft(prev => ({
+                    ...prev,
+                    defaultPaymentMethod: e.target.value as AgroChemistSettingsRecord['defaultPaymentMethod'],
+                  }))
+                }
+              >
+                <option value="Cash">💵 Cash</option>
+                <option value="M-Pesa">📱 M-Pesa</option>
+                <option value="Credit">📝 Credit (Debt)</option>
+                <option value="Bank Transfer">🏦 Bank Transfer</option>
+              </select>
+            </div>
+            <div className="form-grid">
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label" htmlFor="agro-default-deliv">Default delivery fee (Ksh)</label>
+                <input
+                  id="agro-default-deliv"
+                  className="form-input"
+                  type="number"
+                  min={0}
+                  step={10}
+                  value={settingsDraft.defaultDeliveryFeeKsh}
+                  onChange={e =>
+                    setSettingsDraft(prev => ({
+                      ...prev,
+                      defaultDeliveryFeeKsh: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label" htmlFor="agro-overdue-days">Overdue debt threshold (days)</label>
+                <input
+                  id="agro-overdue-days"
+                  className="form-input"
+                  type="number"
+                  min={1}
+                  max={180}
+                  step={1}
+                  value={settingsDraft.debtOverdueDays}
+                  onChange={e =>
+                    setSettingsDraft(prev => ({
+                      ...prev,
+                      debtOverdueDays: Math.max(1, Math.min(180, Number(e.target.value) || 14)),
+                    }))
+                  }
+                />
+              </div>
+            </div>
+          </div>
         </div>
-        <div className="panel">
-          <div className="panel-head"><div className="panel-title">🎭 My Roles</div></div>
-          <RoleToggle name="🐄 Farmer" desc="Role activation is not available here" active={false} />
-          <RoleToggle name="🩺 Veterinarian" desc="Role activation is not available here" active={false} />
-          <RoleToggle name="🏪 Agro-Chemist" desc={`Active · ${base.shopProfile.permit}`} active />
+
+        <div className="panel" style={{ marginTop: 16 }}>
+          <div className="panel-head">
+            <div className="panel-title">🔔 Notifications &amp; Shop Automation</div>
+            <span className="etims-badge etims-ok">Saved in Supabase</span>
+          </div>
+          <ToggleRow
+            label="New online farmer order alerts"
+            note="Highlight pending online marketplace orders in the header and sidebar badges."
+            checked={settingsDraft.newOrderAlerts}
+            onChange={v => setSettingsDraft(prev => ({ ...prev, newOrderAlerts: v }))}
+          />
+          <ToggleRow
+            label="Low stock threshold warnings"
+            note="Show restock banners and navigation alerts when items reach minimum stock."
+            checked={settingsDraft.lowStockAlerts}
+            onChange={v => setSettingsDraft(prev => ({ ...prev, lowStockAlerts: v }))}
+          />
+          <ToggleRow
+            label="Overdue farmer debt alerts"
+            note={`Flag open customer balances older than ${settingsDraft.debtOverdueDays} days as urgent.`}
+            checked={settingsDraft.debtReminders}
+            onChange={v => setSettingsDraft(prev => ({ ...prev, debtReminders: v }))}
+          />
+          <ToggleRow
+            label="Daily sales summary preference"
+            note="Save your opt-in preference for daily end-of-day sales summaries."
+            checked={settingsDraft.dailySummaryEnabled}
+            onChange={v => setSettingsDraft(prev => ({ ...prev, dailySummaryEnabled: v }))}
+          />
+          <ToggleRow
+            label="Auto-submit sales to KRA eTIMS (KRA gateway not connected yet)"
+            checked={false}
+            disabled
+          />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
+            <button
+              className="btn btn-outline btn-sm"
+              type="button"
+              disabled={base.savingData}
+              onClick={() => { void handleReset(); }}
+            >
+              Reset Defaults
+            </button>
+            <button className="btn btn-primary btn-sm" type="submit" disabled={base.savingData}>
+              {base.savingData ? 'Saving to Supabase…' : 'Save Profile & Preferences'}
+            </button>
+          </div>
         </div>
-      </div>
+      </form>
+
       <div className="panel" style={{ marginTop: 16 }}>
-        <div className="panel-head"><div className="panel-title">🔔 Notifications & Automation</div></div>
-        <ToggleRow label="New order SMS alerts (SMS integration not configured)" initial={false} disabled />
-        <ToggleRow label="Low stock warnings (notification delivery not configured)" initial={false} disabled />
-        <ToggleRow label="Debt reminders (notification delivery not configured)" initial={false} disabled />
-        <ToggleRow label="Auto-submit sales to KRA eTIMS (integration not configured)" initial={false} disabled />
-        <ToggleRow label="Daily sales summary email (email integration not configured)" initial={false} disabled />
+        <div className="panel-head">
+          <div className="panel-title">🛡️ Privacy, Legal &amp; Account Deletion</div>
+        </div>
+        <p style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: 14 }}>
+          Review how Olerai Ranchly handles your shop records and personal data under the Kenya Data Protection Act, 2019, or permanently delete your account and associated workspace data.
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12 }}>
+            <Link href="/privacy" style={{ color: 'var(--amber)', textDecoration: 'underline', textUnderlineOffset: 4 }}>
+              Privacy Policy
+            </Link>
+            <Link href="/terms" style={{ color: 'var(--amber)', textDecoration: 'underline', textUnderlineOffset: 4 }}>
+              Terms of Service
+            </Link>
+            <Link href="/account/update-password" style={{ color: 'var(--text-muted)', textDecoration: 'underline', textUnderlineOffset: 4 }}>
+              Update Password
+            </Link>
+          </div>
+          <Link
+            href="/account-deletion"
+            className="btn btn-outline btn-sm"
+            style={{ borderColor: 'rgba(251, 113, 133, 0.45)', color: '#FDA4AF' }}
+          >
+            Delete Account &amp; Data
+          </Link>
+        </div>
       </div>
     </>
   );
@@ -3930,11 +4364,11 @@ function SettingsPage({ fullName, ...base }: PageBase & { fullName: string }) {
 /* ============================================================
    MODALS
    ============================================================ */
-function PosModal({ products, customers, onClose, onOpenAddProduct, onComplete, toast }: {
-  products: Product[]; customers: Customer[]; onClose: () => void; onOpenAddProduct: () => void;
+function PosModal({ products, customers, defaultPaymentMethod = 'Cash', onClose, onOpenAddProduct, onComplete, toast }: {
+  products: Product[]; customers: Customer[]; defaultPaymentMethod?: string; onClose: () => void; onOpenAddProduct: () => void;
   onComplete: (data: {
     customer: string; customerId: string | null; newCustomerPhone?: string; newCustomerLocation?: string;
-    payment: string; transmit: boolean; items: CartItem[]; total: number;
+    payment: string; transmit: boolean; items: CartItem[]; total: number; notes?: string;
   }) => void;
   toast: (msg: string, icon?: string) => void;
 }) {
@@ -3942,10 +4376,12 @@ function PosModal({ products, customers, onClose, onOpenAddProduct, onComplete, 
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
   const [newCustLocation, setNewCustLocation] = useState('');
-  const [productId, setProductId] = useState(products[0]?.id ?? '');
+  const [productId, setProductId] = useState(
+    () => products.find(p => p.stock > 0)?.id ?? products[0]?.id ?? '',
+  );
   const [qty, setQty] = useState(1);
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [payment, setPayment] = useState('Cash');
+  const [payment, setPayment] = useState(defaultPaymentMethod);
   const transmit = false;
   const [notes, setNotes] = useState('');
 
@@ -3986,6 +4422,7 @@ function PosModal({ products, customers, onClose, onOpenAddProduct, onComplete, 
         transmit,
         items: cart,
         total,
+        notes: notes.trim() || undefined,
       });
       return;
     }
@@ -3994,7 +4431,15 @@ function PosModal({ products, customers, onClose, onOpenAddProduct, onComplete, 
       toast('Select a registered farmer or choose "+ New Farmer" for credit sales', '⚠️');
       return;
     }
-    onComplete({ customer: c ? c.name : 'Walk-in', customerId: c ? c.id : null, payment, transmit, items: cart, total });
+    onComplete({
+      customer: c ? c.name : 'Walk-in',
+      customerId: c ? c.id : null,
+      payment,
+      transmit,
+      items: cart,
+      total,
+      notes: notes.trim() || undefined,
+    });
   };
 
   return (
@@ -4100,9 +4545,9 @@ function PosModal({ products, customers, onClose, onOpenAddProduct, onComplete, 
           <button type="button" role="switch" aria-checked={false} aria-label="Auto-submit to KRA eTIMS" className="switch" disabled title="KRA eTIMS integration is not configured" />
         </div>
 
-        <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-          <button className="btn btn-outline" style={{ flex: 1 }} type="button" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" style={{ flex: 2 }} type="button" onClick={complete}>Complete Sale &amp; Print Receipt</button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 20 }}>
+          <button className="btn btn-outline" style={{ flex: '1 1 110px' }} type="button" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" style={{ flex: '2 1 180px' }} type="button" onClick={complete}>Complete Sale &amp; Print Receipt</button>
         </div>
       </div>
     </div>
@@ -4127,6 +4572,7 @@ function ReceiptModal({ receipt, onClose, toast }: { receipt: ReceiptData; onClo
           <div><strong>Date:</strong> {receipt.stamp}</div>
           <div><strong>Customer:</strong> {receipt.customer}</div>
           <div><strong>Payment:</strong> {receipt.payment}</div>
+          {receipt.notes && <div><strong>Note:</strong> {receipt.notes}</div>}
           <div className="receipt-section">
             {receipt.items.map(item => (
               <div className="receipt-line" key={item.product.id}>
@@ -4141,10 +4587,10 @@ function ReceiptModal({ receipt, onClose, toast }: { receipt: ReceiptData; onClo
             <div style={{ marginTop: 8, fontWeight: 800 }}>Powered by OleraiRanchly</div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-outline" style={{ flex: 1 }} type="button" onClick={() => window.print()}>🖨️ Print</button>
-          <button className="btn btn-outline" style={{ flex: 1 }} type="button" onClick={() => toast('SMS is not configured; no message was sent.', '⚠️')}>📱 Send SMS</button>
-          <button className="btn btn-primary" style={{ flex: 1 }} type="button" onClick={onClose}>Done</button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          <button className="btn btn-outline" style={{ flex: '1 1 95px' }} type="button" onClick={() => window.print()}>🖨️ Print</button>
+          <button className="btn btn-outline" style={{ flex: '1 1 110px' }} type="button" onClick={() => toast('SMS is not configured; no message was sent.', '⚠️')}>📱 Send SMS</button>
+          <button className="btn btn-primary" style={{ flex: '1 1 95px' }} type="button" onClick={onClose}>Done</button>
         </div>
       </div>
     </div>
@@ -4154,7 +4600,11 @@ function ReceiptModal({ receipt, onClose, toast }: { receipt: ReceiptData; onClo
 /* ============================================================
    MAIN COMPONENT
    ============================================================ */
-export default function AgroChemistDashboard({ email }: AgroChemistDashboardProps) {
+export default function AgroChemistDashboard({
+  email,
+  initialFirstName,
+  initialFullName,
+}: AgroChemistDashboardProps) {
   const router = useRouter();
   const legacyStorageKey = useMemo(() => `olerai_agro_dash_v1_${email || 'default'}`, [email]);
 
@@ -4168,29 +4618,40 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
   const [onlineOrders, setOnlineOrders] = useState<OnlineAgroOrder[]>([]);
   const [onlineFarmers, setOnlineFarmers] = useState<FarmerPresence[]>([]);
   const [shopProfile, setShopProfile] = useState<ShopProfile>(SHOP);
+  const [agroSettings, setAgroSettings] = useState<AgroChemistSettingsRecord>(DEFAULT_AGRO_SETTINGS);
   const [dataError, setDataError] = useState('');
   const [savingData, setSavingData] = useState(false);
   const [saveRequest, setSaveRequest] = useState(0);
   const lastSavedSnapshotRef = useRef<string | null>(null);
+  const lastLocalSaveAtRef = useRef<number>(0);
   const [supplierErpState, setSupplierErpState] = useState<SupplierErpState>(() =>
-    buildDefaultSupplierErpState('2026-11-12'),
+    buildDefaultSupplierErpState(todayLocal()),
   );
   const [hydrated, setHydrated] = useState(false);
 
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const [headerPanel, setHeaderPanel] = useState<'inquiries' | 'notifications' | null>(null);
   const [shopOpen, setShopOpen] = useState(true);
   const [posOpen, setPosOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [quickModal, setQuickModal] = useState<QuickModal | null>(null);
   const [restockProductId, setRestockProductId] = useState<string | undefined>(undefined);
   const [search, setSearch] = useState('');
+  const [activeSearchQuery, setActiveSearchQuery] = useState('');
   const [greeting, setGreeting] = useState('Welcome');
   const [toastState, setToastState] = useState<{ msg: string; icon: string; show: boolean }>({ msg: '', icon: '✓', show: false });
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const roleWrapRef = useRef<HTMLDivElement>(null);
 
-  const fullName = useMemo(() => nameFromEmail(email), [email]);
-  const avatar = useMemo(() => initialsOf(fullName), [fullName]);
+  const fullName = useMemo(
+    () => shopProfile.ownerFullName.trim() || initialFullName?.trim() || initialFirstName?.trim() || nameFromEmail(email),
+    [shopProfile.ownerFullName, initialFullName, initialFirstName, email],
+  );
+  const firstName = useMemo(
+    () => extractFirstName([shopProfile.ownerFullName, initialFirstName, initialFullName], email, 'Agro-Vet'),
+    [shopProfile.ownerFullName, initialFirstName, initialFullName, email],
+  );
+  const avatar = useMemo(() => initialsOf(firstName), [firstName]);
   const shopProfileReady = Boolean(
     shopProfile.name.trim() &&
     shopProfile.permit.trim() &&
@@ -4205,29 +4666,34 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
     toastTimer.current = setTimeout(() => setToastState(t => ({ ...t, show: false })), 2800);
   }, []);
 
-  const applyDashboardState = useCallback((state: Record<string, unknown>) => {
-    if (Array.isArray(state.products)) setProducts(state.products as Product[]);
-    if (Array.isArray(state.sales)) {
-      setSales((state.sales as Sale[]).map(sale => ({ ...sale, etims: 'pending' })));
-    }
-    if (Array.isArray(state.debts)) setDebts(state.debts as Debt[]);
-    if (Array.isArray(state.customers)) setCustomers(state.customers as Customer[]);
-    if (Array.isArray(state.expenses)) setExpenses(state.expenses as Expense[]);
-    if (Array.isArray(state.collectedPayments)) setCollectedPayments(state.collectedPayments as CollectedPayment[]);
-    if (state.shopProfile && typeof state.shopProfile === 'object' && !Array.isArray(state.shopProfile)) {
-      setShopProfile({ ...SHOP, ...state.shopProfile } as ShopProfile);
-    }
-    if (state.supplierErpState && typeof state.supplierErpState === 'object' && !Array.isArray(state.supplierErpState)) {
-      setSupplierErpState(state.supplierErpState as SupplierErpState);
-    }
-  }, []);
-
   const reloadFromStorage = useCallback(async () => {
     setDataError('');
-    const savedState = await loadMyAgroChemistDashboardState();
-    if (savedState) {
-      applyDashboardState(savedState);
-    } else {
+    const [savedState, account, orders, farmers] = await Promise.all([
+      loadMyAgroChemistDashboardState(),
+      loadMyAgroChemistAccount(),
+      loadMyAgroChemistOrders(),
+      loadOnlineFarmersFromSupabase(),
+    ]);
+    void hydrateSmartProductMemoryFromSupabase();
+
+    let nextProducts: Product[] = [];
+    let nextSales: Sale[] = [];
+    let nextDebts: Debt[] = [];
+    let nextCustomers: Customer[] = [];
+    let nextExpenses: Expense[] = [];
+    let nextCollectedPayments: CollectedPayment[] = [];
+    let nextErp: SupplierErpState = buildDefaultSupplierErpState(todayLocal());
+    let nextProfile: ShopProfile = {
+      ...SHOP,
+      ownerFullName: account.metadataFullName || nameFromEmail(email),
+    };
+    let nextSettings: AgroChemistSettingsRecord = DEFAULT_AGRO_SETTINGS;
+    let nextShopOpen = true;
+
+    let sourceState: Record<string, unknown> | null = savedState;
+    let migratedFromLegacy = false;
+
+    if (!sourceState) {
       const rawLegacyState = window.localStorage.getItem(legacyStorageKey);
       if (rawLegacyState) {
         let legacyState: Record<string, unknown>;
@@ -4241,7 +4707,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
           throw new AgroChemistDataError('Your saved browser dashboard data could not be imported. It has been left unchanged.');
         }
 
-        const migratedState = {
+        sourceState = {
           products: [],
           sales: [],
           debts: [],
@@ -4250,18 +4716,93 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
           collectedPayments: [],
           ...legacyState,
           supplierErpState: loadSupplierErpState(email, todayLocal()),
-          shopProfile: SHOP,
+          shopProfile: nextProfile,
         };
-        applyDashboardState(migratedState);
-        await saveMyAgroChemistDashboardState(migratedState);
-      } else {
-        setSupplierErpState(buildDefaultSupplierErpState(todayLocal()));
+        migratedFromLegacy = true;
       }
     }
-    setOnlineOrders(await loadMyAgroChemistOrders());
-    setOnlineFarmers(loadOnlineFarmers());
+
+    if (sourceState) {
+      if (Array.isArray(sourceState.products)) nextProducts = sourceState.products as Product[];
+      if (Array.isArray(sourceState.sales)) {
+        nextSales = (sourceState.sales as Sale[]).map(sale => ({ ...sale, etims: 'pending' }));
+      }
+      if (Array.isArray(sourceState.debts)) nextDebts = sourceState.debts as Debt[];
+      if (Array.isArray(sourceState.customers)) nextCustomers = sourceState.customers as Customer[];
+      if (Array.isArray(sourceState.expenses)) nextExpenses = sourceState.expenses as Expense[];
+      if (Array.isArray(sourceState.collectedPayments)) {
+        nextCollectedPayments = sourceState.collectedPayments as CollectedPayment[];
+      }
+      if (sourceState.shopProfile && typeof sourceState.shopProfile === 'object' && !Array.isArray(sourceState.shopProfile)) {
+        nextProfile = { ...nextProfile, ...(sourceState.shopProfile as Partial<ShopProfile>) };
+      }
+      if (sourceState.supplierErpState && typeof sourceState.supplierErpState === 'object' && !Array.isArray(sourceState.supplierErpState)) {
+        nextErp = sourceState.supplierErpState as SupplierErpState;
+      }
+      if (sourceState.agroSettings && typeof sourceState.agroSettings === 'object' && !Array.isArray(sourceState.agroSettings)) {
+        nextSettings = { ...DEFAULT_AGRO_SETTINGS, ...(sourceState.agroSettings as Partial<AgroChemistSettingsRecord>) };
+      }
+      if (typeof sourceState.shopOpen === 'boolean') {
+        nextShopOpen = sourceState.shopOpen;
+      }
+    }
+
+    // Prefer dedicated agro_chemist_profiles / agro_chemist_settings tables when present
+    if (account.profile) {
+      nextProfile = {
+        ownerFullName: account.profile.ownerFullName || nextProfile.ownerFullName,
+        name: account.profile.name || nextProfile.name,
+        permit: account.profile.permit || nextProfile.permit,
+        kraPin: account.profile.kraPin || nextProfile.kraPin,
+        phone: account.profile.phone || nextProfile.phone,
+        town: account.profile.town || nextProfile.town,
+        address: account.profile.address || nextProfile.address,
+        hours: account.profile.hours || nextProfile.hours,
+        verificationStatus: account.profile.verificationStatus || nextProfile.verificationStatus,
+        verifiedOn: account.profile.verifiedOn || nextProfile.verifiedOn,
+      };
+      nextShopOpen = account.profile.shopOpen;
+    }
+    if (account.settings) {
+      nextSettings = account.settings;
+    }
+
+    const normalizedProducts = normalizeProductsWithShop(nextProducts, nextProfile, email);
+    const loadedStateSnapshot = {
+      products: normalizedProducts,
+      sales: nextSales,
+      debts: nextDebts,
+      customers: nextCustomers,
+      expenses: nextExpenses,
+      collectedPayments: nextCollectedPayments,
+      supplierErpState: nextErp,
+      shopProfile: nextProfile,
+      agroSettings: nextSettings,
+      shopOpen: nextShopOpen,
+    };
+
+    if (migratedFromLegacy) {
+      lastLocalSaveAtRef.current = Date.now();
+      await saveMyAgroChemistDashboardState(loadedStateSnapshot);
+    }
+
+    // Initialize lastSavedSnapshotRef immediately so initial hydration does NOT trigger a redundant write/loop
+    lastSavedSnapshotRef.current = JSON.stringify(loadedStateSnapshot);
+
+    setProducts(normalizedProducts);
+    setSales(nextSales);
+    setDebts(nextDebts);
+    setCustomers(nextCustomers);
+    setExpenses(nextExpenses);
+    setCollectedPayments(nextCollectedPayments);
+    setSupplierErpState(nextErp);
+    setShopProfile(nextProfile);
+    setAgroSettings(nextSettings);
+    setShopOpen(nextShopOpen);
+    setOnlineOrders(orders);
+    setOnlineFarmers(farmers);
     setHydrated(true);
-  }, [applyDashboardState, email, legacyStorageKey]);
+  }, [email, legacyStorageKey]);
 
   const retryLoad = useCallback(() => {
     void reloadFromStorage().catch(error => {
@@ -4285,11 +4826,11 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
     };
   }, [reloadFromStorage]);
 
-  // Broadcast Agro-Chemist shop online presence & availability to Farmer Marketplace
+  // Broadcast Agro-Chemist shop online presence & availability to Supabase (for Farmer Marketplace)
   useEffect(() => {
     if (!hydrated) return;
-    const broadcastShop = () => {
-      updateAgroShopPresence({
+    const broadcastShop = (online: boolean) => {
+      void upsertAgroShopPresenceToSupabase({
         shopName: shopProfile.name,
         permit: shopProfile.permit,
         county: shopProfile.town,
@@ -4297,27 +4838,51 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
         phone: shopProfile.phone,
         email,
         shopOpen,
-        isOnline: true,
+        isOnline: online,
       });
     };
-    broadcastShop();
-    const timer = window.setInterval(broadcastShop, 25_000);
-    return () => window.clearInterval(timer);
+    broadcastShop(true);
+    const timer = window.setInterval(() => broadcastShop(true), 25_000);
+    const onUnload = () => broadcastShop(false);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('beforeunload', onUnload);
+    };
   }, [hydrated, shopOpen, email, shopProfile]);
 
-  // Subscribe to real-time online orders from the Farmer Dashboard Marketplace
+  // Subscribe to real-time farmer online presence via Supabase Realtime + local fallback
   useEffect(() => {
     if (!hydrated) return;
-    return subscribeAgroCommerce(() => {
-      setOnlineFarmers(loadOnlineFarmers());
+    let active = true;
+    let unsubscribeSupabase: (() => void) | undefined;
+    const refreshFarmers = () => {
+      void loadOnlineFarmersFromSupabase().then(list => {
+        if (active) setOnlineFarmers(list);
+      });
+    };
+    const unsubscribeLocal = subscribeAgroCommerce(refreshFarmers);
+    void subscribeToAgroPresence(refreshFarmers).then(cleanup => {
+      if (active) unsubscribeSupabase = cleanup;
+      else cleanup();
     });
+    return () => {
+      active = false;
+      unsubscribeLocal();
+      unsubscribeSupabase?.();
+    };
   }, [hydrated]);
 
+  // Subscribe to real-time online orders from the Farmer Dashboard Marketplace (loop-safe)
   useEffect(() => {
     if (!hydrated) return;
     let active = true;
     let unsubscribe: (() => void) | undefined;
-    void subscribeToMyAgroOrders(() => {
+    void subscribeToMyAgroOrders((source) => {
+      // Ignore self-echoed dashboard state updates triggered by our own autosave within 3 seconds
+      if (source === 'state' && Date.now() - lastLocalSaveAtRef.current < 3000) {
+        return;
+      }
       void reloadFromStorage().catch(error => {
         if (active) setDataError(error instanceof Error ? error.message : 'We could not refresh shop data.');
       });
@@ -4337,15 +4902,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
   useEffect(() => {
     if (!hydrated) return;
     const timeout = window.setTimeout(() => {
-      const savedProducts = products.map(product => ({
-        ...product,
-        shopName: product.shopName || shopProfile.name,
-        shopPermit: product.shopPermit || shopProfile.permit,
-        shopCounty: product.shopCounty || shopProfile.town,
-        shopLocation: product.shopLocation || shopProfile.address,
-        shopPhone: product.shopPhone || shopProfile.phone,
-        shopEmail: product.shopEmail || email,
-      }));
+      const savedProducts = normalizeProductsWithShop(products, shopProfile, email);
       const stateToSave = {
         products: savedProducts,
         sales,
@@ -4355,12 +4912,15 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
         collectedPayments,
         supplierErpState,
         shopProfile,
+        agroSettings,
+        shopOpen,
       };
       const snapshot = JSON.stringify(stateToSave);
       if (lastSavedSnapshotRef.current === snapshot) return;
 
       const previousSnapshot = lastSavedSnapshotRef.current;
       lastSavedSnapshotRef.current = snapshot;
+      lastLocalSaveAtRef.current = Date.now();
       setSavingData(true);
       void saveMyAgroChemistDashboardState(stateToSave).then(() => {
         setDataError('');
@@ -4384,25 +4944,34 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
       saveAgroStorefrontProducts(published);
     }, 500);
     return () => window.clearTimeout(timeout);
-  }, [hydrated, products, sales, debts, customers, expenses, collectedPayments, supplierErpState, shopProfile, email, saveRequest]);
+  }, [hydrated, products, sales, debts, customers, expenses, collectedPayments, supplierErpState, shopProfile, agroSettings, shopOpen, email, saveRequest]);
 
-  const saveShopProfile = useCallback(async (profile: ShopProfile) => {
-    if (![profile.name, profile.permit, profile.phone, profile.town, profile.address].every(value => value.trim())) {
+  const saveShopProfile = useCallback(async (
+    profile: ShopProfile,
+    options?: { requireCompleteShop?: boolean },
+  ): Promise<boolean> => {
+    const hasPublishedProducts = products.some(p => Boolean(p.publishedOnline));
+    const requireComplete = options?.requireCompleteShop ?? true;
+    const isComplete = [profile.name, profile.permit, profile.phone, profile.town, profile.address].every(value => value.trim());
+    if ((requireComplete || hasPublishedProducts) && !isComplete) {
       setDataError('Complete the shop name, permit, phone, town, and physical location before saving.');
-      return;
+      return false;
     }
 
     setSavingData(true);
     try {
-      const savedProducts = products.map(product => ({
-        ...product,
-        shopName: product.shopName || profile.name,
-        shopPermit: product.shopPermit || profile.permit,
-        shopCounty: product.shopCounty || profile.town,
-        shopLocation: product.shopLocation || profile.address,
-        shopPhone: product.shopPhone || profile.phone,
-        shopEmail: product.shopEmail || email,
-      }));
+      const normalizedProfile: ShopProfile = {
+        ...profile,
+        ownerFullName: profile.ownerFullName.trim() || fullName,
+        name: profile.name.trim() || SHOP.name,
+        permit: profile.permit.trim(),
+        kraPin: profile.kraPin.trim().toUpperCase(),
+        phone: profile.phone.trim(),
+        town: profile.town.trim(),
+        address: profile.address.trim(),
+        hours: profile.hours.trim(),
+      };
+      const savedProducts = normalizeProductsWithShop(products, normalizedProfile, email);
       const stateToSave = {
         products: savedProducts,
         sales,
@@ -4411,19 +4980,104 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
         expenses,
         collectedPayments,
         supplierErpState,
-        shopProfile: profile,
+        shopProfile: normalizedProfile,
+        agroSettings,
+        shopOpen,
       };
-      await saveMyAgroChemistDashboardState(stateToSave);
+      lastLocalSaveAtRef.current = Date.now();
+      await Promise.all([
+        saveMyAgroChemistDashboardState(stateToSave),
+        saveMyAgroChemistProfile({
+          ...normalizedProfile,
+          shopOpen,
+        }),
+      ]);
       lastSavedSnapshotRef.current = JSON.stringify(stateToSave);
-      setShopProfile(profile);
+      setProducts(savedProducts);
+      setShopProfile(normalizedProfile);
       setDataError('');
-      showToast('Shop profile saved to Supabase.', '✅');
+      showToast('Profile saved to Supabase.', '✅');
+      return true;
     } catch (error) {
       setDataError(error instanceof Error ? error.message : 'We could not save your shop profile.');
+      return false;
     } finally {
       setSavingData(false);
     }
-  }, [products, sales, debts, customers, expenses, collectedPayments, supplierErpState, email, showToast]);
+  }, [products, sales, debts, customers, expenses, collectedPayments, supplierErpState, agroSettings, shopOpen, email, fullName, showToast]);
+
+  const saveAgroSettings = useCallback(async (
+    nextSettings: AgroChemistSettingsRecord,
+    overrideProfile?: ShopProfile,
+  ) => {
+    const effectiveProfile: ShopProfile = overrideProfile
+      ? {
+          ...overrideProfile,
+          ownerFullName: overrideProfile.ownerFullName.trim() || fullName,
+          name: overrideProfile.name.trim() || SHOP.name,
+          permit: overrideProfile.permit.trim(),
+          kraPin: overrideProfile.kraPin.trim().toUpperCase(),
+          phone: overrideProfile.phone.trim(),
+          town: overrideProfile.town.trim(),
+          address: overrideProfile.address.trim(),
+          hours: overrideProfile.hours.trim(),
+        }
+      : shopProfile;
+
+    const hasPublishedProducts = products.some(p => Boolean(p.publishedOnline));
+    const isComplete = [
+      effectiveProfile.name,
+      effectiveProfile.permit,
+      effectiveProfile.phone,
+      effectiveProfile.town,
+      effectiveProfile.address,
+    ].every(value => value.trim());
+
+    if (overrideProfile && hasPublishedProducts && !isComplete) {
+      setDataError('Keep your shop name, permit, phone, town, and physical location filled while products are live on the Marketplace.');
+      return;
+    }
+
+    setSavingData(true);
+    try {
+      const savedProducts = normalizeProductsWithShop(products, effectiveProfile, email);
+      const stateToSave = {
+        products: savedProducts,
+        sales,
+        debts,
+        customers,
+        expenses,
+        collectedPayments,
+        supplierErpState,
+        shopProfile: effectiveProfile,
+        agroSettings: nextSettings,
+        shopOpen,
+      };
+      lastLocalSaveAtRef.current = Date.now();
+      await Promise.all([
+        saveMyAgroChemistDashboardState(stateToSave),
+        saveMyAgroChemistSettings(nextSettings),
+        ...(overrideProfile
+          ? [saveMyAgroChemistProfile({ ...effectiveProfile, shopOpen })]
+          : []),
+      ]);
+      lastSavedSnapshotRef.current = JSON.stringify(stateToSave);
+      if (overrideProfile) {
+        setProducts(savedProducts);
+        setShopProfile(effectiveProfile);
+      }
+      setAgroSettings(nextSettings);
+      setDataError('');
+      showToast(
+        overrideProfile ? 'Profile & preferences saved to Supabase.' : 'Shop preferences saved to Supabase.',
+        '✅',
+      );
+    } catch (error) {
+      setDataError(error instanceof Error ? error.message : 'We could not save your settings.');
+    } finally {
+      setSavingData(false);
+    }
+  }, [products, sales, debts, customers, expenses, collectedPayments, supplierErpState, shopProfile, shopOpen, email, fullName, showToast]);
 
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
 
@@ -4467,7 +5121,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
 
   const completeSale = (data: {
     customer: string; customerId: string | null; newCustomerPhone?: string; newCustomerLocation?: string;
-    payment: string; transmit: boolean; items: CartItem[]; total: number;
+    payment: string; transmit: boolean; items: CartItem[]; total: number; notes?: string;
   }) => {
     const nextNum = nextReceiptSeq(sales);
     const id = `S-${nextNum}`;
@@ -4482,7 +5136,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
     let resolvedPhone = '';
 
     if (!resolvedCustomerId && data.newCustomerPhone) {
-      const newId = `C${String(customers.length + 1).padStart(3, '0')}`;
+      const newId = nextPrefixedId(customers.map(c => c.id), 'C', 3);
       resolvedCustomerId = newId;
       resolvedPhone = data.newCustomerPhone;
       setCustomers(prev => [
@@ -4515,7 +5169,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
 
     setSales(s => [{
       id, date: isoDate, customer: data.customer, items: itemsText,
-      total: data.total, units, cost, payment: data.payment, etims: 'pending',
+      total: data.total, units, cost, payment: data.payment, etims: 'pending', notes: data.notes,
     }, ...s]);
 
     setProducts(ps => ps.map(p => {
@@ -4536,7 +5190,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
     }
 
     setPosOpen(false);
-    setReceipt({ id, customer: data.customer, payment: data.payment, total: data.total, items: data.items, stamp, shopProfile });
+    setReceipt({ id, customer: data.customer, payment: data.payment, total: data.total, items: data.items, stamp, shopProfile, notes: data.notes });
   };
 
   const onCollect = useCallback((d: Debt) => {
@@ -4556,7 +5210,11 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
     showToast(`Collected ${formatKsh(d.amount)} from ${d.name}`, '✅');
   }, [showToast]);
 
-  const onViewSale = (s: Sale) => showToast(`Sale ${s.id} · ${s.customer} · ${formatKsh(s.total)} (${saleUnits(s)} units)`, '🧾');
+  const onViewSale = (s: Sale) =>
+    showToast(
+      `Sale ${s.id} · ${s.customer} · ${formatKsh(s.total)} (${saleUnits(s)} units)${s.notes ? ` · ${s.notes}` : ''}`,
+      '🧾',
+    );
 
   const onSubmitEtims = (id: string) => {
     showToast(`Invoice ${id} remains pending. KRA eTIMS is not connected yet.`, '⚠️');
@@ -4618,7 +5276,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
       );
       const supplierId = existingSup
         ? existingSup.id
-        : `SUP-${String(prev.suppliers.length + 1).padStart(3, '0')}`;
+        : nextPrefixedId(prev.suppliers.map(s => s.id), 'SUP-', 3);
 
       const newSupplier: SupplierMaster | null = existingSup
         ? null
@@ -4771,7 +5429,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
   }, [fullName, shopProfile.name]);
 
   const handleAddStock = useCallback((entry: StockEntry) => {
-    if (entry.newProduct?.publishedOnline && !shopProfileReady) {
+    if ((entry.newProduct?.publishedOnline || entry.publishedOnline) && !shopProfileReady) {
       showToast('Save your shop name, permit, phone, town, and location before publishing products.', '⚠️');
       return;
     }
@@ -4791,11 +5449,11 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
       const np = entry.newProduct;
       const isOnline = Boolean(np.publishedOnline);
       const isNeg = Boolean(np.negotiable);
-      const nextId = `P${String(products.length + 1).padStart(3, '0')}`;
+      const nextId = nextPrefixedId(products.map(p => p.id), 'P', 3);
       setProducts(ps => [
         ...ps,
         {
-          id: `P${String(ps.length + 1).padStart(3, '0')}`,
+          id: nextId,
           name: np.name,
           category: np.category,
           supplier: entry.supplier,
@@ -4820,7 +5478,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
           withdrawalPeriod: np.withdrawalPeriod,
           targetSpecies: np.targetSpecies,
           deliveryAvailable: np.deliveryAvailable !== false,
-          deliveryFeeKsh: np.deliveryFeeKsh ?? 150,
+          deliveryFeeKsh: np.deliveryFeeKsh ?? agroSettings.defaultDeliveryFeeKsh,
           bulkMinQty: np.bulkMinQty,
           bulkDiscountPct: np.bulkDiscountPct,
           shopName: shopProfile.name,
@@ -4924,12 +5582,12 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
     setRestockProductId(undefined);
     setPendingSmartImageFile(null);
     setQuickModal(null);
-  }, [email, products, recordWholesaleDeliveryInErp, showToast, supplierErpState.invoices.length, shopProfile, shopProfileReady]);
+  }, [email, products, recordWholesaleDeliveryInErp, showToast, supplierErpState.invoices.length, shopProfile, shopProfileReady, agroSettings.defaultDeliveryFeeKsh]);
 
   const handleRecordDebt = useCallback((entry: DebtEntry) => {
     let targetCustomerId = entry.customerId;
     if (!targetCustomerId) {
-      const newId = `C${String(customers.length + 1).padStart(3, '0')}`;
+      const newId = nextPrefixedId(customers.map(c => c.id), 'C', 3);
       targetCustomerId = newId;
       setCustomers(prev => [
         {
@@ -4964,7 +5622,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
 
     showToast(`Debt recorded: ${formatKsh(entry.amount)} from ${entry.name}`, '💸');
     setQuickModal(null);
-  }, [customers.length, showToast]);
+  }, [customers, showToast]);
 
   const handleNewInvoice = useCallback((entry: InvoiceEntry) => {
     const nextNum = nextReceiptSeq(sales);
@@ -4988,7 +5646,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
 
     let resolvedCustomerId = entry.customerId;
     if (!resolvedCustomerId && entry.customerName !== 'Walk-in' && entry.buyerPhone) {
-      const newId = `C${String(customers.length + 1).padStart(3, '0')}`;
+      const newId = nextPrefixedId(customers.map(c => c.id), 'C', 3);
       resolvedCustomerId = newId;
       setCustomers(prev => [
         {
@@ -5035,29 +5693,52 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
 
     showToast(`Invoice ${id} saved as pending. KRA eTIMS is not connected yet.`, '📄');
     setQuickModal(null);
-  }, [customers.length, nextReceiptSeq, products, sales, showToast]);
+  }, [customers, nextReceiptSeq, products, sales, showToast]);
 
   const handleAddExpense = useCallback((exp: Expense) => {
     setExpenses(prev => [exp, ...prev]);
   }, []);
 
   const handleAddCustomer = useCallback((c: Omit<Customer, 'id'>) => {
-    setCustomers(prev => [{ ...c, id: `C${String(prev.length + 1).padStart(3, '0')}` }, ...prev]);
+    setCustomers(prev => [{ ...c, id: nextPrefixedId(prev.map(x => x.id), 'C', 3) }, ...prev]);
     showToast(`Registered ${c.name} in Farmer Network`, '👥');
   }, [showToast]);
 
   const handleDiscountProduct = useCallback((id: string) => {
-    setProducts(prev => prev.map(p => (
-      p.id === id ? { ...p, sellPrice: Math.max(1, Math.round(p.sellPrice * 0.9)) } : p
-    )));
+    setProducts(prev => prev.map(p => {
+      if (p.id !== id) return p;
+      const nextSell = Math.max(1, Math.round(p.sellPrice * 0.9));
+      const nextMinNeg =
+        p.negotiable && typeof p.minNegotiablePrice === 'number' && p.minNegotiablePrice >= nextSell
+          ? Math.max(p.buyPrice, Math.floor(nextSell * 0.9))
+          : p.minNegotiablePrice;
+      return {
+        ...p,
+        sellPrice: nextSell,
+        minNegotiablePrice: nextMinNeg !== undefined && nextMinNeg < nextSell ? nextMinNeg : undefined,
+        updatedAt: new Date().toISOString(),
+      };
+    }));
     showToast('Applied 10% price reduction', '🏷️');
   }, [showToast]);
 
   const handleUpdatePrice = useCallback((id: string, newSellPrice: number) => {
-    setProducts(prev => prev.map(p => (
-      p.id === id ? { ...p, sellPrice: Math.max(1, Math.round(newSellPrice)) } : p
-    )));
-  }, []);
+    const nextSell = Math.max(1, Math.round(newSellPrice));
+    setProducts(prev => prev.map(p => {
+      if (p.id !== id) return p;
+      const nextMinNeg =
+        p.negotiable && typeof p.minNegotiablePrice === 'number' && p.minNegotiablePrice >= nextSell
+          ? Math.max(p.buyPrice, Math.floor(nextSell * 0.9))
+          : p.minNegotiablePrice;
+      return {
+        ...p,
+        sellPrice: nextSell,
+        minNegotiablePrice: nextMinNeg !== undefined && nextMinNeg < nextSell ? nextMinNeg : undefined,
+        updatedAt: new Date().toISOString(),
+      };
+    }));
+    showToast(`Updated retail price to ${formatKsh(nextSell)}`, '✅');
+  }, [showToast]);
 
   const handleRestockProduct = useCallback((id: string) => {
     setRestockProductId(id);
@@ -5287,7 +5968,10 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
 
   const lowStockCount = useMemo(() => products.filter(p => p.stock <= p.minStock).length, [products]);
   const etimsPendingCount = useMemo(() => sales.filter(s => s.etims === 'pending').length, [sales]);
-  const overdueDebtsCount = useMemo(() => debts.filter(d => daysSince(d.since) > 14).length, [debts]);
+  const overdueDebtsCount = useMemo(
+    () => debts.filter(d => daysSince(d.since) > agroSettings.debtOverdueDays).length,
+    [debts, agroSettings.debtOverdueDays],
+  );
   const pendingOnlineOrders = useMemo(() => onlineOrders.filter(o => o.status !== 'Delivered').length, [onlineOrders]);
   const supplierPendingOrOverdueCount = useMemo(() => {
     const todayIso = todayLocal();
@@ -5306,33 +5990,203 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
     ).length;
     return pendingApprovals + overdueSup;
   }, [supplierErpState]);
-  const alertCount = lowStockCount + etimsPendingCount + overdueDebtsCount + pendingOnlineOrders + supplierPendingOrOverdueCount;
+  const alertCount =
+    (agroSettings.lowStockAlerts ? lowStockCount : 0) +
+    etimsPendingCount +
+    (agroSettings.debtReminders ? overdueDebtsCount : 0) +
+    (agroSettings.newOrderAlerts ? pendingOnlineOrders : 0) +
+    supplierPendingOrOverdueCount;
+
+  const realInquiries = useMemo(
+    () =>
+      onlineOrders
+        .filter(o => Boolean(o.consultationNote?.trim()) || o.status !== 'Delivered')
+        .map(o => ({
+          id: o.id,
+          sender: o.farmerName,
+          preview: o.consultationNote?.trim() || `${o.items.length} item${o.items.length === 1 ? '' : 's'} · ${o.status} (${o.fulfilment})`,
+          meta: `${o.farmerCounty} · ${o.farmerPhone} · ${formatKsh(o.total)}`,
+          time: o.dateIso,
+          targetPage: 'products' as Page,
+        })),
+    [onlineOrders],
+  );
+
+  const realNotifications = useMemo(() => {
+    const items: Array<{ id: string; icon: string; title: string; detail: string; targetPage: Page }> = [];
+    if (agroSettings.lowStockAlerts) {
+      for (const p of products) {
+        if (p.stock <= p.minStock) {
+          items.push({
+            id: `low-stock-${p.id}`,
+            icon: '📦',
+            title: `${p.name} · ${p.stock === 0 ? 'Out of stock' : `${p.stock} left`}`,
+            detail: `Minimum threshold: ${p.minStock} · Supplier: ${p.supplier}`,
+            targetPage: 'stock',
+          });
+        }
+      }
+    }
+    if (agroSettings.debtReminders) {
+      for (const d of debts) {
+        if (daysSince(d.since) > agroSettings.debtOverdueDays) {
+          items.push({
+            id: `debt-${d.customerId}-${d.since}`,
+            icon: '💸',
+            title: `Overdue debt · ${d.name}`,
+            detail: `${formatKsh(d.amount)} owed since ${d.since}`,
+            targetPage: 'debts',
+          });
+        }
+      }
+    }
+    for (const s of sales) {
+      if (s.etims === 'pending') {
+        items.push({
+          id: `etims-${s.id}`,
+          icon: '🧾',
+          title: `eTIMS invoice pending · ${s.id}`,
+          detail: `${s.customer} · ${formatKsh(s.total)} · ${s.date}`,
+          targetPage: 'etims',
+        });
+      }
+    }
+    if (agroSettings.newOrderAlerts) {
+      for (const o of onlineOrders) {
+        if (o.status !== 'Delivered') {
+          items.push({
+            id: `order-${o.id}`,
+            icon: '🛒',
+            title: `Online order ${o.id} · ${o.status}`,
+            detail: `${o.farmerName} (${o.farmerCounty}) · ${formatKsh(o.total)}`,
+            targetPage: 'products',
+          });
+        }
+      }
+    }
+    for (const g of supplierErpState.grns) {
+      if (g.status === 'Pending Manager Approval') {
+        items.push({
+          id: `grn-${g.id}`,
+          icon: '📥',
+          title: `GRN pending approval · ${g.id}`,
+          detail: `${g.supplierName} · ${formatKsh(g.totalAcceptedValue)}`,
+          targetPage: 'suppliers',
+        });
+      }
+    }
+    for (const n of supplierErpState.notes) {
+      if (n.status === 'Pending Manager Approval') {
+        items.push({
+          id: `note-${n.id}`,
+          icon: '🔄',
+          title: `Supplier note pending lock · ${n.id}`,
+          detail: `${n.supplierName} · ${formatKsh(n.amount)}`,
+          targetPage: 'suppliers',
+        });
+      }
+    }
+    const todayIso = todayLocal();
+    for (const s of supplierErpState.suppliers) {
+      const summary = computeSupplierLedgerSummary(
+        s,
+        supplierErpState.invoices,
+        supplierErpState.notes,
+        supplierErpState.payments,
+        todayIso,
+      );
+      if (summary.overdueBalance > 0) {
+        items.push({
+          id: `sup-overdue-${s.id}`,
+          icon: '🚚',
+          title: `Overdue supplier balance · ${s.name}`,
+          detail: `${formatKsh(summary.overdueBalance)} overdue across ${summary.overdueCount} invoice${summary.overdueCount === 1 ? '' : 's'}`,
+          targetPage: 'suppliers',
+        });
+      }
+    }
+    return items;
+  }, [agroSettings.debtOverdueDays, agroSettings.debtReminders, agroSettings.lowStockAlerts, agroSettings.newOrderAlerts, debts, onlineOrders, products, sales, supplierErpState]);
 
   const navBadgeFor = (id: Page): { value: number; gold?: boolean } | undefined => {
-    if (id === 'products' && pendingOnlineOrders > 0) return { value: pendingOnlineOrders, gold: true };
-    if (id === 'stock' && lowStockCount > 0) return { value: lowStockCount, gold: true };
+    if (id === 'products' && agroSettings.newOrderAlerts && pendingOnlineOrders > 0) return { value: pendingOnlineOrders, gold: true };
+    if (id === 'stock' && agroSettings.lowStockAlerts && lowStockCount > 0) return { value: lowStockCount, gold: true };
     if (id === 'suppliers' && supplierPendingOrOverdueCount > 0) return { value: supplierPendingOrOverdueCount, gold: true };
-    if (id === 'debts' && debts.length > 0) return { value: debts.length };
+    if (id === 'debts' && agroSettings.debtReminders && debts.length > 0) return { value: debts.length };
     if (id === 'etims' && etimsPendingCount > 0) return { value: etimsPendingCount, gold: true };
     return undefined;
   };
 
-  const base: PageBase = { name: fullName, greeting, go, toast: showToast, openModal, shopProfile, saveShopProfile };
+  const handleGlobalSearch = useCallback((rawTerm: string) => {
+    const term = rawTerm.trim();
+    if (!term) return;
+    const qLower = term.toLowerCase();
+    setActiveSearchQuery(term);
+    if (products.some(p => `${p.name} ${p.id} ${p.supplier} ${p.category} ${p.packSize ?? ''}`.toLowerCase().includes(qLower))) {
+      go('products');
+      showToast(`Showing products matching "${term}"`, '🔍');
+      return;
+    }
+    if (sales.some(s => `${s.id} ${s.customer} ${s.items} ${s.notes ?? ''}`.toLowerCase().includes(qLower))) {
+      go('sales');
+      showToast(`Showing sales matching "${term}"`, '🔍');
+      return;
+    }
+    if (customers.some(c => `${c.name} ${c.phone} ${c.location}`.toLowerCase().includes(qLower))) {
+      go('customers');
+      showToast(`Showing farmers matching "${term}"`, '🔍');
+      return;
+    }
+    go('products');
+    showToast(`No exact match for "${term}" — opened Products search.`, '🔍');
+  }, [customers, go, products, sales, showToast]);
+
+  const handleToggleShopOpen = useCallback(() => {
+    const nextOpen = !shopOpen;
+    setShopOpen(nextOpen);
+    void saveMyAgroChemistProfile({
+      ...shopProfile,
+      ownerFullName: shopProfile.ownerFullName || fullName,
+      shopOpen: nextOpen,
+    }).catch(() => {
+      // Non-fatal: autosave also persists shopOpen in agro_chemist_dashboard_state
+    });
+    showToast(nextOpen ? 'Shop marked as open (synced to Supabase)' : 'Shop marked as closed (synced to Supabase)', nextOpen ? '✅' : '🔒');
+  }, [fullName, shopOpen, shopProfile, showToast]);
+
+  const base: PageBase = {
+    name: firstName,
+    greeting,
+    go,
+    toast: showToast,
+    openModal,
+    shopProfile,
+    saveShopProfile,
+    agroSettings,
+    saveAgroSettings,
+    savingData,
+    debtOverdueDays: agroSettings.debtOverdueDays,
+  };
   const openPOS = () => setPosOpen(true);
+
+  const profileKey = `${shopProfile.ownerFullName}|${shopProfile.name}|${shopProfile.permit}|${shopProfile.kraPin}|${shopProfile.phone}|${shopProfile.town}|${shopProfile.address}|${shopProfile.hours}`;
+  const settingsKey = `${profileKey}|${JSON.stringify(agroSettings)}`;
 
   const renderPage = () => {
     switch (page) {
       case 'overview': return <OverviewPage {...base} products={products} sales={sales} debts={debts} openPOS={openPOS} onViewSale={onViewSale} onCollect={onCollect} />;
       case 'pos': return <PosPage {...base} openPOS={openPOS} />;
-      case 'sales': return <SalesPage {...base} sales={sales} />;
+      case 'sales': return <SalesPage key={`sales-${activeSearchQuery}`} {...base} sales={sales} initialQuery={activeSearchQuery} />;
       case 'products': return (
         <ProductsPage
+          key={`products-${activeSearchQuery}`}
           {...base}
           products={products}
           supplierErpState={supplierErpState}
           onlineOrders={onlineOrders}
           onlineFarmers={onlineFarmers}
           shopOpen={shopOpen}
+          initialQuery={activeSearchQuery}
           onTogglePublish={handleTogglePublish}
           onToggleNegotiable={handleToggleNegotiable}
           onToggleProductPurchaseTerm={handleToggleProductPurchaseTerm}
@@ -5399,11 +6253,11 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
           openPOS={openPOS}
         />
       );
-      case 'customers': return <CustomersPage {...base} customers={customers} onAddCustomer={handleAddCustomer} />;
+      case 'customers': return <CustomersPage key={`customers-${activeSearchQuery}`} {...base} customers={customers} initialQuery={activeSearchQuery} onAddCustomer={handleAddCustomer} />;
       case 'reports': return <ReportsPage {...base} sales={sales} products={products} expenses={expenses} />;
-      case 'profile': return <ProfilePage {...base} />;
+      case 'profile': return <ProfilePage key={profileKey} {...base} />;
       case 'verification': return <VerificationPage {...base} />;
-      case 'settings': return <SettingsPage {...base} fullName={fullName} />;
+      case 'settings': return <SettingsPage key={settingsKey} {...base} fullName={fullName} />;
     }
   };
 
@@ -5412,10 +6266,9 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
   return (
     <div className="agro-dash">
       <aside id="agro-dashboard-navigation" className="sidebar">
-        <div className="sidebar-logo">
-          <Image src={logo} alt="OleraiRanchly" className="logo-mark" />
-          Olerai<span>Ranchly</span>
-        </div>
+        <Link href="/dashboard/agro-chemist" aria-label="Olerai Ranchly Agro-Vet dashboard" className="sidebar-logo">
+          <BrandLogo theme="agro-chemist" size={44} subtitle="AGRO-VET WORKSPACE" />
+        </Link>
 
         <div className="role-switch-wrap" ref={roleWrapRef}>
           <button className={`role-switch${roleMenuOpen ? ' open' : ''}`} type="button" aria-label={`Active role: ${activeRole.label}. Change role`} aria-haspopup="menu" aria-expanded={roleMenuOpen} title="Change role" onClick={() => setRoleMenuOpen(o => !o)}>
@@ -5471,32 +6324,41 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
               <input
                 type="text"
                 value={search}
-                onChange={e => setSearch(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && search.trim()) showToast(`Searching: "${search.trim()}"`, '🔍'); }}
-                placeholder="Search products, farmers, sales, receipts…"
+                onChange={e => {
+                  setSearch(e.target.value);
+                  if (!e.target.value.trim()) setActiveSearchQuery('');
+                }}
+                onKeyDown={e => { if (e.key === 'Enter' && search.trim()) handleGlobalSearch(search); }}
+                placeholder="Search products, farmers, sales, receipts… (Enter)"
               />
             </div>
             <button
               className={`shop-status-pill${shopOpen ? '' : ' closed'}`}
               type="button"
-              onClick={() => { setShopOpen(o => !o); showToast(shopOpen ? 'Shop marked as closed' : 'Shop marked as open', shopOpen ? '🔒' : '✅'); }}
+              onClick={handleToggleShopOpen}
+              aria-label={shopOpen ? 'Shop Open — click to close' : 'Shop Closed — click to open'}
+              title={shopOpen ? 'Shop Open — click to close' : 'Shop Closed — click to open'}
             >
               <span className="shop-dot" />
               <span>{shopOpen ? 'Shop Open' : 'Shop Closed'}</span>
             </button>
           </div>
           <div className="topbar-right">
-            <button className="icon-btn" type="button" title="Inquiries" onClick={() => showToast('No new inquiries', '💬')}>💬</button>
+            <button
+              className="icon-btn"
+              type="button"
+              title="Messages & inquiries"
+              aria-label="Messages and inquiries"
+              onClick={() => setHeaderPanel(current => (current === 'inquiries' ? null : 'inquiries'))}
+            >
+              💬{realInquiries.length > 0 && <span className="badge-num">{realInquiries.length}</span>}
+            </button>
             <button
               className="icon-btn"
               type="button"
               title="Notifications"
-              onClick={() => showToast(
-                alertCount > 0
-                  ? `${lowStockCount} low stock · ${overdueDebtsCount} overdue debts · ${etimsPendingCount} pending eTIMS`
-                  : 'All clear — no pending alerts',
-                alertCount > 0 ? '🔔' : '✅',
-              )}
+              aria-label="Notifications"
+              onClick={() => setHeaderPanel(current => (current === 'notifications' ? null : 'notifications'))}
             >
               🔔{alertCount > 0 && <span className="badge-num">{alertCount}</span>}
             </button>
@@ -5506,12 +6368,11 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
 
         <main className="content">
           {dataError && (
-            <div role="alert" style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 10, border: '1px solid rgba(248, 113, 113, 0.45)', background: 'rgba(127, 29, 29, 0.2)', color: '#fecaca' }}>
-              <span>{dataError}</span>
+            <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 16, padding: '12px 16px', borderRadius: 10, border: '1px solid rgba(248, 113, 113, 0.45)', background: 'rgba(127, 29, 29, 0.2)', color: '#fecaca' }}>
+              <span style={{ flex: '1 1 200px', minWidth: 0 }}>{dataError}</span>
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
-                style={{ marginLeft: 12 }}
                 onClick={() => hydrated ? setSaveRequest(n => n + 1) : retryLoad()}
               >
                 {hydrated ? 'Retry save' : 'Retry load'}
@@ -5531,6 +6392,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
         <PosModal
           products={products}
           customers={customers}
+          defaultPaymentMethod={agroSettings.defaultPaymentMethod}
           onClose={() => setPosOpen(false)}
           onOpenAddProduct={() => { setPosOpen(false); setQuickModal('add-product'); }}
           onComplete={completeSale}
@@ -5545,6 +6407,7 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
           supplierNames={supplierErpState.suppliers.map(s => s.name)}
           defaultMode={quickModal === 'add-product' ? 'new' : undefined}
           defaultPaymentClassification={defaultStockPaymentClass}
+          defaultDeliveryFeeKsh={agroSettings.defaultDeliveryFeeKsh}
           initialProductId={restockProductId}
           initialImageFile={pendingSmartImageFile}
           onClose={() => {
@@ -5572,6 +6435,93 @@ export default function AgroChemistDashboard({ email }: AgroChemistDashboardProp
           onClose={() => setQuickModal(null)}
           onSave={handleNewInvoice}
         />
+      )}
+
+      {headerPanel && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setHeaderPanel(null); }}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label={headerPanel === 'inquiries' ? 'Messages and inquiries' : 'Notifications'}>
+            <button className="modal-close" type="button" onClick={() => setHeaderPanel(null)} aria-label="Close">✕</button>
+            <h2>
+              {headerPanel === 'inquiries'
+                ? `💬 Messages & Inquiries (${realInquiries.length})`
+                : `🔔 Notifications (${realNotifications.length})`}
+            </h2>
+            <p>
+              {headerPanel === 'inquiries'
+                ? 'Live inquiries and notes from real farmer orders.'
+                : 'Live operational alerts derived from your recorded stock, sales, debts, and supplier ledger.'}
+            </p>
+            {headerPanel === 'inquiries' ? (
+              realInquiries.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
+                  {realInquiries.map(item => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => { setHeaderPanel(null); go(item.targetPage); }}
+                      style={{
+                        width: '100%',
+                        textAlign: 'left',
+                        padding: 12,
+                        borderRadius: 10,
+                        background: 'var(--surface-2)',
+                        border: '1px solid var(--border)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                        <strong style={{ color: 'var(--text)', fontSize: '0.84rem' }}>{item.sender}</strong>
+                        <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{item.time}</span>
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', marginTop: 4 }}>{item.preview}</div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 4 }}>{item.meta}</div>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  icon="💬"
+                  title="No recorded activity"
+                  subtitle="No farmer inquiries or messages recorded yet. Real order notes will appear here automatically."
+                />
+              )
+            ) : realNotifications.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
+                {realNotifications.map(item => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => { setHeaderPanel(null); go(item.targetPage); }}
+                    style={{
+                      width: '100%',
+                      textAlign: 'left',
+                      padding: 12,
+                      borderRadius: 10,
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--border)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 10,
+                    }}
+                  >
+                    <span style={{ fontSize: '1.1rem', flexShrink: 0 }}>{item.icon}</span>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontWeight: 800, fontSize: '0.82rem', color: 'var(--text)' }}>{item.title}</div>
+                      <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: 2 }}>{item.detail}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon="🔔"
+                title="No recorded activity"
+                subtitle="No notifications recorded yet. Real alerts appear automatically for low stock, overdue debts, pending eTIMS, online orders, and supplier approvals."
+              />
+            )}
+          </div>
+        </div>
       )}
 
       <div className={`toast${toastState.show ? ' show' : ''}`} role="status" aria-live="polite">

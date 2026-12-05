@@ -3,9 +3,10 @@ import AgroChemistDashboard from '@/components/dashboard/AgroChemistDashboard';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 import { requireDashboardAccess } from '@/lib/dashboardAccess';
+import { resolveDashboardFirstName } from '@/lib/userDisplayNameServer';
 
 export const metadata = {
-  title: 'Agro-chemist dashboard | Olerai Ranchly',
+  title: 'Agro-Vet dashboard | Olerai Ranchly',
   description: 'Showcase products, manage inquiries and reach nearby farmers.',
 };
 
@@ -21,6 +22,7 @@ export default async function AgroChemistDashboardPage() {
   const { data: claims, error } = await supabase.auth.getClaims();
   if (error || !claims) redirect('/login?authError=unauthorized');
 
-  const email = typeof claims.claims.email === 'string' ? claims.claims.email : 'Agro-chemist';
-  return <AgroChemistDashboard email={email} />;
+  const email = typeof claims.claims.email === 'string' ? claims.claims.email : 'Agro-Vet';
+  const { firstName, fullName } = await resolveDashboardFirstName(supabase, email, 'agro-chemist');
+  return <AgroChemistDashboard email={email} initialFirstName={firstName} initialFullName={fullName} />;
 }

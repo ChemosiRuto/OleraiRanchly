@@ -100,6 +100,13 @@ export function todayLocal() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function daysBetweenToday(iso: string, todayIso: string): number {
+  const start = new Date(`${iso}T00:00:00`);
+  const end = new Date(`${todayIso}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 0;
+  return Math.max(0, Math.round((end.getTime() - start.getTime()) / 86_400_000));
+}
+
 function formatLongDate(iso: string, plusDays = 0) {
   const [y, m, d] = iso.split('-').map(Number);
   const date = new Date(y, m - 1, d + plusDays);
@@ -185,6 +192,7 @@ export function AddStockModal({
   supplierNames = [],
   defaultMode,
   defaultPaymentClassification = 'Cash',
+  defaultDeliveryFeeKsh = 150,
   initialProductId,
   initialImageFile,
   onClose,
@@ -194,6 +202,7 @@ export function AddStockModal({
   supplierNames?: string[];
   defaultMode?: 'existing' | 'new';
   defaultPaymentClassification?: 'Cash' | 'Credit' | 'Split';
+  defaultDeliveryFeeKsh?: number;
   initialProductId?: string;
   initialImageFile?: File | null;
   onClose: () => void;
@@ -255,7 +264,7 @@ export function AddStockModal({
     mode === 'existing' && first?.description ? first.description : '',
   );
   const [deliveryAvailable, setDeliveryAvailable] = useState(true);
-  const [deliveryFeeKsh, setDeliveryFeeKsh] = useState('150');
+  const [deliveryFeeKsh, setDeliveryFeeKsh] = useState(String(defaultDeliveryFeeKsh));
   const [bulkMinQty, setBulkMinQty] = useState('5');
   const [bulkDiscountPct, setBulkDiscountPct] = useState('5');
   const [submitted, setSubmitted] = useState(false);
@@ -378,12 +387,14 @@ export function AddStockModal({
       setPublishedOnline(Boolean(p.publishedOnline));
       setNegotiable(Boolean(p.negotiable));
       setMinNegotiablePrice(p.minNegotiablePrice ? String(p.minNegotiablePrice) : '');
-      if (p.imageUrl) setImageUrl(p.imageUrl);
-      if (p.packSize) setPackSize(p.packSize);
-      if (p.targetSpecies) setTargetSpecies(p.targetSpecies);
-      if (p.dosageOrUsage) setDosageOrUsage(p.dosageOrUsage);
-      if (p.withdrawalPeriod) setWithdrawalPeriod(p.withdrawalPeriod);
-      if (p.description) setDescription(p.description);
+      setImageUrl(p.imageUrl ?? '');
+      setPackSize(p.packSize ?? '');
+      setTargetSpecies(p.targetSpecies ?? 'All livestock');
+      setDosageOrUsage(p.dosageOrUsage ?? '');
+      setWithdrawalPeriod(p.withdrawalPeriod ?? '');
+      setDescription(p.description ?? '');
+      setDetectedResult(null);
+      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -391,14 +402,7 @@ export function AddStockModal({
     setMode(next);
     setSubmitted(false);
     if (next === 'existing' && first) {
-      setProductId(first.id);
-      setQty(String(suggested(first)));
-      setBuyPrice(String(first.buyPrice));
-      setSellPrice(String(first.sellPrice));
-      setSupplier(first.supplier);
-      setPublishedOnline(Boolean(first.publishedOnline));
-      setNegotiable(Boolean(first.negotiable));
-      setMinNegotiablePrice(first.minNegotiablePrice ? String(first.minNegotiablePrice) : '');
+      pick(first.id);
     } else if (next === 'new') {
       setQty('');
       setBuyPrice('');
@@ -407,6 +411,14 @@ export function AddStockModal({
       setPublishedOnline(false);
       setNegotiable(false);
       setMinNegotiablePrice('');
+      setImageUrl('');
+      setPackSize('');
+      setTargetSpecies('All livestock');
+      setDosageOrUsage('');
+      setWithdrawalPeriod('');
+      setDescription('');
+      setDetectedResult(null);
+      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -424,6 +436,12 @@ export function AddStockModal({
   else if (qtyN > 100000) errors.qty = 'That quantity looks too large — please double-check.';
   if (!(priceN > 0)) errors.buyPrice = 'Enter the unit cost price.';
   if (!(sellN > 0)) errors.sellPrice = 'Enter the unit selling price.';
+  if (negotiable && minNegotiablePrice.trim() !== '') {
+    const minNegVal = Number(minNegotiablePrice);
+    if (!(minNegVal > 0) || (sellN > 0 && minNegVal >= sellN)) {
+      errors.sellPrice = 'Minimum negotiable price must be lower than the selling price.';
+    }
+  }
   if (supplier.trim().length < 2) errors.supplier = 'Enter the supplier name.';
   if (!date) errors.date = 'Select the delivery date.';
   else if (date > today) errors.date = "The delivery date can't be in the future.";
@@ -458,7 +476,9 @@ export function AddStockModal({
     });
 
     const totalPurchaseCost = Math.round(qtyN * priceN);
-    const parsedCreditDays = Math.max(0, Number(creditDays) || 30);
+    const rawCreditDays = Number(creditDays);
+    const parsedCreditDays =
+      creditDays.trim() !== '' && Number.isFinite(rawCreditDays) ? Math.max(0, rawCreditDays) : 30;
     const parsedDeposit =
       paymentClassification === 'Cash'
         ? totalPurchaseCost
@@ -573,7 +593,7 @@ export function AddStockModal({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', minWidth: 0 }}>
               {imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -638,7 +658,7 @@ export function AddStockModal({
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <input
                 ref={fileRef}
                 id={`${uid}-smart-photo`}
@@ -661,6 +681,7 @@ export function AddStockModal({
                   onClick={() => {
                     setImageUrl('');
                     setDetectedResult(null);
+                    if (fileRef.current) fileRef.current.value = '';
                   }}
                 >
                   Clear
@@ -1110,14 +1131,14 @@ export function AddStockModal({
           <div style={{ fontSize: '0.82rem', fontWeight: 900, color: 'var(--text)', marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <span>🤝 Price Negotiability &amp; Shop Record Authority</span>
             <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-               Agro-Chemist Authority Control
+               Agro-Vet Authority Control
             </span>
           </div>
 
           <div className="form-grid" style={{ marginBottom: 10 }}>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">Pricing Terms</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 8 }}>
                 <button
                   type="button"
                   onClick={() => setNegotiable(false)}
@@ -1182,8 +1203,8 @@ export function AddStockModal({
           </div>
 
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Where should this item be visible? (Agro-Chemist Authority)</label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <label className="form-label">Where should this item be visible? (Agro-Vet Authority)</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
               <button
                 type="button"
                 onClick={() => setPublishedOnline(false)}
@@ -1230,7 +1251,7 @@ export function AddStockModal({
         {mode === 'new' && publishedOnline && (
           <div style={{ marginTop: 14, marginBottom: 14, padding: 14, borderRadius: 12, border: '1px solid rgba(52, 211, 153, 0.35)', background: 'rgba(16, 38, 27, 0.55)' }}>
             <div style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 900, color: '#34d399', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 900, color: '#34d399', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span>🌐 Farmer Marketplace Storefront Details</span>
                 <span style={{ fontSize: '0.66rem', padding: '2px 8px', borderRadius: 999, background: 'rgba(52, 211, 153, 0.16)', color: '#6ee7b7' }}>
                   Authorized for Online Sale
@@ -1243,7 +1264,7 @@ export function AddStockModal({
 
             <div className="form-grid">
               <FormField label="Product Photo (Upload)" htmlFor={`${uid}-photo`} optional>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   {imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={imageUrl} alt="Product preview" style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--border)' }} />
@@ -1317,7 +1338,7 @@ export function AddStockModal({
                 />
               </FormField>
               <FormField label="Bulk Discount Offer (Min Qty / % Off)" htmlFor={`${uid}-bulk`} optional>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 8 }}>
                   <input
                     id={`${uid}-bulk`}
                     className="form-input"
@@ -1344,7 +1365,7 @@ export function AddStockModal({
 
             <div className="form-grid">
               <FormField label="Farm Delivery Option" htmlFor={`${uid}-deliv`} optional>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, height: 38, fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 38, padding: '4px 0', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}>
                   <input
                     id={`${uid}-deliv`}
                     type="checkbox"
@@ -1447,7 +1468,13 @@ export function RecordDebtModal({ debtors, debts, onClose, onSave }: {
 
   const amountN = Number(amount);
   const selected = debtors.find(d => d.id === customerId);
-  const existingDebt = mode === 'existing' ? debts.find(d => d.customerId === customerId) : undefined;
+  const customerOpenDebts = mode === 'existing' ? debts.filter(d => d.customerId === customerId) : [];
+  const existingDebt = customerOpenDebts[0];
+  const existingDebtTotal = customerOpenDebts.reduce((sum, d) => sum + d.amount, 0);
+  const existingDebtAgeDays = customerOpenDebts.reduce(
+    (maxAge, d) => Math.max(maxAge, daysBetweenToday(d.since, today)),
+    0,
+  );
   const normalisedPhone = normalisePhone(phone);
 
   const errors: Record<string, string> = {};
@@ -1505,9 +1532,9 @@ export function RecordDebtModal({ debtors, debts, onClose, onSave }: {
         )}
 
         {existingDebt && (
-          <div className={`summary-note ${existingDebt.days > 14 ? 'bad' : 'warn'}`} style={{ marginBottom: 16 }}>
-            {existingDebt.name} already owes {wholeMoney(existingDebt.amount)} ({existingDebt.days} day{existingDebt.days === 1 ? '' : 's'} old).
-            {existingDebt.days > 14 && ' This debt is overdue — consider collecting before extending more credit.'}
+          <div className={`summary-note ${existingDebtAgeDays > 14 ? 'bad' : 'warn'}`} style={{ marginBottom: 16 }}>
+            {existingDebt.name} already owes {wholeMoney(existingDebtTotal)} (oldest balance {existingDebtAgeDays} day{existingDebtAgeDays === 1 ? '' : 's'} old).
+            {existingDebtAgeDays > 14 && ' This debt is overdue — consider collecting before extending more credit.'}
           </div>
         )}
 
@@ -1545,9 +1572,9 @@ export function RecordDebtModal({ debtors, debts, onClose, onSave }: {
 
         {amountN > 0 && (
           <div className="summary-box" aria-live="polite">
-            {existingDebt && <SummaryRow label="Current balance" value={wholeMoney(existingDebt.amount)} />}
+            {existingDebt && <SummaryRow label="Current balance" value={wholeMoney(existingDebtTotal)} />}
             <SummaryRow label="This debt" value={`+ ${money(amountN)}`} />
-            <SummaryRow label="Total owed after saving" value={money(amountN + (existingDebt?.amount ?? 0))} tone="bad" />
+            <SummaryRow label="Total owed after saving" value={money(amountN + existingDebtTotal)} tone="bad" />
             <SummaryRow label="Repayment due" value={dueLabel} />
           </div>
         )}
@@ -1704,7 +1731,7 @@ export function InvoiceModal({ products, buyers, nextNumber, onClose, onSave }: 
               return (
                 <div key={l.key} className={`invoice-line${e ? ' invalid' : ''}`}>
                   <input className="form-input" type="text" list={`${uid}-catalog`} value={l.desc} onChange={ev => onDescChange(l.key, ev.target.value)} placeholder="Item or service" aria-label={`Line ${i + 1} description`} />
-                  <input className="form-input" type="number" inputMode="numeric" min={1} step={1} value={l.qty} onChange={ev => updateLine(l.key, { qty: ev.target.value })} aria-label={`Line ${i + 1} quantity`} />
+                  <input className="form-input" type="number" inputMode="numeric" min={1} step={1} value={l.qty} onChange={ev => updateLine(l.key, { qty: ev.target.value })} placeholder="Qty" aria-label={`Line ${i + 1} quantity`} />
                   <input className="form-input" type="number" inputMode="decimal" min={0} step="0.01" value={l.price} onChange={ev => updateLine(l.key, { price: ev.target.value })} placeholder="0.00" aria-label={`Line ${i + 1} unit price`} />
                   <select className="form-select" value={l.taxCode} onChange={ev => updateLine(l.key, { taxCode: ev.target.value })} aria-label={`Line ${i + 1} tax class`}>
                     {TAX_CLASSES.map(t => <option key={t.code} value={t.code}>{t.label}</option>)}
@@ -1730,8 +1757,8 @@ export function InvoiceModal({ products, buyers, nextNumber, onClose, onSave }: 
         </FormField>
 
         <div className="etims-box">
-          <span style={{ fontSize: '1.3rem' }}>🧾</span>
-          <div style={{ flex: 1 }}>
+          <span style={{ fontSize: '1.3rem', flexShrink: 0 }}>🧾</span>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 800, fontSize: '0.85rem' }}>Transmit to KRA eTIMS now</div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>KRA eTIMS is not connected. This invoice will be saved as pending.</div>
           </div>

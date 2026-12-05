@@ -16,10 +16,14 @@ export async function GET(request: NextRequest) {
   const tokenHash = requestUrl.searchParams.get('token_hash');
   const type = requestUrl.searchParams.get('type') as EmailOtpType | null;
   const redirectUrl = getSafeNextPath(requestUrl.searchParams.get('next'), requestUrl.origin);
+  const errorKind =
+    type === 'recovery' || redirectUrl.pathname === '/account/update-password'
+      ? 'recovery'
+      : 'confirmation';
   const config = getSupabasePublicConfig();
 
   if (!config || (!code && (!tokenHash || !type))) {
-    return NextResponse.redirect(new URL('/login?authError=confirmation', requestUrl.origin));
+    return NextResponse.redirect(new URL(`/login?authError=${errorKind}`, requestUrl.origin));
   }
 
   const supabase = await createClient();
@@ -32,7 +36,7 @@ export async function GET(request: NextRequest) {
     : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: type! });
 
   if (error) {
-    return NextResponse.redirect(new URL('/login?authError=confirmation', requestUrl.origin));
+    return NextResponse.redirect(new URL(`/login?authError=${errorKind}`, requestUrl.origin));
   }
 
   const response = NextResponse.redirect(redirectUrl);

@@ -9,6 +9,7 @@ import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
 type LoginCardProps = {
   authError?: string;
+  nextPath?: string;
 };
 
 const authErrorMessages: Record<string, string> = {
@@ -16,9 +17,10 @@ const authErrorMessages: Record<string, string> = {
   unauthorized: 'Please sign in to access your workspace.',
   confirmation: 'That confirmation link is invalid or expired. Please create your account again.',
   recovery: 'That recovery link is invalid or expired. Request a new password reset email.',
+  logged_out: 'You have been signed out. Sign in whenever you are ready to return.',
 };
 
-export default function LoginCard({ authError }: LoginCardProps) {
+export default function LoginCard({ authError, nextPath }: LoginCardProps) {
   const router = useRouter();
   const emailId = useId();
   const passwordId = useId();
@@ -49,7 +51,7 @@ export default function LoginCard({ authError }: LoginCardProps) {
         return;
       }
 
-      router.replace('/portal#pricing');
+      router.replace(nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/portal#pricing');
       router.refresh();
     } catch {
       setMessage('We could not reach the sign-in service. Please try again.');
@@ -76,7 +78,7 @@ export default function LoginCard({ authError }: LoginCardProps) {
     setMessage('');
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/account/update-password`,
+        redirectTo: `${window.location.origin}/auth/callback?next=/account/update-password`,
       });
       setMessage(error
         ? 'We could not send a reset email. Please try again later.'

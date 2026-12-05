@@ -47,5 +47,6 @@ next-env.d.ts
 # local scratch logs
 dev-out.txt
 start-out.txt
+build_err.txt
 *.log
 

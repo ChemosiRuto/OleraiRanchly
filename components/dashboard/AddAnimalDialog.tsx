@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, FileImage, Trash2, X } from 'lucide-react';
 import {
   type Animal,
@@ -28,7 +28,11 @@ const acquisitionOptions: { value: AcquisitionMethod; description: string }[] = 
 ];
 
 const animalTypes: AnimalType[] = ['Cattle', 'Goat', 'Sheep', 'Pig', 'Other Livestock'];
-const dateToday = new Date().toISOString().slice(0, 10);
+
+function getTodayLocalIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
 
 function optionalText(value: FormDataEntryValue | null) {
   const text = String(value ?? '').trim();
@@ -44,6 +48,8 @@ function optionalNumber(value: FormDataEntryValue | null) {
 
 export default function AddAnimalDialog({ animalToEdit, onClose, onSaved }: AddAnimalDialogProps) {
   const isEdit = Boolean(animalToEdit);
+  const dateToday = getTodayLocalIso();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [animalType, setAnimalType] = useState<AnimalType>(animalToEdit?.animalType || 'Cattle');
   const [sex, setSex] = useState<Sex>(animalToEdit?.sex || 'Female');
   const [acquisition, setAcquisition] = useState<AcquisitionMethod>(animalToEdit?.acquisitionMethod || 'Born on Farm');
@@ -53,6 +59,13 @@ export default function AddAnimalDialog({ animalToEdit, onClose, onSaved }: AddA
   const [removeExistingPhoto, setRemoveExistingPhoto] = useState(false);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+
+  // Revoke object URL when replaced or dialog unmounts
+  useEffect(() => {
+    return () => {
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+    };
+  }, [photoPreview]);
 
   // Load signed URL for existing photo if in edit mode
   useEffect(() => {
@@ -82,8 +95,10 @@ export default function AddAnimalDialog({ animalToEdit, onClose, onSaved }: AddA
 
   const handleClearPhoto = () => {
     setPhotoName('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
     if (photoPreview) {
-      URL.revokeObjectURL(photoPreview);
       setPhotoPreview(null);
     }
     if (existingPhotoUrl) {
@@ -180,14 +195,14 @@ export default function AddAnimalDialog({ animalToEdit, onClose, onSaved }: AddA
         role="dialog"
         aria-modal="true"
         aria-labelledby="animal-modal-title"
-        className="my-auto w-full max-w-3xl rounded-lg border border-[#2A4033] bg-[#101C18] shadow-2xl"
+        className="my-auto flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-[#2A4033] bg-[#101C18] shadow-2xl"
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 rounded-t-lg border-b border-[#24372D] bg-[#101C18]/95 px-5 py-4 backdrop-blur sm:px-7">
-          <div>
+        <div className="shrink-0 flex items-start justify-between gap-3 rounded-t-lg border-b border-[#24372D] bg-[#101C18]/95 px-4 py-3.5 backdrop-blur sm:px-7 sm:py-4">
+          <div className="min-w-0">
             <p className="text-[10px] font-bold tracking-[0.18em] text-[#34D399]">
               {isEdit ? 'HERD RECORDS / UPDATE' : 'FARM / HERD RECORDS'}
             </p>
-            <h2 id="animal-modal-title" className="mt-1 text-xl font-bold text-[#F0F5F2]">
+            <h2 id="animal-modal-title" className="mt-1 break-words text-lg font-bold text-[#F0F5F2] sm:text-xl">
               {isEdit ? `Edit animal: ${animalToEdit?.name || animalToEdit?.tagNumber}` : 'Add animal'}
             </h2>
             <p className="mt-1 text-xs text-[#829189]">
@@ -216,7 +231,7 @@ export default function AddAnimalDialog({ animalToEdit, onClose, onSaved }: AddA
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6 px-5 py-5 sm:px-7 sm:py-6">
+        <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-6 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-7 sm:py-6">
           {/* 01: Animal Identity */}
           <FormSection number="01" title="Animal identity">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -330,6 +345,7 @@ export default function AddAnimalDialog({ animalToEdit, onClose, onSaved }: AddA
                 </span>
                 <FileImage aria-hidden="true" className="size-4 shrink-0 text-[#829189]" />
                 <input
+                  ref={fileInputRef}
                   type="file"
                   name="animal_photo"
                   accept="image/jpeg,image/png,image/webp"
@@ -484,7 +500,7 @@ export default function AddAnimalDialog({ animalToEdit, onClose, onSaved }: AddA
                     label="Expected return date"
                     name="expected_return_date"
                     type="date"
-                    min={dateToday}
+                    min={isEdit ? undefined : dateToday}
                     defaultValue={animalToEdit?.expectedReturnDate || ''}
                   />
                   <FormField
@@ -607,7 +623,7 @@ export default function AddAnimalDialog({ animalToEdit, onClose, onSaved }: AddA
           </FormSection>
 
           {/* Actions */}
-          <div className="sticky bottom-0 -mx-5 flex flex-col-reverse gap-2 border-t border-[#24372D] bg-[#101C18]/95 px-5 py-3 backdrop-blur sm:-mx-7 sm:flex-row sm:justify-end sm:px-7">
+          <div className="sticky bottom-0 -mx-4 flex flex-col-reverse gap-2 border-t border-[#24372D] bg-[#101C18]/95 px-4 py-3 backdrop-blur sm:-mx-7 sm:flex-row sm:justify-end sm:px-7">
             <button
               type="button"
               disabled={isSaving}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Beef, Stethoscope, ShoppingCart, Check } from 'lucide-react';
 
@@ -39,7 +39,7 @@ const ROLE_CONFIG: Record<Role, RoleConfig> = {
     hoverBg: 'hover:bg-[#22D3EE]/[0.12]',
   },
   'agro-chemist': {
-    label: 'Agro-Chemist',
+    label: 'Agro-Vet',
     href: '/dashboard/agro-chemist',
     icon: ShoppingCart,
     accentBg: 'bg-[#FBBF24]/15',
@@ -57,13 +57,32 @@ interface RoleSwitcherProps {
 
 export default function RoleSwitcher({ activeRole, compact = false }: RoleSwitcherProps) {
   const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
   const config = ROLE_CONFIG[activeRole];
   const otherRoles = Object.entries(ROLE_CONFIG).filter(
     ([key]) => key !== activeRole
   ) as [Role, RoleConfig][];
 
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
   return (
-    <div className={compact ? 'w-full' : 'px-3 pt-4'}>
+    <div ref={containerRef} className={compact ? 'w-full' : 'px-3 pt-4'}>
       <div className="relative">
         {/* Active role trigger card */}
         <button
@@ -97,7 +116,7 @@ export default function RoleSwitcher({ activeRole, compact = false }: RoleSwitch
         {/* Dropdown menu */}
         {open && (
           <div
-            className={`absolute z-50 flex flex-col rounded-lg border border-white/[0.10] bg-[#0B1511] shadow-2xl ${compact ? 'left-full top-0 ml-2 w-[220px]' : 'left-0 right-0 mt-3'}`}
+            className={`absolute z-50 flex flex-col rounded-lg border border-white/[0.10] bg-[#0B1511] shadow-2xl ${compact ? 'left-full top-0 ml-2 w-52 max-w-[calc(100vw-4.5rem)]' : 'left-0 right-0 mt-3'}`}
             role="menu"
             aria-label="Change dashboard role"
           >
@@ -106,15 +125,15 @@ export default function RoleSwitcher({ activeRole, compact = false }: RoleSwitch
               href={config.href}
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex items-center gap-3 rounded-none px-4 py-3 border-b border-white/[0.05] text-[#F0F7FA]"
+              className="flex items-center gap-3 rounded-none border-b border-white/[0.05] px-4 py-3 text-[#F0F7FA]"
             >
-              <span className={`flex size-8 items-center justify-center rounded-md ${config.accentBg} ${config.accentText}`}>
+              <span className={`flex size-8 shrink-0 items-center justify-center rounded-md ${config.accentBg} ${config.accentText}`}>
                 <config.icon aria-hidden="true" className="size-4" />
               </span>
-              <span className="flex-1 min-w-0 text-sm font-semibold">{config.label}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{config.label}</span>
               <Check
                 aria-hidden="true"
-                className={`size-5 ${config.accentText}`}
+                className={`size-5 shrink-0 ${config.accentText}`}
               />
             </Link>
 
@@ -125,12 +144,12 @@ export default function RoleSwitcher({ activeRole, compact = false }: RoleSwitch
                   href={roleConfig.href}
                   role="menuitem"
                   onClick={() => setOpen(false)}
-                  className={`flex items-center gap-3 rounded-md px-3 py-3 transition-all duration-200 text-[#9AA9A0] hover:bg-white/[0.04] hover:text-white`}
+                  className="flex items-center gap-3 rounded-md px-3 py-3 text-[#9AA9A0] transition-all duration-200 hover:bg-white/[0.04] hover:text-white"
                 >
-                  <span className={`flex size-9 items-center justify-center rounded-md ${roleConfig.accentBg} ${roleConfig.accentText} shadow-lg`}>
+                  <span className={`flex size-9 shrink-0 items-center justify-center rounded-md shadow-lg ${roleConfig.accentBg} ${roleConfig.accentText}`}>
                     <roleConfig.icon aria-hidden="true" className="size-4" />
                   </span>
-                  <span className={`flex-1 min-w-0 text-base font-bold tracking-wide ${roleConfig.accentText} transition-colors`}>
+                  <span className={`min-w-0 flex-1 truncate text-sm font-bold tracking-wide transition-colors sm:text-base ${roleConfig.accentText}`}>
                     {roleConfig.label}
                   </span>
                 </Link>
