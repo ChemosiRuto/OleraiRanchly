@@ -282,11 +282,18 @@ create trigger tr_guard_agro_verification_status
   for each row execute function public.guard_agro_verification_status();
 
 -- ----------------------------------------------------------------------------
--- 5. GOOGLE PLAY BILLING READINESS ON DASHBOARD ENTITLEMENTS
---    + ALIGN FARMER FREE TIER WITH PORTAL PRICING PROMISE
+-- 5. UNIFIED ALL-ACCESS MEMBERSHIP (KSh 100/MONTH FOR ALL 3 DASHBOARDS)
+--    + 7-DAY FREE TRIAL WINDOW
 -- ----------------------------------------------------------------------------
 alter table public.dashboard_entitlements
-  add column if not exists platform text not null default 'manual'
+  drop constraint if exists dashboard_entitlements_role_check;
+
+alter table public.dashboard_entitlements
+  add constraint dashboard_entitlements_role_check
+    check (role in ('all', 'farmer', 'veterinarian', 'agro-chemist'));
+
+alter table public.dashboard_entitlements
+  add column if not exists platform text not null default 'web'
     check (platform in ('google_play', 'web', 'manual')),
   add column if not exists play_product_id text,
   add column if not exists play_purchase_token text,
@@ -308,7 +315,7 @@ declare
   v_user_id uuid := auth.uid();
   v_created_at timestamptz;
   v_entitlement public.dashboard_entitlements%rowtype;
-  v_grace_until timestamptz;
+  v_trial_until timestamptz;
   v_has_paid_access boolean := false;
 begin
   if v_user_id is null then
@@ -323,18 +330,21 @@ begin
   from auth.users
   where id = v_user_id;
 
+  -- One active 'all' membership (KSh 100/month) unlocks Farmer, Veterinarian & Agro-Vet
+  -- without additional charges; also honors legacy per-role active rows.
   select * into v_entitlement
   from public.dashboard_entitlements
   where owner_id = v_user_id
-    and role = p_role;
+    and role in ('all', p_role)
+    and status = 'active'
+    and access_until is not null
+    and access_until >= now()
+  order by access_until desc
+  limit 1;
 
-  v_grace_until := v_created_at + interval '40 days';
+  v_trial_until := v_created_at + interval '7 days';
 
-  v_has_paid_access :=
-    v_entitlement.owner_id is not null
-    and v_entitlement.status = 'active'
-    and v_entitlement.access_until is not null
-    and v_entitlement.access_until >= now();
+  v_has_paid_access := v_entitlement.owner_id is not null;
 
   if v_has_paid_access then
     return jsonb_build_object(
@@ -344,27 +354,18 @@ begin
     );
   end if;
 
-  if v_grace_until > now() then
+  if v_trial_until > now() then
     return jsonb_build_object(
       'allowed', true,
       'reason', 'grace',
-      'accessUntil', v_grace_until
-    );
-  end if;
-
-  -- Core Farmer workspace remains accessible on the free tier
-  if p_role = 'farmer' then
-    return jsonb_build_object(
-      'allowed', true,
-      'reason', 'free',
-      'accessUntil', null
+      'accessUntil', v_trial_until
     );
   end if;
 
   return jsonb_build_object(
     'allowed', false,
     'reason', 'payment_required',
-    'accessUntil', v_grace_until
+    'accessUntil', v_trial_until
   );
 end;
 $$;

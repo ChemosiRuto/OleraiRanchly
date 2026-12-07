@@ -21,6 +21,6 @@ export async function requireDashboardAccess(role: DashboardRole): Promise<Dashb
   if (!data || typeof data !== 'object') redirect('/portal?accessError=entitlement');
 
   const access = data as DashboardAccess;
-  if (!access.allowed) redirect('/portal?accessRequired=' + role + '#pricing');
+  if (!access.allowed) redirect('/portal?accessRequired=' + role);
   return access;
 }

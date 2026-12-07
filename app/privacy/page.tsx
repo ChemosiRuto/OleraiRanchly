@@ -53,7 +53,7 @@ export default function PrivacyPolicyPage() {
               <li><strong>Role &amp; Business Records:</strong> Livestock identity, milk yields, medicine records, veterinary patient charts/consultations, appointment bookings, agro-vet inventory, POS sales, supplier records, and KRA PIN/license numbers you choose to record.</li>
               <li><strong>User-Generated Content (UGC):</strong> Marketplace listings, forum posts, replies, community events, guides, and content reports or block lists you submit.</li>
               <li><strong>Uploaded Photos:</strong> Photos you explicitly choose from your device camera or gallery (for example animal photos, product photos, or profile avatars). We never access your photo gallery in the background or read your device contacts.</li>
-              <li><strong>Subscription &amp; Purchase Metadata:</strong> Workspace role entitlement status, subscription renewal dates, and Google Play purchase references when digital subscriptions are enabled.</li>
+              <li><strong>Membership &amp; Account Entitlement Metadata:</strong> Workspace access status, 7-day trial timestamps, and membership renewal dates for accounts managed on our separate web billing portal. The Android app itself does not collect payment card details or process in-app digital purchases.</li>
             </ul>
           </section>
 

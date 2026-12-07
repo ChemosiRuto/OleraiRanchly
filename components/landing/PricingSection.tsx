@@ -4,32 +4,20 @@ import StartFreeTrigger from '@/components/auth/StartFreeTrigger';
 
 const PRICING_ROWS = [
   {
-    plan: 'Farmer Core',
-    detail: 'Core herd record-keeping, marketplace browsing, and community Q&A for farmers.',
+    plan: '7-Day Free Trial',
+    detail:
+      'Full access to Farmer, Veterinarian, and Agro-Vet dashboards with all features unlocked. No payment card required.',
     price: 'Free',
-    cadence: 'Forever for farmers',
+    cadence: 'First 7 days',
     highlight: false,
   },
   {
-    plan: 'Single Pro Workspace',
-    detail: 'Full Pro access for your first role — Farmer, Veterinarian, or Agro-Vet.',
+    plan: 'All-Access Membership (All 3 Dashboards)',
+    detail:
+      'Complete Farmer + Veterinarian + Agro-Vet access under one account with every feature included and zero additional charges.',
     price: 'KSh 100',
     cadence: 'per month',
     highlight: true,
-  },
-  {
-    plan: 'Dual-Role Bundle',
-    detail: 'Any two Pro workspaces under one login (first role KSh 100 + second role KSh 50).',
-    price: 'KSh 150',
-    cadence: 'per month',
-    highlight: false,
-  },
-  {
-    plan: 'All-Access Bundle',
-    detail: 'Complete Farmer + Veterinarian + Agro-Vet Pro access on one account.',
-    price: 'KSh 200',
-    cadence: 'per month',
-    highlight: false,
   },
 ] as const;
 
@@ -50,24 +38,25 @@ export default function PricingSection() {
             id="pricing-heading"
             className="mt-2.5 text-3xl font-bold tracking-[-0.025em] leading-tight text-zinc-950 sm:text-4xl"
           >
-            Start with 40 days of full access. Pay only for what you use.
+            Start with a 7-day free trial. One flat price for all three dashboards.
           </h2>
           <p className="mt-4 text-sm leading-relaxed text-zinc-600 sm:text-base">
-            Every new account begins with <strong>40 days of starter access</strong> (including 10
-            bonus days) with no automatic billing when day 40 ends. Farmers keep core herd tools
-            free, and any Pro role starts at KSh 100/month.
+            Every new account begins with a <strong>7-day free trial</strong> with no automatic
+            billing when day 7 ends. After your trial, a single <strong>KSh 100/month</strong> plan
+            unlocks all features across Farmer, Veterinarian, and Agro-Vet with no additional
+            charges.
           </p>
 
           <ul className="mt-6 space-y-2.5 text-sm text-zinc-700">
             <li className="flex items-start gap-2.5">
               <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#063D2D]" />
-              <span>Add or pause extra roles anytime from your Member Portal.</span>
+              <span>All three dashboards included under one account — zero extra per-role fees.</span>
             </li>
             <li className="flex items-start gap-2.5">
               <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#063D2D]" />
               <span>
-                Optional Android Pro subscriptions use <strong>Google Play Billing</strong>{' '}
-                (supporting M-Pesa Xpress &amp; cards in Kenya).
+                Memberships are managed on our separate <strong>web billing page</strong> outside
+                the Android app, with no hidden charges.
               </span>
             </li>
             <li className="flex items-start gap-2.5">
@@ -81,7 +70,7 @@ export default function PricingSection() {
 
           <div className="mt-7 flex flex-wrap items-center gap-4">
             <StartFreeTrigger className="h-12 rounded-md bg-[#E49B0F] px-6 text-sm font-bold text-zinc-950 transition-colors hover:bg-[#F3C96A]">
-              Start free — 40 days access
+              Starting free 7 days trial
               <ArrowRight aria-hidden="true" className="ml-2 size-4" />
             </StartFreeTrigger>
             <Link
@@ -114,7 +103,7 @@ export default function PricingSection() {
                       <h3 className="text-base font-bold text-zinc-950">{row.plan}</h3>
                       {row.highlight && (
                         <span className="rounded bg-[#063D2D] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#F3C96A]">
-                          Most common
+                          All features included
                         </span>
                       )}
                     </div>
@@ -134,8 +123,9 @@ export default function PricingSection() {
           <div className="mt-4 flex items-start gap-2.5 text-xs leading-relaxed text-zinc-600">
             <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#063D2D]" />
             <p>
-              All subscription amounts are shown in Kenyan shillings (KES). Cancel or manage
-              Android subscriptions anytime in Google Play &rarr; Payments &amp; subscriptions.
+              All amounts are shown in Kenyan shillings (KES). One flat KSh 100/month rate covers
+              all three dashboards with zero additional charges; memberships are activated and
+              managed separately on our web billing page.
             </p>
           </div>
         </div>

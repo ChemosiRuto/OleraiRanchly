@@ -16,10 +16,10 @@ function resolveRequestOrigin(request: NextRequest, fallbackOrigin: string): str
 }
 
 function getSafeNextPath(value: string | null, origin: string) {
-  if (!value?.startsWith('/') || value.startsWith('//')) return new URL('/portal#pricing', origin);
+  if (!value?.startsWith('/') || value.startsWith('//')) return new URL('/portal#workspaces', origin);
 
   const target = new URL(value, origin);
-  return target.origin === origin ? target : new URL('/portal#pricing', origin);
+  return target.origin === origin ? target : new URL('/portal#workspaces', origin);
 }
 
 export async function GET(request: NextRequest) {

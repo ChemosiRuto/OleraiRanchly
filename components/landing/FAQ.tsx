@@ -7,7 +7,7 @@ import { Minus, Plus } from 'lucide-react';
 const FAQ_ITEMS = [
   {
     q: 'What is included when I create an account today?',
-    a: 'Every new account starts with 40 days of full workspace access (including 10 bonus days) across Farmer, Veterinarian, and Agro-Vet tools. No payment card is collected at signup, and after day 40 the core Farmer tier remains free while optional Pro plans start at KSh 100/month.',
+    a: 'Every new account starts with a 7-day free trial with full access across Farmer, Veterinarian, and Agro-Vet tools. No payment card is collected at signup, and after day 7 a single flat KSh 100/month membership unlocks all three dashboards and all features with no additional charges.',
   },
   {
     q: 'Can one account switch between Farmer, Veterinarian, and Agro-Vet?',
@@ -15,7 +15,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'How do payments work for subscriptions vs. supplies and vet visits?',
-    a: 'Olerai Ranchly never holds user money. Physical agro-vet supplies, marketplace livestock sales, and clinic or on-farm veterinary consultations settle directly between buyer and provider (for example via M-Pesa or cash). Optional digital Pro workspace subscriptions on Android are billed exclusively through Google Play Billing.',
+    a: 'Olerai Ranchly never holds user money. Physical agro-vet supplies, marketplace livestock sales, and clinic or on-farm veterinary consultations settle directly between buyer and provider (for example via M-Pesa or cash). Digital workspace memberships are managed separately on our web billing page rather than purchased inside the Android app.',
   },
   {
     q: 'Does Olerai Ranchly issue loans or livestock insurance?',

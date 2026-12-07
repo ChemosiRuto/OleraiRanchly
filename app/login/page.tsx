@@ -1,8 +1,10 @@
 import Link from 'next/link';
+import { cookies, headers } from 'next/headers';
 import { ArrowLeft, ArrowRight, Beef, ShoppingBasket, Stethoscope } from 'lucide-react';
 import LoginCard from '@/components/auth/LoginCard';
 import BrandLogo from '@/components/brand/BrandLogo';
 import MotionRanchBackdrop from '@/components/visuals/MotionRanchBackdrop';
+import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
 
 export const metadata = {
   title: 'Log in | Olerai Ranchly',
@@ -16,11 +18,27 @@ const roles = [
 ];
 
 type LoginPageProps = {
-  searchParams: Promise<{ authError?: string | string[]; next?: string | string[] }>;
+  searchParams: Promise<{
+    authError?: string | string[];
+    next?: string | string[];
+    source?: string | string[];
+  }>;
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
-  const { authError, next } = await searchParams;
+  const [{ authError, next, source }, cookieStore, headerStore] = await Promise.all([
+    searchParams,
+    cookies(),
+    headers(),
+  ]);
+
+  const isAndroidApp = isAndroidAppRequest({
+    cookieValue: cookieStore.get(ANDROID_APP_COOKIE)?.value,
+    sourceParam: source,
+    requestedWith: headerStore.get('x-requested-with'),
+    referer: headerStore.get('referer'),
+  });
+
   const loginError = Array.isArray(authError) ? authError[0] : authError;
   const rawNext = Array.isArray(next) ? next[0] : next;
   const safeNext =
@@ -29,12 +47,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <main className="min-h-screen bg-[#F1F2EB] text-zinc-950">
       <header className="relative z-10 flex min-h-[72px] items-center justify-between border-b border-zinc-200 bg-[#FCFBF7] px-4 sm:px-6 lg:px-10">
-        <Link href="/" aria-label="Olerai Ranchly home" className="flex items-center">
+        <Link href={isAndroidApp ? '/login' : '/'} aria-label="Olerai Ranchly home" className="flex items-center">
           <BrandLogo theme="light" size={44} priority showTagline />
         </Link>
-        <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600 transition-colors hover:text-[#004700]">
-          <ArrowLeft aria-hidden="true" className="size-4" /> Back to main site
-        </Link>
+        {!isAndroidApp && (
+          <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600 transition-colors hover:text-[#004700]">
+            <ArrowLeft aria-hidden="true" className="size-4" /> Back to main site
+          </Link>
+        )}
       </header>
 
       <div className="mx-auto grid min-h-[calc(100dvh-72px)] max-w-7xl lg:grid-cols-[1fr_1fr]">

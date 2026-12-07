@@ -63,8 +63,8 @@ export default async function AccountDeletionPage() {
           </ul>
           <p className="mt-3 text-[11px] text-[#829189]">
             <strong>Statutory retention note:</strong> Minimal deletion-request timestamps or legally mandated tax/fraud
-            compliance records may be retained only where required by Kenyan law. Paid Google Play subscriptions must
-            be cancelled separately in Google Play to stop future renewals.
+            compliance records may be retained only where required by Kenyan law. Any active web-managed membership
+            should also be cancelled on the Olerai Ranchly web billing page to stop future renewals.
           </p>
         </div>
 

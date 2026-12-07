@@ -1,6 +1,6 @@
-# Olerai Ranchly — Google Play Store & Vercel Launch Compliance Pack
+# Olerai Ranchly — Google Play Store (Zero-Fee Consumption-Only) & Vercel Launch Pack
 
-This document is the complete operational handbook for launching **Olerai Ranchly** on **Vercel** (production web + API backend) and **Google Play** as an **Android Trusted Web Activity (TWA)** wrapping the PWA.
+This document is the complete operational handbook for publishing **Olerai Ranchly** on **Vercel** (production web + API backend) and **Google Play** as a **Consumption-Only Android Trusted Web Activity (TWA)** with **0% Google Play billing fees**, while operating a **separate web billing page** for memberships.
 
 ---
 
@@ -8,7 +8,11 @@ This document is the complete operational handbook for launching **Olerai Ranchl
 
 - **Web & API Hosting:** Next.js 16 App Router (SSR + Route Handlers) deployed on **Vercel** over HTTPS with custom domain (e.g. `https://olerairanchly.com`).
 - **Database, Auth & Storage:** **Supabase** (PostgreSQL + Row Level Security + Supabase Auth + private `animal-photos` Storage bucket).
-- **Android Distribution:** **Google Play Trusted Web Activity (TWA)** built with `@bubblewrap/cli` (`targetSdkVersion` ≥ 35 / Android 15+), displaying Olerai Ranchly full-screen without browser chrome via verified Digital Asset Links (`/.well-known/assetlinks.json`).
+- **Android Distribution:** **Google Play Trusted Web Activity (TWA)** built with `@bubblewrap/cli` (`targetSdkVersion` ≥ 35 / Android 15+) with **`enablePlayBilling: false`** (zero `com.android.vending.BILLING` permission).
+- **Automatic Consumption-Only Android App Mode:**
+  - `app/manifest.ts` launches the Android TWA at `/portal?source=android-app`.
+  - `proxy.ts` sets the `olerai_app_mode=android` cookie automatically whenever `?source=android-app` or `X-Requested-With: com.olerairanchly.app` is detected.
+  - Inside Android App Mode, `/portal` and `/login` hide marketing/pricing links and display only static, non-clickable membership text (zero checkout buttons, zero external payment links, zero anti-steering risk).
 - **PWA Assets Installed in Repo:**
   - Web App Manifest: `app/manifest.ts` → `/manifest.webmanifest`
   - Service Worker & Offline Fallback: `public/sw.js`, `components/pwa/ServiceWorkerRegister.tsx`, `app/offline/page.tsx`
@@ -17,104 +21,112 @@ This document is the complete operational handbook for launching **Olerai Ranchl
 
 ---
 
-## 2. Google Play Payments Policy Classification Matrix
+## 2. Zero-Fee Google Play Payments Policy Compliance Matrix
 
-| Flow / Feature | Category | Payment Method Permitted on Google Play | Status in Codebase |
+| Flow / Feature | Category | Permitted Rule on Google Play | Status in Codebase |
 |---|---|---|---|
-| **Farmer / Vet / Agro-Vet Monthly Pro Plans** (KSh 100 / KSh 150 / KSh 200) | **Digital SaaS Subscription** | **Google Play Billing ONLY** on Android (via W3C Digital Goods API inside TWA; supports **M-Pesa Xpress**, cards & carrier billing natively inside Google Play in Kenya). Never link to external M-Pesa/Stripe checkout inside the Android app for digital access. | Schema (`dashboard_entitlements` Play columns), SKU catalog (`lib/billing.ts`), `/api/billing/google-play/verify`, and `/api/billing/google-play/rtdn` ready. |
-| **Farmer Free Tier & 40-Day Starter Access** | Free / Introductory Access | No charge required; no auto-billing after day 40 (`get_dashboard_access` returns `'free'` for Farmer after grace period). | Active in migration `202612030017`. |
-| **Agro-Vet Online Storefront** (feeds, minerals, equipment, OTC animal supplies) | **Physical Goods** | **External / Direct Settlement ONLY** (M-Pesa Paybill/Till, Cash on Delivery, Bank Transfer). Must **not** use Google Play Billing. | Enforced — orders record direct settlement outside app. |
-| **Farmer-to-Farmer Marketplace** (livestock, feed, tools, transport) | **Physical Goods & Off-App Services** | **External / Direct Settlement ONLY** (direct buyer–seller settlement). | Enforced — call/negotiate directly. |
-| **Veterinary Clinic / On-Farm Visits** | **In-Person Real-World Service** | **External / Direct Settlement ONLY** (paid directly to the veterinarian). | Enforced. |
-| **Agro-Vet Walk-In POS, Debts, Supplier Bills** | **Shop ERP Bookkeeping** | Record-keeping only — no in-app payment processing. | Enforced. |
+| **All-Access Membership (KSh 100 / month)** — Farmer + Veterinarian + Agro-Vet, all features, zero extra charges | **Web-Managed Membership (Consumption-Only Companion App)** | **0% Google Play fees** when memberships are sold exclusively on a **separate web page outside the Android app**, and the Android app contains **zero in-app digital checkout** and **zero clickable links/buttons to the web payment page** (static text-only guidance is permitted). | Enforced — `start_url: '/portal?source=android-app'` activates Consumption-Only mode; zero Play Billing SDK; zero clickable payment URLs in app. |
+| **7-Day Free Trial** | Free Introductory Access | No card collected at signup; no auto-billing after day 7 (`get_dashboard_access` enforces `interval '7 days'` + unified `'all'` role unlock). | Active in migration `202612030017`. |
+| **Agro-Vet Online Storefront** (feeds, minerals, equipment, OTC supplies) | **Physical Goods** | Exempt from Google Play Billing — settles directly between buyer and shop (M-Pesa, Cash on Delivery, Bank Transfer). | Enforced — orders record direct settlement outside app. |
+| **Farmer-to-Farmer Marketplace** (livestock, feed, tools) | **Physical Goods & Off-App Services** | Exempt from Google Play Billing — direct buyer–seller settlement. | Enforced — call/negotiate directly. |
+| **Veterinary Clinic / On-Farm Visits** | **In-Person Real-World Service** | Exempt from Google Play Billing — paid directly to the veterinarian. | Enforced. |
+| **Finance & Cover Directory** (KCB, KWFT, Juhudi Kilimo, EP Capital, Old Mutual, Britam) | **Informational Links & Budget Calculators** | Olerai Ranchly does **not** issue, broker, or underwrite loans or insurance — only links externally to official licensed providers. | Enforced with prominent disclosures. |
 
-### Google Play Subscription SKUs (Create in Play Console -> Monetize -> Subscriptions)
-
-| SKU ID | Name | Monthly Price (KES) | Roles Unlocked |
-|---|---|---|---|
-| `olerai_farmer_pro_monthly` | Farmer Pro | KSh 100 / month | `farmer` |
-| `olerai_vet_pro_monthly` | Veterinarian Pro | KSh 100 / month | `veterinarian` |
-| `olerai_agro_pro_monthly` | Agro-Vet Pro | KSh 100 / month | `agro-chemist` |
-| `olerai_bundle_2_monthly` | Dual-Role Bundle | KSh 150 / month | Any 2 roles |
-| `olerai_bundle_all_monthly` | All-Access Bundle | KSh 200 / month | All 3 roles |
+### Strict Anti-Revocation Rules (Keep Forever When Adding Your Separate Web Payment Page!)
+1. **NEVER put a clickable link, button, or WebView inside the Android app pointing to your separate web payment/checkout page.** (Google Play treats clickable outbound links to digital checkout pages as billing circumvention and can suspend/revoke the app.)
+2. **NEVER embed M-Pesa STK Push, Paystack, Pesapal, Flutterwave, or Stripe digital-subscription checkout inside the Android app UI.** Keep all subscription payment forms strictly on your separate web payment page (e.g. `https://pay.olerairanchly.com` or an unlinked browser-only billing URL).
+3. **Keep text inside the Android app purely informative and non-clickable** (already implemented in `app/portal/page.tsx` when `isAndroidApp` is true).
+4. **Never add `com.android.vending.BILLING` to the Android `.aab`** unless you intentionally decide to adopt Google Play Billing later.
 
 ---
 
 ## 3. Google Play Console Declarations Checklist
 
-### A. Privacy Policy & Account Deletion URLs (Play Console -> App content)
+### A. App Pricing & In-App Purchases
+- **App Price:** Free
+- **In-app purchases:** Select **No** (no Play Billing library in `.aab`; consumption-only companion app).
+
+### B. Privacy Policy & Account Deletion URLs (*Play Console → App content*)
 - **Privacy Policy URL:** `https://<your-domain>/privacy`
 - **Terms of Service URL:** `https://<your-domain>/terms`
 - **Account Deletion URL (Web Portal):** `https://<your-domain>/account-deletion`
 - **In-App Deletion Paths (for reviewers):**
-  - Farmer Dashboard -> `Settings` -> `Privacy & data` -> `Delete account`
-  - Veterinarian Dashboard -> `Settings` -> `Account security & workspace data` -> `Delete account`
-  - Agro-Vet Dashboard -> `Settings` -> `Privacy, Legal & Account Deletion` -> `Delete Account & Data`
+  - Farmer Dashboard → `Settings` → `Privacy & data` → `Delete account`
+  - Veterinarian Dashboard → `Settings` → `Account security & workspace data` → `Delete account`
+  - Agro-Vet Dashboard → `Settings` → `Privacy, Legal & Account Deletion` → `Delete Account & Data`
 
-### B. Data Safety Form Inventory
-Declare all data collected and processed via Supabase (encrypted in transit via HTTPS/TLS; deletion supported):
+### C. Data Safety Form Inventory
+Declare all data collected via Supabase (encrypted in transit via HTTPS/TLS; deletion supported):
 
 | Data Category | Data Type | Collected | Shared with 3rd Parties | Purpose |
 |---|---|---|---|---|
 | **Personal info** | Name | Yes | No (except user-published marketplace/vet profiles) | App functionality, Account management |
 | **Personal info** | Email address | Yes | No | App functionality, Account management, Auth |
-| **Personal info** | Phone number | Optional (profile/listing/booking) | Only when user publishes a listing, vet profile, or order | App functionality |
+| **Personal info** | Phone number | Optional | Only when user publishes a listing, vet profile, or order | App functionality |
 | **Location** | Approximate location (County / Town) | Yes (user-entered) | Shown on public listings/vet directory if published | App functionality |
-| **Photos and videos** | Photos | Optional (animal, profile, product photos) | Stored privately in Supabase Storage (or shown on public listings you post) | App functionality |
+| **Photos and videos** | Photos | Optional | Stored privately in Supabase Storage (or shown on public listings you post) | App functionality |
 | **App activity** | User-generated content (forum posts, replies, listings, farm/clinical records) | Yes | Visible to signed-in users where posted publicly | App functionality |
-| **Financial info** | Purchase history (Google Play subscription status) | Yes (when Play Billing active) | Google Play Billing | Account management |
+| **Financial info** | Payment / card info | **No** (not collected in Android app) | No | N/A |
 
 - **Encrypted in transit:** Yes (HTTPS/TLS enforced on Vercel & Supabase).
 - **Users can request data deletion:** Yes (in-app and at `/account-deletion`).
 
-### C. Financial Features Declaration
-- In Play Console -> App content -> **Financial features**:
-  - Select **"My app doesn't provide any financial features"** (Olerai Ranchly is **not** a bank, CBK Digital Credit Provider, money lender, wallet, or insurer — the Finance & Cover tab displays educational calculators and non-binding benchmarks only, explicitly labelled *"Educational planning tools only — not a lender or insurer"*).
+### D. Financial Features Declaration
+- In *Play Console → App content → Financial features*:
+  - Select **"My app doesn't provide any financial features"** (Olerai Ranchly is **not** a bank, CBK Digital Credit Provider, money lender, wallet, or insurer — Finance & Cover provides farm record readiness tools, educational budget calculators, and external links to official third-party institutions).
 
-### D. User-Generated Content (UGC) Moderation Compliance
+### E. User-Generated Content (UGC) Moderation Compliance
 - Mandatory Terms of Service acceptance checkbox on signup (`components/auth/StartFreeTrigger.tsx`).
 - In-app **Report content** & **Block user/seller** controls implemented on:
   - Community Forum discussions & replies (`components/dashboard/FarmerCommunitySection.tsx`)
-  - Marketplace listings (`components/dashboard/FarmerDashboard.tsx` -> `ListingDetailsModal`)
+  - Marketplace listings (`components/dashboard/FarmerDashboard.tsx` → `ListingDetailsModal`)
 - Reports and blocks persist to `public.content_reports` and `public.user_blocks` (with immediate client-side hiding).
-- Commit to reviewing reported items in Supabase (`public.content_reports`) within 24 hours and removing violating posts/accounts.
-
-### E. Health & Veterinary Regulated Products
-- Restricted prescription veterinary drugs must only be dispensed by KVB/VMD/PCPB-licensed practitioners/premises in Kenya; unverified self-promotion to `'Verified'` is blocked at the database level via trigger `trg_guard_agro_verification_status`.
-- Vet profiles display `"KVB reg. listed"` or `"Pending KVB reg."` rather than claiming unverified KVB certification.
+- Review reported items in Supabase (`public.content_reports`) within 24 hours and remove violating posts/accounts.
 
 ### F. App Access Instructions for Google Play Reviewers
-Because dashboards require authentication, create **one dedicated test account** in Supabase (e.g., `playreview@olerairanchly.com`) with active entitlements for all 3 roles (`farmer`, `veterinarian`, `agro-chemist`) and provide its email + password in **Play Console -> App content -> App access** so reviewers can inspect `/portal`, `/dashboard/farmer`, `/dashboard/veterinarian`, `/dashboard/agro-chemist`, and `/account-deletion`.
+Create **one dedicated test account** in Supabase (e.g., `playreview@olerairanchly.com`) with an active `'all'` entitlement row in `public.dashboard_entitlements` (valid for 1+ year so it never expires during review) and provide its email + password in **Play Console → App content → App access** so reviewers can immediately inspect `/portal`, `/dashboard/farmer`, `/dashboard/veterinarian`, `/dashboard/agro-chemist`, and `/account-deletion`.
+
+```sql
+-- Run once in Supabase SQL Editor after creating your Play Reviewer account:
+insert into public.dashboard_entitlements (owner_id, role, status, platform, access_until)
+select id, 'all', 'active', 'manual', now() + interval '365 days'
+from auth.users
+where email = 'playreview@olerairanchly.com'
+on conflict (owner_id, role) do update
+  set status = 'active', access_until = now() + interval '365 days';
+```
 
 ---
 
 ## 4. Production Deployment Steps (Vercel + Supabase)
 
 1. **Apply Database Migration in Supabase:**
-   - Open Supabase SQL Editor (or run `supabase db push`) and execute:
+   - Open Supabase SQL Editor and run:
      `supabase/migrations/202612030017_play_store_security_and_compliance.sql`
    - Verify RLS is active on `patients`, `consultations`, `follow_ups`, `vet_booking_slots`, `vet_appointment_bookings`, `vet_surveillance_logs`, `content_reports`, `user_blocks`, and `account_deletion_requests`.
 2. **Configure Supabase Auth URLs:**
-   - In Supabase -> Authentication -> URL Configuration:
-     - Set **Site URL** to `https://<your-production-domain>`
-     - Add Redirect URLs: `https://<your-production-domain>/auth/callback`, `https://<your-production-domain>/account/update-password`
+   - *Authentication → URL Configuration*:
+     - **Site URL:** `https://<your-production-domain>`
+     - **Redirect URLs:** `https://<your-production-domain>/auth/callback`, `https://<your-production-domain>/account/update-password`
 3. **Deploy to Vercel:**
-   - Import the repository in Vercel and configure environment variables from `.env.example`:
+   - Push `main` to GitHub, import into Vercel, and set environment variables from `.env.example`:
+     - `NEXT_PUBLIC_SITE_URL`
      - `NEXT_PUBLIC_SUPABASE_URL`
      - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-     - `SUPABASE_SERVICE_ROLE_KEY` (enables permanent `auth.users` deletion in `/api/account/delete` and server billing writes)
-     - Optional: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `WAITLIST_NOTIFY_EMAIL`
-4. **Verify Production Headers & PWA Endpoints:**
-   - `https://<your-domain>/manifest.webmanifest` returns HTTP 200 JSON
-   - `https://<your-domain>/sw.js` returns HTTP 200 with `Cache-Control: no-cache`
-   - `https://<your-domain>/.well-known/assetlinks.json` returns HTTP 200 JSON
-   - `https://<your-domain>/privacy`, `/terms`, `/account-deletion`, `/offline` return HTTP 200
+     - `SUPABASE_SERVICE_ROLE_KEY` (required for permanent `auth.users` deletion in `/api/account/delete` and web billing entitlement updates)
+     - Optional: `RESEND_API_KEY`, `WEEKLY_REPORT_FROM_EMAIL`
+4. **Verify Production Endpoints:**
+   - `https://<your-domain>/api/health` → `{"ok": true, ...}`
+   - `https://<your-domain>/manifest.webmanifest` → HTTP 200 JSON (`start_url: "/portal?source=android-app"`)
+   - `https://<your-domain>/sw.js` → HTTP 200 (`Cache-Control: no-cache, no-store, must-revalidate`)
+   - `https://<your-domain>/.well-known/assetlinks.json` → HTTP 200 JSON
+   - `https://<your-domain>/privacy`, `/terms`, `/account-deletion`, `/offline`, `/robots.txt`, `/sitemap.xml` → HTTP 200
 
 ---
 
-## 5. Building the Android App Bundle (`.aab`) with Bubblewrap TWA
+## 5. Building & Uploading the Android App Bundle (`.aab`) with Bubblewrap TWA
 
-Once deployed to your production HTTPS domain:
+Once live on your production HTTPS domain:
 
 ```bash
 npm install -g @bubblewrap/cli
@@ -123,25 +135,25 @@ bubblewrap init --manifest=https://<your-domain>/manifest.webmanifest
 ```
 
 When prompted by Bubblewrap:
-- **Package ID:** `com.olerairanchly.app` (or your chosen reverse-domain ID)
-- **Play Billing:** Select **Yes** to include Play Billing / Digital Goods API support in the TWA
+- **Package ID:** `com.olerairanchly.app` (must match `public/.well-known/assetlinks.json` and `lib/appMode.ts`)
+- **Play Billing / Digital Goods API:** Select **No** (`enablePlayBilling: false`) so zero Google Play Billing permissions are added to the `.aab`.
 - **Build release bundle:**
   ```bash
   bubblewrap build
   ```
-- Upload the generated `app-release-bundle.aab` to **Google Play Console -> Testing -> Closed testing** (required for new personal Play Console accounts: 12 opted-in testers for 14 continuous days before Production release).
-- Copy the **App Signing SHA-256 certificate fingerprint** from **Play Console -> Setup -> App signing**, replace `REPLACE_WITH_GOOGLE_PLAY_APP_SIGNING_SHA256_FINGERPRINT` in `public/.well-known/assetlinks.json`, and redeploy to Vercel. This removes the browser URL bar inside the Android app.
+- Upload `app-release-bundle.aab` to **Google Play Console → Testing → Closed testing** (new personal Play Console accounts require 12 opted-in testers for 14 continuous days before Production release).
+- Copy the **App Signing SHA-256 certificate fingerprint** from **Play Console → Setup → App signing**, replace `REPLACE_WITH_GOOGLE_PLAY_APP_SIGNING_SHA256_FINGERPRINT` in `public/.well-known/assetlinks.json`, commit, and redeploy to Vercel. This verifies your domain and removes the browser address bar inside the Android app.
 
 ---
 
-## 6. Activating Payment Account Credentials Later
+## 6. Connecting Your Separate Web Payment Page Later
 
-When your Google Play Merchant / Payments profile is ready:
-1. Create the 5 monthly subscriptions listed in Section 2 inside Google Play Console.
-2. Create a Google Cloud Service Account linked to Play Console with Order/Financial read permissions, and set in Vercel:
-   - `GOOGLE_PLAY_PACKAGE_NAME`
-   - `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`
-   - `GOOGLE_PLAY_RTDN_TOKEN`
-3. Configure Google Cloud Pub/Sub push subscription for RTDN pointing to:
-   `https://<your-domain>/api/billing/google-play/rtdn?token=<GOOGLE_PLAY_RTDN_TOKEN>`
-4. Wire the Android Publisher v3 `subscriptionsv2.get` verification call inside `app/api/billing/google-play/verify/route.ts` and `rtdn/route.ts` to upsert `public.dashboard_entitlements` (columns `platform`, `play_product_id`, `play_purchase_token`, `play_order_id`, `auto_renewing` are already provisioned in migration `202612030017`).
+When your payment account (e.g., M-Pesa Paybill/Till via Daraja, Paystack, Pesapal, or card processor) is ready:
+1. Build and host the checkout strictly on your **separate browser web page** (for example `https://pay.<your-domain>` or a dedicated web-only billing page that is **never linked from inside the Android app**).
+2. When a user completes their **KSh 100 / month** payment on that web page, your payment webhook uses `SUPABASE_SERVICE_ROLE_KEY` to upsert one single row in `public.dashboard_entitlements`:
+   - `owner_id`: user's Supabase UUID
+   - `role`: `'all'`
+   - `status`: `'active'`
+   - `platform`: `'web'`
+   - `access_until`: `now() + interval '30 days'`
+3. That single `'all'` row immediately unlocks **Farmer**, **Veterinarian**, and **Agro-Vet** dashboards across both web and the Google Play Android app with **0% Google Play commission**.

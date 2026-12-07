@@ -5,8 +5,8 @@ import HeroMotionBackdrop from './HeroMotionBackdrop';
 import HeroWorkspaceDock from './HeroWorkspaceDock';
 
 const HERO_SPECS = [
-  { value: '40 days', label: 'Full starter access (incl. 10 bonus days)' },
-  { value: 'Free tier', label: 'Core Farmer herd tools after day 40' },
+  { value: '7-day trial', label: 'Free full access to all 3 workspaces' },
+  { value: 'KSh 100/mo', label: 'All 3 dashboards — zero extra charges' },
   { value: '1 account', label: 'Switch Farmer, Vet & Agro-Vet roles' },
 ] as const;
 
@@ -40,7 +40,7 @@ export default function Hero() {
 
           <div className="mt-4 flex flex-col items-stretch gap-2 sm:mt-6 sm:flex-row sm:items-center sm:gap-3">
             <StartFreeTrigger className="h-11 rounded-md bg-[#E49B0F] px-5 text-sm font-bold text-zinc-950 shadow-lg shadow-black/25 transition-colors hover:bg-[#F3C96A] sm:h-12 sm:px-7">
-              Start free — 40 days access
+              Starting free 7 days trial
               <ArrowRight aria-hidden="true" className="ml-2 size-4" />
             </StartFreeTrigger>
 

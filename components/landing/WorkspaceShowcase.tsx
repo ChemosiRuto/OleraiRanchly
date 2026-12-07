@@ -140,7 +140,7 @@ const WORKSPACES: WorkspaceDefinition[] = [
           statusTone: 'text-[#FCD34D]',
         },
       ],
-      syncNote: 'Free core Farmer tier continues after the 40-day starter period.',
+      syncNote: 'Included in your 7-day free trial and flat KSh 100/month all-access plan.',
     },
   },
   {

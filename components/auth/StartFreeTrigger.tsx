@@ -105,7 +105,7 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
         email,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent('/portal#pricing')}`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent('/portal#workspaces')}`,
           data: {
             first_name: firstName,
             last_name: lastName,
@@ -233,7 +233,7 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
                 </Link>.
               </span>
             </label>
-            <p className="text-[11px] leading-relaxed text-zinc-500">New users receive 40 days of workspace access (including 10 bonus days). Core Farmer herd tools remain free.</p>
+            <p className="text-[11px] leading-relaxed text-zinc-500">New accounts start with a 7-day free trial across all three dashboards (KSh 100/month afterward for all features, no additional charges).</p>
             <button type="submit" disabled={isSubmitting || !isConfigured} className="relative flex h-11 w-full items-center justify-center rounded-md bg-[#E49B0F] px-4 text-sm font-bold text-zinc-950 transition-colors hover:bg-[#F3C96A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#004700] disabled:cursor-not-allowed disabled:opacity-50">
               {isSubmitting ? 'Creating account...' : 'Create account'} <ArrowRight aria-hidden="true" className="absolute right-4 size-4" />
             </button>

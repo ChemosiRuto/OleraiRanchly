@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'Ranchly',
     description:
       'Integrated livestock management, veterinary care bookings, and agro-vet marketplace for Kenya.',
-    start_url: '/portal',
+    start_url: '/portal?source=android-app',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
@@ -39,19 +39,19 @@ export default function manifest(): MetadataRoute.Manifest {
       {
         name: 'Farmer Dashboard',
         short_name: 'Farmer',
-        url: '/dashboard/farmer',
+        url: '/dashboard/farmer?source=android-app',
         icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
       },
       {
         name: 'Veterinarian Dashboard',
         short_name: 'Vet',
-        url: '/dashboard/veterinarian',
+        url: '/dashboard/veterinarian?source=android-app',
         icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
       },
       {
         name: 'Agro-Vet Dashboard',
         short_name: 'Agro-Vet',
-        url: '/dashboard/agro-chemist',
+        url: '/dashboard/agro-chemist?source=android-app',
         icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
       },
     ],

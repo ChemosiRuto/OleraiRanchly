@@ -11,23 +11,18 @@ export async function GET() {
   const supabasePublic = Boolean(getSupabasePublicConfig());
   const supabaseAdmin = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
   const emailDelivery = Boolean(process.env.RESEND_API_KEY?.trim());
-  const googlePlayBilling = Boolean(
-    process.env.GOOGLE_PLAY_PACKAGE_NAME?.trim() &&
-      process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON?.trim() &&
-      supabaseAdmin,
-  );
 
   return NextResponse.json(
     {
       ok: supabasePublic,
       service: 'olerai-ranchly',
       environment: process.env.VERCEL_ENV || process.env.NODE_ENV || 'development',
+      billingModel: 'web-managed-consumption-only-android',
       timestamp: new Date().toISOString(),
       checks: {
         supabasePublic,
         supabaseAdmin,
         emailDelivery,
-        googlePlayBilling,
       },
     },
     {

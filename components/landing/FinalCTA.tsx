@@ -22,14 +22,14 @@ export default function FinalCTA() {
             Bring your herd, practice, or agro-vet shop onto one platform.
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-emerald-50/80 sm:text-base">
-            Create your account with email and choose your workspace immediately. Start with 40
-            days of full access — no card required.
+            Create your account with email and choose your workspace immediately. Start with a
+            7-day free trial — no card required.
           </p>
         </div>
 
         <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
           <StartFreeTrigger className="h-12 rounded-md bg-[#E49B0F] px-6 text-sm font-bold text-zinc-950 transition-colors hover:bg-[#F3C96A]">
-            Create free account
+            Starting free 7 days trial
             <ArrowRight aria-hidden="true" className="ml-2 size-4" />
           </StartFreeTrigger>
           <Link

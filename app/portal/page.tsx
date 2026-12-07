@@ -1,14 +1,16 @@
 import Link from 'next/link';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ArrowRight, ArrowRightLeft, Beef, Check, ShieldCheck, ShoppingCart, Stethoscope } from 'lucide-react';
 import BrandLogo from '@/components/brand/BrandLogo';
 import MotionRanchBackdrop from '@/components/visuals/MotionRanchBackdrop';
+import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata = {
   title: 'Choose your workspace | Olerai Ranchly',
-  description: 'Open your Olerai Ranchly workspace and explore plans for farmers and service providers.',
+  description: 'Open your Olerai Ranchly workspace across Farmer, Veterinarian, and Agro-Vet tools.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -49,50 +51,49 @@ const workspaces = [
   },
 ];
 
-const plans = [
+const includedInPlan = [
   {
-    name: 'Farmer',
-    audience: 'FREE TO START',
-    price: 'KSh 100',
-    description: 'One monthly price unlocks the complete Farmer Pro feature set.',
-    features: ['All Farmer Pro dashboard features', 'Herd, health and yield tools', 'Marketplace and farm-business tools'],
-    upgradeNote: 'A free farmer tier is also available. Farmer Pro unlocks at KSh 100/month.',
+    name: 'Farmer Dashboard',
+    badge: 'INCLUDED',
+    description: 'Full herd register, daily milk yields, medicine records, vet directory, finance links, and community Q&A.',
+    features: [
+      'Individual animal tags, photos & treatment history',
+      'Daily AM/PM milk tracking & weekly reports',
+      'Live agro-vet storefront & community marketplace',
+    ],
     style: 'border-[#E49B0F] bg-[#FFF9EA]',
     labelStyle: 'text-[#004700] bg-[#EAF1E6]',
   },
   {
-    name: 'Veterinarian',
-    audience: 'PRO ACCESS',
-    price: 'KSh 100',
-    description: 'Full Veterinarian Pro access for a standalone account.',
-    features: ['All Veterinarian Pro dashboard features', 'Practice profile and client discovery', 'Bookings, consultations and client tools'],
-    upgradeNote: 'Already on a paid role? Add Veterinarian access for +KSh 50/month.',
+    name: 'Veterinarian Dashboard',
+    badge: 'INCLUDED',
+    description: 'Complete clinical patient records, drug withdrawal tracking, county directory slots, and practice reports.',
+    features: [
+      'Patient status lifecycle & consultation logs',
+      'Live clinic & on-farm booking slot publishing',
+      'Biosecurity surveillance & printable reports',
+    ],
     style: 'border-zinc-200 bg-white',
     labelStyle: 'text-[#A9462D] bg-[#F8EAE4]',
   },
   {
-    name: 'Agro-Vet',
-    audience: 'PRO ACCESS',
-    price: 'KSh 100',
-    description: 'Full Agro-Vet Pro access for a standalone account.',
-    features: ['All Agro-Vet Pro dashboard features', 'Storefront and product catalogue', 'Farmer inquiries and seller tools'],
-    upgradeNote: 'Already on a paid role? Add Agro-Vet access for +KSh 50/month.',
+    name: 'Agro-Vet Dashboard',
+    badge: 'INCLUDED',
+    description: 'Counter walk-in POS, batch inventory & expiry tracking, online farmer order queue, and supplier ledger.',
+    features: [
+      'Live storefront synced to Farmer Marketplace',
+      'Walk-in POS sales, customer credit & receipts',
+      'Supplier invoices, batch expiry & shop analytics',
+    ],
     style: 'border-zinc-200 bg-white',
     labelStyle: 'text-[#805500] bg-[#FFF1D0]',
   },
 ];
 
-const roleBundles = [
-  { roles: 'Farmer + Veterinarian', calculation: 'KSh 100 + KSh 50', total: 'KSh 150' },
-  { roles: 'Farmer + Agro-Vet', calculation: 'KSh 100 + KSh 50', total: 'KSh 150' },
-  { roles: 'Veterinarian + Agro-Vet', calculation: 'KSh 100 + KSh 50', total: 'KSh 150' },
-  { roles: 'Farmer + Veterinarian + Agro-Vet', calculation: 'KSh 100 + KSh 50 + KSh 50', total: 'KSh 200' },
-];
-
 export default async function PortalPage({
   searchParams,
 }: {
-  searchParams: Promise<{ accessRequired?: string | string[] }>;
+  searchParams: Promise<{ accessRequired?: string | string[]; source?: string | string[] }>;
 }) {
   if (!getSupabasePublicConfig()) redirect('/login?authError=configuration');
 
@@ -102,7 +103,19 @@ export default async function PortalPage({
   const { data: claims, error } = await supabase.auth.getClaims();
   if (error || !claims) redirect('/login?authError=unauthorized');
 
-  const params = await searchParams;
+  const [params, cookieStore, headerStore] = await Promise.all([
+    searchParams,
+    cookies(),
+    headers(),
+  ]);
+
+  const isAndroidApp = isAndroidAppRequest({
+    cookieValue: cookieStore.get(ANDROID_APP_COOKIE)?.value,
+    sourceParam: params.source,
+    requestedWith: headerStore.get('x-requested-with'),
+    referer: headerStore.get('referer'),
+  });
+
   const accessRequired = Array.isArray(params.accessRequired) ? params.accessRequired[0] : params.accessRequired;
   const accessRoleLabel =
     accessRequired === 'agro-chemist'
@@ -117,20 +130,33 @@ export default async function PortalPage({
     <main className="min-h-screen overflow-hidden bg-[#F1F2EB] text-zinc-950">
       <header className="relative z-10 border-b border-zinc-200/80 bg-[#FCFBF7]">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-          <Link href="/" aria-label="Olerai Ranchly home" className="flex items-center">
+          <Link href={isAndroidApp ? '/portal' : '/'} aria-label="Olerai Ranchly home" className="flex items-center">
             <BrandLogo theme="light" size={44} priority showTagline />
           </Link>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500 sm:gap-5">
-            <span className="hidden items-center gap-2 sm:inline-flex"><ShieldCheck aria-hidden="true" className="size-4 text-[#004700]" /> Member portal</span>
-            <Link href="/" className="rounded-sm border border-zinc-300 px-3 py-2 text-zinc-800 transition-colors hover:border-[#004700] hover:text-[#004700]">Back to site</Link>
+            <span className="inline-flex items-center gap-2"><ShieldCheck aria-hidden="true" className="size-4 text-[#004700]" /> Member portal</span>
+            {!isAndroidApp && (
+              <Link href="/" className="rounded-sm border border-zinc-300 px-3 py-2 text-zinc-800 transition-colors hover:border-[#004700] hover:text-[#004700]">Back to site</Link>
+            )}
           </div>
         </div>
       </header>
 
       {accessRoleLabel && (
         <div className="border-b border-[#E49B0F]/40 bg-[#FFF9EA] px-4 py-3 text-center text-sm text-zinc-800">
-          <strong>{accessRoleLabel} dashboard access requires an active paid subscription.</strong>{' '}
-          Choose or renew a plan below. Payment access is not granted automatically.
+          {isAndroidApp ? (
+            <>
+              <strong>Your 7-day free trial has ended for the {accessRoleLabel} workspace.</strong>{' '}
+              Memberships are not purchased inside this Android app. You can activate or manage your
+              Olerai Ranchly account membership on our website in your browser, and any active
+              account unlocks all three workspaces automatically when you sign in here.
+            </>
+          ) : (
+            <>
+              <strong>{accessRoleLabel} dashboard access requires an active all-access membership.</strong>{' '}
+              One flat KSh 100/month plan unlocks all three dashboards with no additional charges.
+            </>
+          )}
         </div>
       )}
 
@@ -154,7 +180,7 @@ export default async function PortalPage({
 
           <div className="border-l border-white/20 pl-5 sm:pl-8">
             <div className="mb-2 flex items-center justify-between border-b border-white/20 pb-4">
-              <p className="text-[10px] font-bold tracking-[0.2em] text-emerald-50/60">THREE WAYS TO MOVE FORWARD</p>
+              <p className="text-[10px] font-bold tracking-[0.2em] text-emerald-50/60">THREE WORKSPACES · ONE ACCOUNT</p>
               <ShieldCheck aria-hidden="true" className="size-4 text-[#F3C96A]" />
             </div>
             <div>
@@ -206,120 +232,163 @@ export default async function PortalPage({
         </section>
       </div>
 
-      <section id="pricing" className="border-y border-zinc-200 bg-[#FCFBF7]" aria-labelledby="pricing-heading">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-          <div className="mb-8 flex flex-col justify-between gap-4 sm:mb-10 sm:flex-row sm:items-end">
-            <div>
-              <p className="mb-3 text-[11px] font-bold tracking-[0.18em] text-[#9A6600]">SIMPLE STARTING POINTS</p>
-              <h2 id="pricing-heading" className="text-3xl font-bold leading-tight sm:text-4xl">One role. All Pro tools.</h2>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600">Your first paid role is KSh 100/month. Add roles for KSh 50 each and unlock the full Pro feature set for every role.</p>
+      {isAndroidApp ? (
+        /* Consumption-only Android app section: plain non-clickable text only (0% Play fees, zero external payment links) */
+        <section id="membership" className="border-y border-zinc-200 bg-[#FCFBF7]" aria-labelledby="membership-heading">
+          <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+            <div className="rounded-sm border border-zinc-200 bg-white p-5 sm:p-6">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#004700]">
+                ACCOUNT &amp; WORKSPACE ACCESS
+              </p>
+              <h2 id="membership-heading" className="mt-2 text-2xl font-bold text-zinc-950">
+                All three workspaces in one Olerai Ranchly account
+              </h2>
+              <p className="mt-2.5 max-w-3xl text-sm leading-relaxed text-zinc-600">
+                New accounts start with a 7-day free trial across Farmer, Veterinarian, and Agro-Vet
+                dashboards. Digital memberships are not purchased inside this Android app. You can
+                manage or renew your Olerai Ranchly membership on our website in your browser, and
+                any active account works automatically whenever you sign in here.
+              </p>
+              <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+                Physical agro-vet supplies, livestock trades, and in-person veterinary visits settle
+                directly between farmer and service provider outside the app.
+              </p>
             </div>
-            <span className="border-l-2 border-[#E49B0F] pl-3 text-xs font-medium text-zinc-500">Monthly prices in Kenyan shillings</span>
           </div>
-
-          <div className="mb-6 flex items-start gap-3 border-l-2 border-[#E49B0F] bg-[#F1F2EB] p-4 sm:items-center">
-            <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#004700] sm:mt-0" />
-            <p className="text-sm leading-relaxed text-zinc-700"><span className="font-bold text-zinc-950">New users: 40 days of access, including 10 bonus days.</span> After day 40, standard monthly subscription pricing resumes.</p>
-          </div>
-
-          <div className="grid gap-3 lg:grid-cols-3">
-            {plans.map((plan) => (
-              <article key={plan.name} className={`group relative flex h-full flex-col overflow-hidden border p-5 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_14px_30px_rgba(24,24,27,0.08)] sm:p-6 ${plan.style}`}>
-                <div className="mb-4">
-                  <span className={`inline-flex px-2 py-1 text-[9px] font-bold tracking-[0.12em] ${plan.labelStyle}`}>{plan.audience}</span>
-                  <h3 className="mt-3 text-xl font-bold">{plan.name}</h3>
-                </div>
-                <div className="flex items-baseline gap-2 border-b border-zinc-200 pb-4">
-                  <p className="font-mono text-3xl font-bold tracking-normal">{plan.price}</p>
-                  <p className="text-xs font-medium text-zinc-500">/ month</p>
-                </div>
-                <p className="mt-4 min-h-10 text-sm leading-relaxed text-zinc-600">{plan.description}</p>
-                <ul className="mt-5 space-y-3 text-sm text-zinc-700">
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2.5">
-                      <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#004700]" />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-6 border-t border-zinc-200 pt-4">
-                  <p className="text-sm font-semibold leading-relaxed text-zinc-800">{plan.upgradeNote}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-          <div className="mt-9 grid gap-5 lg:grid-cols-[0.8fr_1.2fr]">
-            <div className="bg-[#063D2D] p-5 text-white sm:p-6">
-              <p className="mb-3 text-[10px] font-bold tracking-[0.18em] text-[#F3C96A]">MULTI-ROLE MONTHLY TOTALS</p>
-              <h3 className="text-2xl font-bold leading-tight">One account. Add roles when you need them.</h3>
-              <p className="mt-3 text-sm leading-relaxed text-emerald-50/75">Start at KSh 100/month for one role. Every additional role adds KSh 50/month, up to KSh 200/month for all three.</p>
+        </section>
+      ) : (
+        <section id="pricing" className="border-y border-zinc-200 bg-[#FCFBF7]" aria-labelledby="pricing-heading">
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+            <div className="mb-8 flex flex-col justify-between gap-4 sm:mb-10 sm:flex-row sm:items-end">
+              <div>
+                <p className="mb-3 text-[11px] font-bold tracking-[0.18em] text-[#9A6600]">ONE FLAT ALL-ACCESS PLAN</p>
+                <h2 id="pricing-heading" className="text-3xl font-bold leading-tight sm:text-4xl">
+                  KSh 100 / month for all three dashboards.
+                </h2>
+                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600">
+                  Every feature across Farmer, Veterinarian, and Agro-Vet is included under one
+                  monthly rate with zero additional charges or per-role add-ons.
+                </p>
+              </div>
+              <span className="border-l-2 border-[#E49B0F] pl-3 text-xs font-medium text-zinc-500">
+                Flat monthly price in Kenyan shillings
+              </span>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {roleBundles.map((bundle) => (
-                <article key={bundle.roles} className="flex flex-col justify-between gap-3 border border-zinc-200 bg-white p-4">
-                  <h4 className="text-sm font-bold leading-snug">{bundle.roles}</h4>
-                  <div className="flex items-end justify-between gap-2 border-t border-zinc-100 pt-3">
-                    <span className="font-mono text-[11px] text-zinc-500">{bundle.calculation}</span>
-                    <span className="shrink-0 text-right text-sm font-bold text-[#004700]">{bundle.total}<span className="block text-[10px] font-medium text-zinc-500">/ month</span></span>
+
+            <div className="mb-6 flex items-start gap-3 border-l-2 border-[#E49B0F] bg-[#F1F2EB] p-4 sm:items-center">
+              <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#004700] sm:mt-0" />
+              <p className="text-sm leading-relaxed text-zinc-700">
+                <span className="font-bold text-zinc-950">Starting free 7 days trial:</span>{' '}
+                New accounts receive 7 full days of access across all three dashboards with no
+                payment card required. After day 7, continue on the flat KSh 100/month all-access
+                plan with no additional charges.
+              </p>
+            </div>
+
+            <div className="grid gap-3 lg:grid-cols-3">
+              {includedInPlan.map((item) => (
+                <article key={item.name} className={`group relative flex h-full flex-col overflow-hidden border p-5 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_14px_30px_rgba(24,24,27,0.08)] sm:p-6 ${item.style}`}>
+                  <div className="mb-4">
+                    <span className={`inline-flex px-2 py-1 text-[9px] font-bold tracking-[0.12em] ${item.labelStyle}`}>{item.badge}</span>
+                    <h3 className="mt-3 text-xl font-bold">{item.name}</h3>
                   </div>
+                  <p className="min-h-10 text-sm leading-relaxed text-zinc-600">{item.description}</p>
+                  <ul className="mt-5 space-y-3 text-sm text-zinc-700">
+                    {item.features.map((feature) => (
+                      <li key={feature} className="flex items-start gap-2.5">
+                        <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#004700]" />
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
                 </article>
               ))}
             </div>
+
+            <div className="mt-8 grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+              <div className="bg-[#063D2D] p-5 text-white sm:p-6">
+                <p className="mb-2 text-[10px] font-bold tracking-[0.18em] text-[#F3C96A]">ALL-ACCESS MEMBERSHIP</p>
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <p className="font-mono text-4xl font-bold text-white">KSh 100</p>
+                  <p className="text-sm font-medium text-emerald-50/75">/ month · all 3 dashboards</p>
+                </div>
+                <p className="mt-3 text-sm leading-relaxed text-emerald-50/80">
+                  Switch freely between Farmer, Veterinarian, and Agro-Vet from one account. Every
+                  module and update is included without any extra role charges.
+                </p>
+              </div>
+              <div className="flex flex-col justify-between border border-zinc-200 bg-white p-5 text-xs leading-relaxed text-zinc-600 sm:p-6">
+                <div>
+                  <p className="font-bold text-zinc-900">Membership &amp; billing terms</p>
+                  <ul className="mt-2.5 list-disc space-y-1.5 pl-4">
+                    <li>
+                      <strong>7-day free trial:</strong> Full access to all three dashboards with no
+                      automatic billing when day 7 ends.
+                    </li>
+                    <li>
+                      <strong>Separate web billing:</strong> Memberships are managed exclusively on
+                      our separate web billing page outside the Android app.
+                    </li>
+                    <li>
+                      <strong>Physical goods &amp; on-farm services:</strong> Agro-vet supplies,
+                      livestock sales, and in-person veterinary visits settle directly between buyer
+                      and provider outside the app.
+                    </li>
+                  </ul>
+                </div>
+                <p className="mt-3 text-[11px] text-zinc-500">
+                  See our <Link href="/terms" className="font-semibold text-[#004700] underline underline-offset-4">Terms of Service</Link> and <Link href="/privacy" className="font-semibold text-[#004700] underline underline-offset-4">Privacy Policy</Link> for full details.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-start gap-3 border-l-2 border-[#E49B0F] bg-[#F1F2EB] p-4 sm:items-center">
+              <ArrowRightLeft aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#004700] sm:mt-0" />
+              <p className="text-xs leading-relaxed text-zinc-600">
+                Switch seamlessly between Farmer, Veterinarian, and Agro-Vet anytime from your
+                dashboard sidebar with zero extra fees.
+              </p>
+            </div>
           </div>
-          <div className="mt-6 flex items-start gap-3 border-l-2 border-[#E49B0F] bg-[#F1F2EB] p-4 sm:items-center">
-            <ArrowRightLeft aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#004700] sm:mt-0" />
-            <p className="text-xs leading-relaxed text-zinc-600">After access, add, pause or switch roles from your dashboard. Farmer free access is for farmers only; paid prices above unlock the full Pro feature set for each role.</p>
-          </div>
-          <div className="mt-4 rounded-sm border border-zinc-200 bg-white p-4 text-xs leading-relaxed text-zinc-600">
-            <p className="font-bold text-zinc-900">Billing &amp; subscription terms (Google Play compliant)</p>
-            <ul className="mt-2 list-disc space-y-1 pl-4">
-              <li>
-                <strong>Digital workspace subscriptions:</strong> Optional paid monthly plans (KSh 100–200/month) on Android will be billed exclusively through <strong>Google Play Billing</strong> (which supports M-Pesa Xpress, cards, and carrier billing in Kenya) once store billing is activated. Subscriptions renew monthly unless cancelled at least 24 hours before renewal in Google Play &rarr; Payments &amp; subscriptions.
-              </li>
-              <li>
-                <strong>Introductory access:</strong> New accounts receive 40 days of full access with no automatic charge at the end of day 40. Core Farmer tools remain free.
-              </li>
-              <li>
-                <strong>Physical goods &amp; on-farm services:</strong> Livestock marketplace sales, physical agro-vet supplies, and in-person veterinary consultations are settled directly between buyer and provider outside Google Play Billing.
-              </li>
-            </ul>
-            <p className="mt-2 text-[11px] text-zinc-500">
-              See our <Link href="/terms" className="font-semibold text-[#004700] underline underline-offset-4">Terms of Service</Link> and <Link href="/privacy" className="font-semibold text-[#004700] underline underline-offset-4">Privacy Policy</Link> for full details.
-            </p>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <section className="bg-[#E49B0F] text-zinc-950" aria-labelledby="ready-heading">
         <div className="mx-auto grid max-w-7xl gap-7 px-4 py-10 sm:px-6 sm:py-12 lg:grid-cols-[1fr_auto] lg:items-center lg:px-8">
           <div>
             <p className="mb-2 text-[10px] font-bold tracking-[0.18em] text-zinc-800">YOUR NEXT MOVE</p>
             <h2 id="ready-heading" className="text-3xl font-bold leading-tight sm:text-4xl">Ready to start?</h2>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-800">Choose your workspace today. Add, pause, or switch services later from your dashboard.</p>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-800">Choose your workspace today and switch seamlessly anytime from your dashboard.</p>
           </div>
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
             <Link href="#workspaces" className="inline-flex min-h-12 items-center justify-between gap-6 rounded-md bg-[#063D2D] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#004700]">
               Choose a workspace <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
-            <Link href="#pricing" className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-zinc-900 underline decoration-zinc-800/40 underline-offset-4 transition-colors hover:decoration-zinc-950">
-              Review pricing
-            </Link>
+            {!isAndroidApp && (
+              <Link href="#pricing" className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-zinc-900 underline decoration-zinc-800/40 underline-offset-4 transition-colors hover:decoration-zinc-950">
+                Review pricing
+              </Link>
+            )}
           </div>
         </div>
       </section>
 
       <footer className="bg-[#063D2D] text-emerald-50">
         <div className="mx-auto grid w-full min-w-0 gap-9 px-4 py-10 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center lg:px-8">
-          <Link href="/" aria-label="Olerai Ranchly home" className="flex items-center justify-self-start">
+          <Link href={isAndroidApp ? '/portal' : '/'} aria-label="Olerai Ranchly home" className="flex items-center justify-self-start">
             <BrandLogo theme="dark" size={48} subtitle="MEMBER WORKSPACE" />
           </Link>
           <nav aria-label="Portal footer" className="flex max-w-full flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium text-emerald-50/80 md:justify-end">
             <Link href="#workspaces" className="transition-colors hover:text-[#F3C96A]">Workspaces</Link>
-            <Link href="#pricing" className="transition-colors hover:text-[#F3C96A]">Pricing</Link>
+            {!isAndroidApp && (
+              <Link href="#pricing" className="transition-colors hover:text-[#F3C96A]">Pricing</Link>
+            )}
             <Link href="/privacy" className="transition-colors hover:text-[#F3C96A]">Privacy</Link>
             <Link href="/terms" className="transition-colors hover:text-[#F3C96A]">Terms</Link>
             <Link href="/account-deletion" className="transition-colors hover:text-[#F3C96A]">Delete account</Link>
-            <Link href="/" className="transition-colors hover:text-[#F3C96A]">Main site</Link>
+            {!isAndroidApp && (
+              <Link href="/" className="transition-colors hover:text-[#F3C96A]">Main site</Link>
+            )}
           </nav>
         </div>
         <div className="border-t border-white/15">

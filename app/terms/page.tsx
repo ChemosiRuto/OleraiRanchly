@@ -49,21 +49,21 @@ export default function TermsOfServicePage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-lg font-bold text-white">2. Digital Workspace Subscriptions (Google Play Billing)</h2>
+            <h2 className="text-lg font-bold text-white">2. Workspace Free Trial &amp; Web-Managed Membership</h2>
             <ul className="list-disc space-y-1.5 pl-5">
-              <li><strong>Free Access &amp; Promo Period:</strong> New accounts receive an introductory 40-day workspace access window. Core Farmer herd tools remain available on the free Farmer tier.</li>
-              <li><strong>Paid Pro Workspaces:</strong> Standalone Veterinarian Pro, Agro-Vet Pro, and Farmer Pro upgrades are billed monthly in Kenyan shillings (KSh 100/month for one paid role; +KSh 50/month per additional role, up to KSh 200/month for all three).</li>
-              <li><strong>Android Billing Compliance:</strong> On Android apps distributed via Google Play, all digital workspace subscriptions are processed exclusively through <strong>Google Play Billing</strong> (including supported Kenyan payment methods such as M-Pesa Xpress inside Google Play). Subscriptions renew automatically unless cancelled at least 24 hours before the end of the billing period via Google Play account settings.</li>
+              <li><strong>7-Day Free Trial:</strong> New accounts receive a 7-day free trial with full access across Farmer, Veterinarian, and Agro-Vet dashboards. No payment card is collected at signup and there is no automatic charge when day 7 ends.</li>
+              <li><strong>All-Access Membership (KSh 100/month):</strong> A single flat rate of KSh 100/month unlocks all three dashboards (Farmer, Veterinarian, and Agro-Vet) and all features under one account with no additional per-role charges.</li>
+              <li><strong>Separate Web Billing &amp; Companion Android App:</strong> Digital workspace memberships are managed and paid exclusively on Olerai Ranchly&apos;s separate web billing page outside the Android app. The Android app published on Google Play operates strictly as a consumption-only companion app with no in-app digital purchases; active members simply sign in to access their workspaces.</li>
             </ul>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-lg font-bold text-white">3. Physical Goods &amp; Offline Services (Alternative Settlement)</h2>
+            <h2 className="text-lg font-bold text-white">3. Physical Goods &amp; Offline Services (Direct Settlement)</h2>
             <p>
               Transactions for <strong>physical goods</strong> (livestock, feed, supplements, farm equipment, and
               agro-vet products ordered for delivery or pickup) and <strong>real-world offline services</strong>
               (on-farm or clinic veterinary visits) occur directly between farmers, sellers, veterinarians, and
-              agro-vets. These physical goods and offline services are settled outside Google Play Billing (for
+              agro-vets. These physical goods and offline services settle directly outside the app (for
               example via Cash on Delivery, direct M-Pesa, or bank transfer as agreed by the parties). Olerai Ranchly
               is a technology platform and is not a party to buyer-seller or clinician-client contracts.
             </p>
