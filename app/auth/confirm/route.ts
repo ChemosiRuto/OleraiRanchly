@@ -1,6 +1,6 @@
+import { createServerClient } from '@supabase/ssr';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
 export const dynamic = 'force-dynamic';
@@ -35,20 +35,11 @@ export async function GET(request: NextRequest) {
       : 'confirmation';
   const config = getSupabasePublicConfig();
 
-  if (!config || (!code && (!tokenHash || !type))) {
-    return NextResponse.redirect(new URL(`/login?authError=${errorKind}`, publicOrigin));
-  }
-
-  const supabase = await createClient();
-  if (!supabase) {
+  if (!config) {
     return NextResponse.redirect(new URL('/login?authError=configuration', publicOrigin));
   }
 
-  const { error } = code
-    ? await supabase.auth.exchangeCodeForSession(code)
-    : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: type! });
-
-  if (error) {
+  if (!code && (!tokenHash || !type)) {
     return NextResponse.redirect(new URL(`/login?authError=${errorKind}`, publicOrigin));
   }
 
@@ -56,5 +47,31 @@ export async function GET(request: NextRequest) {
   response.headers.set('Cache-Control', 'private, no-store, max-age=0');
   response.headers.set('Pragma', 'no-cache');
   response.headers.set('Expires', '0');
+
+  const supabase = createServerClient(config.url, config.publishableKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value, options }) => {
+          response.cookies.set(name, value, options);
+        });
+      },
+    },
+  });
+
+  try {
+    const { error } = code
+      ? await supabase.auth.exchangeCodeForSession(code)
+      : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: type! });
+
+    if (error) {
+      return NextResponse.redirect(new URL(`/login?authError=${errorKind}`, publicOrigin));
+    }
+  } catch {
+    return NextResponse.redirect(new URL(`/login?authError=${errorKind}`, publicOrigin));
+  }
+
   return response;
 }

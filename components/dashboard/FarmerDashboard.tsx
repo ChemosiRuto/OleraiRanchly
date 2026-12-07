@@ -1059,10 +1059,14 @@ export default function FarmerDashboard({
     };
     sync();
     const unsubscribeLocal = subscribeAgroCommerce(sync);
-    void subscribeToAgroPresence(sync).then((cleanup) => {
-      if (active) unsubscribeSupabase = cleanup;
-      else cleanup();
-    });
+    void subscribeToAgroPresence(sync)
+      .then((cleanup) => {
+        if (active) unsubscribeSupabase = cleanup;
+        else cleanup();
+      })
+      .catch(() => {
+        // Non-blocking: periodic sync still refreshes presence if realtime disconnects
+      });
     return () => {
       active = false;
       unsubscribeLocal();

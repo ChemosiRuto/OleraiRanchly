@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import VeterinarianDashboard from '@/components/dashboard/VeterinarianDashboard';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
+import { getVerifiedClaims } from '@/lib/supabase/session';
 import { requireDashboardAccess } from '@/lib/dashboardAccess';
 import { resolveDashboardFirstName } from '@/lib/userDisplayNameServer';
 
@@ -19,10 +20,10 @@ export default async function VeterinarianDashboardPage() {
   if (!supabase) redirect('/login?authError=configuration');
   const access = await requireDashboardAccess('veterinarian');
 
-  const { data: claims, error } = await supabase.auth.getClaims();
+  const { claims, error } = await getVerifiedClaims(supabase);
   if (error || !claims) redirect('/login?authError=unauthorized');
 
-  const email = typeof claims.claims.email === 'string' ? claims.claims.email : 'Veterinarian';
+  const email = typeof claims.email === 'string' ? claims.email : 'Veterinarian';
   const { firstName } = await resolveDashboardFirstName(supabase, email, 'veterinarian');
   return <VeterinarianDashboard email={email} initialFirstName={firstName} isPaidActive={access.allowed} />;
 }

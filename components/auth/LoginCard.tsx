@@ -1,7 +1,16 @@
 'use client';
 
 import { type FormEvent, useId, useRef, useState } from 'react';
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+} from 'lucide-react';
+import PasswordRecoveryModal from '@/components/auth/PasswordRecoveryModal';
 import StartFreeTrigger from '@/components/auth/StartFreeTrigger';
 import { navigateWithSessionReload } from '@/lib/authNavigation';
 import { createClient } from '@/lib/supabase/client';
@@ -13,59 +22,147 @@ type LoginCardProps = {
   isAndroidApp?: boolean;
 };
 
-const authErrorMessages: Record<string, string> = {
-  configuration: 'Authentication service is being configured. Please try again shortly.',
-  unauthorized: 'Please sign in to access your workspace.',
-  confirmation: 'That confirmation link is invalid or expired. Please create your account again.',
-  recovery: 'That recovery link is invalid or expired. Request a new password reset email.',
-  logged_out: 'You have been signed out. Sign in whenever you are ready to return.',
-};
+type BannerState = {
+  tone: 'info' | 'success' | 'error';
+  text: string;
+} | null;
 
-export default function LoginCard({ authError, nextPath, isAndroidApp = false }: LoginCardProps) {
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function getInitialBanner(authError?: string): BannerState {
+  switch (authError) {
+    case 'configuration':
+      return {
+        tone: 'error',
+        text: 'Authentication service is finishing configuration. Please try again shortly.',
+      };
+    case 'unauthorized':
+      return {
+        tone: 'info',
+        text: 'Please sign in to open your Olerai Ranchly workspaces.',
+      };
+    case 'confirmation':
+      return {
+        tone: 'error',
+        text: 'That confirmation link is invalid or expired. Sign in or request a new confirmation email below.',
+      };
+    case 'recovery':
+      return {
+        tone: 'error',
+        text: 'That password reset link is invalid or has expired. Tap "Forgot password?" to request a fresh link.',
+      };
+    case 'logged_out':
+      return {
+        tone: 'success',
+        text: 'You have been signed out safely. Sign in whenever you are ready to return.',
+      };
+    case 'password_updated':
+      return {
+        tone: 'success',
+        text: 'Your password has been updated. Sign in with your new password to continue.',
+      };
+    default:
+      return null;
+  }
+}
+
+export default function LoginCard({
+  authError,
+  nextPath,
+  isAndroidApp = false,
+}: LoginCardProps) {
   const emailId = useId();
   const passwordId = useId();
   const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [message, setMessage] = useState(authError ? authErrorMessages[authError] ?? '' : '');
+  const [banner, setBanner] = useState<BannerState>(() => getInitialBanner(authError));
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
+  const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
+  const [isResendingConfirmation, setIsResendingConfirmation] = useState(false);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+
+  const isConfigured = Boolean(getSupabasePublicConfig());
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const supabase = createClient();
     if (!supabase) {
-      setMessage('Authentication setup is required before you can sign in.');
+      setBanner({
+        tone: 'error',
+        text: 'Authentication setup is required before you can sign in.',
+      });
       return;
     }
 
-    const formData = new FormData(event.currentTarget);
-    const email = String(formData.get('email') ?? '').trim().toLowerCase();
-    const password = String(formData.get('password') ?? '');
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      setBanner({ tone: 'error', text: 'Enter your email address to sign in.' });
+      emailRef.current?.focus();
+      return;
+    }
 
-    if (!email || !password) {
-      setMessage('Enter both your email address and password to sign in.');
+    if (!EMAIL_PATTERN.test(normalizedEmail)) {
+      setBanner({
+        tone: 'error',
+        text: 'Enter a valid email address (for example, you@example.com).',
+      });
+      emailRef.current?.focus();
+      return;
+    }
+
+    if (!password) {
+      setBanner({ tone: 'error', text: 'Enter your password to continue.' });
+      passwordRef.current?.focus();
       return;
     }
 
     setIsSubmitting(true);
-    setMessage('');
+    setBanner(null);
+    setNeedsEmailConfirmation(false);
+
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
+      });
+
       if (error) {
         const lower = error.message?.toLowerCase() ?? '';
         if (lower.includes('email not confirmed')) {
-          setMessage('Please confirm your email address first using the link sent to your inbox, then sign in.');
-        } else if (error.status === 429) {
-          setMessage('Too many sign-in attempts. Please wait a minute and try again.');
+          setNeedsEmailConfirmation(true);
+          setBanner({
+            tone: 'info',
+            text: 'Your email address has not been confirmed yet. Open the confirmation link in your inbox or resend it below.',
+          });
+        } else if (error.status === 429 || lower.includes('too many') || lower.includes('rate limit')) {
+          setBanner({
+            tone: 'error',
+            text: 'Too many sign-in attempts. Please wait a minute and try again.',
+          });
+        } else if (lower.includes('network') || lower.includes('fetch')) {
+          setBanner({
+            tone: 'error',
+            text: 'We could not reach the sign-in service. Check your internet connection and try again.',
+          });
         } else {
-          setMessage('Incorrect email or password. Please check your details and try again.');
+          setBanner({
+            tone: 'error',
+            text: 'Incorrect email or password. Double-check your details or tap "Forgot password?" to reset access.',
+          });
         }
         setIsSubmitting(false);
         return;
       }
 
       if (!data.session) {
-        setMessage('Sign-in did not establish an active session. Please check your cookies settings and try again.');
+        setBanner({
+          tone: 'error',
+          text: 'Sign-in did not establish an active session. Check that browser cookies are enabled and try again.',
+        });
         setIsSubmitting(false);
         return;
       }
@@ -78,146 +175,241 @@ export default function LoginCard({ authError, nextPath, isAndroidApp = false }:
           : '/portal#workspaces';
       navigateWithSessionReload(target);
     } catch {
-      setMessage('We could not reach the sign-in service. Check your connection and try again.');
+      setBanner({
+        tone: 'error',
+        text: 'We could not reach the sign-in service. Check your internet connection and try again.',
+      });
       setIsSubmitting(false);
     }
   };
 
-  const handleForgotPassword = async () => {
-    const email = emailRef.current?.value.trim().toLowerCase() ?? '';
-    if (!email || !emailRef.current?.checkValidity()) {
-      setMessage('Enter your email address above and try again.');
+  const handleResendConfirmation = async () => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(normalizedEmail)) {
+      setBanner({ tone: 'error', text: 'Enter your valid account email address first.' });
       emailRef.current?.focus();
       return;
     }
 
     const supabase = createClient();
-    if (!supabase) {
-      setMessage('Authentication setup is required before password recovery can be used.');
-      return;
-    }
+    if (!supabase) return;
 
-    setIsResetting(true);
-    setMessage('');
+    setIsResendingConfirmation(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/callback?next=/account/update-password`,
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: normalizedEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent('/portal#workspaces')}`,
+        },
       });
-      setMessage(
-        error
-          ? 'We could not send a reset email. Please try again later.'
-          : 'If an account uses that email, a password reset link is on its way.',
-      );
+      if (error) {
+        setBanner({
+          tone: 'error',
+          text:
+            error.status === 429
+              ? 'Too many confirmation requests. Please wait a minute before trying again.'
+              : 'Could not resend the confirmation email right now. Please try again shortly.',
+        });
+      } else {
+        setNeedsEmailConfirmation(false);
+        setBanner({
+          tone: 'success',
+          text: `A fresh confirmation link has been sent to ${normalizedEmail}. Check your inbox and Spam folder.`,
+        });
+      }
     } catch {
-      setMessage('We could not reach the password recovery service. Please try again.');
+      setBanner({
+        tone: 'error',
+        text: 'Could not reach the confirmation service. Check your connection and try again.',
+      });
     } finally {
-      setIsResetting(false);
+      setIsResendingConfirmation(false);
     }
   };
 
-  const isConfigured = Boolean(getSupabasePublicConfig());
-
   return (
-    <section className="w-full max-w-md border border-zinc-200 bg-[#FCFBF7] p-5 shadow-[0_20px_70px_rgba(6,61,45,0.08)] sm:p-8">
-      <p className="mb-2 text-[10px] font-bold tracking-[0.18em] text-[#004700]">MEMBER ACCESS / 02</p>
-      <h1 className="text-3xl font-bold leading-tight text-zinc-950">Welcome back.</h1>
-      <p className="mt-2 text-sm leading-relaxed text-zinc-600">Sign in to continue to your Olerai Ranchly workspace.</p>
+    <>
+      <section
+        aria-labelledby="login-heading"
+        className="w-full max-w-md rounded-md border border-zinc-200 bg-[#FCFBF7] p-5 shadow-[0_20px_70px_rgba(6,61,45,0.08)] sm:p-8"
+      >
+        <p className="mb-2 text-[10px] font-bold tracking-[0.18em] text-[#004700]">
+          MEMBER ACCESS / 02
+        </p>
+        <h1 id="login-heading" className="text-2xl font-bold leading-tight text-zinc-950 sm:text-3xl">
+          Welcome back.
+        </h1>
+        <p className="mt-1.5 text-sm leading-relaxed text-zinc-600">
+          Sign in to open your Farmer, Veterinarian, and Agro-Vet workspaces.
+        </p>
 
-      <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
-        <label className="block text-xs font-semibold text-zinc-800" htmlFor={emailId}>
-          Email address
-          <span className="relative mt-1.5 block">
-            <Mail aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-            <input
-              ref={emailRef}
-              id={emailId}
-              name="email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="next"
-              required
-              className="h-12 w-full rounded-sm border border-zinc-300 bg-white pl-10 pr-3 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm"
-              placeholder="you@example.com"
-            />
-          </span>
-        </label>
+        {banner && (
+          <div
+            role={banner.tone === 'error' ? 'alert' : 'status'}
+            aria-live="polite"
+            className={`mt-5 flex items-start gap-2.5 rounded-sm border-l-2 p-3 text-xs leading-relaxed ${
+              banner.tone === 'success'
+                ? 'border-[#004700] bg-[#EAF1E6] text-zinc-800'
+                : banner.tone === 'error'
+                  ? 'border-[#C2410C] bg-[#FFF4EE] text-zinc-800'
+                  : 'border-[#E49B0F] bg-[#FFF5D9] text-zinc-800'
+            }`}
+          >
+            {banner.tone === 'success' ? (
+              <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#004700]" />
+            ) : (
+              <AlertCircle
+                aria-hidden="true"
+                className={`mt-0.5 size-4 shrink-0 ${
+                  banner.tone === 'error' ? 'text-[#C2410C]' : 'text-[#9A6600]'
+                }`}
+              />
+            )}
+            <div className="min-w-0 flex-1 space-y-2">
+              <p>{banner.text}</p>
+              {needsEmailConfirmation && (
+                <button
+                  type="button"
+                  disabled={isResendingConfirmation}
+                  onClick={() => void handleResendConfirmation()}
+                  className="inline-flex min-h-8 items-center rounded-sm bg-[#063D2D] px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#004700] disabled:opacity-60"
+                >
+                  {isResendingConfirmation ? 'Sending...' : 'Resend confirmation email'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
-        <label className="block text-xs font-semibold text-zinc-800" htmlFor={passwordId}>
-          Password
-          <span className="relative mt-1.5 block">
-            <LockKeyhole aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-            <input
-              id={passwordId}
-              name="password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="go"
-              required
-              className="h-12 w-full rounded-sm border border-zinc-300 bg-white px-10 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm"
-              placeholder="Enter your password"
-            />
+        <form className="mt-6 space-y-4 sm:space-y-5" onSubmit={handleSubmit} noValidate>
+          <label className="block text-xs font-semibold text-zinc-800" htmlFor={emailId}>
+            Email address
+            <span className="relative mt-1.5 block">
+              <Mail
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400"
+              />
+              <input
+                ref={emailRef}
+                id={emailId}
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  if (banner?.tone === 'error') setBanner(null);
+                }}
+                required
+                className="h-12 w-full rounded-sm border border-zinc-300 bg-white pl-10 pr-3 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm"
+                placeholder="you@example.com"
+              />
+            </span>
+          </label>
+
+          <label className="block text-xs font-semibold text-zinc-800" htmlFor={passwordId}>
+            Password
+            <span className="relative mt-1.5 block">
+              <LockKeyhole
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400"
+              />
+              <input
+                ref={passwordRef}
+                id={passwordId}
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  if (banner?.tone === 'error') setBanner(null);
+                }}
+                required
+                className="h-12 w-full rounded-sm border border-zinc-300 bg-white pl-10 pr-12 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm"
+                placeholder="Enter your password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="absolute right-1 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-sm text-zinc-500 transition-colors hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#004700]"
+              >
+                {showPassword ? (
+                  <EyeOff aria-hidden="true" className="size-4" />
+                ) : (
+                  <Eye aria-hidden="true" className="size-4" />
+                )}
+              </button>
+            </span>
+          </label>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            {isConfigured ? (
+              <span className="inline-flex items-center gap-2 text-[#004700]">
+                <span className="size-1.5 rounded-full bg-[#004700]" />
+                Secure email sign-in
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-2 text-[#805500]">
+                <span className="size-1.5 rounded-full bg-[#E49B0F]" />
+                Setup required
+              </span>
+            )}
             <button
               type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center text-zinc-500 hover:text-zinc-900"
+              onClick={() => setRecoveryOpen(true)}
+              className="inline-flex min-h-10 items-center font-semibold text-[#004700] underline decoration-[#004700]/35 underline-offset-4 transition-colors hover:decoration-[#004700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#004700]"
             >
-              {showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
+              Forgot password?
             </button>
-          </span>
-        </label>
+          </div>
 
-        <div className="flex items-center justify-between gap-4 text-xs">
-          {isConfigured ? (
-            <span className="flex items-center gap-2 text-[#004700]"><span className="size-1.5 rounded-full bg-[#004700]" /> Email sign-in</span>
-          ) : (
-            <span className="flex items-center gap-2 text-[#805500]"><span className="size-1.5 rounded-full bg-[#E49B0F]" /> Setup required</span>
-          )}
           <button
-            type="button"
-            disabled={isResetting}
-            onClick={() => void handleForgotPassword()}
-            className="min-h-9 font-semibold text-[#004700] underline decoration-[#004700]/30 underline-offset-4 hover:decoration-[#004700] disabled:opacity-60"
+            type="submit"
+            disabled={isSubmitting || !isConfigured}
+            className="flex h-12 w-full items-center justify-between rounded-sm bg-[#063D2D] px-4 text-sm font-bold text-white transition-colors hover:bg-[#004700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E49B0F] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isResetting ? 'Sending reset link...' : 'Forgot password?'}
+            <span>{isSubmitting ? 'Signing in...' : 'Log in'}</span>
+            <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
           </button>
-        </div>
 
-        <button
-          type="submit"
-          disabled={isSubmitting || !isConfigured}
-          className="flex h-12 w-full items-center justify-between rounded-sm bg-[#063D2D] px-4 text-sm font-bold text-white transition-colors hover:bg-[#004700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E49B0F] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isSubmitting ? 'Signing in...' : 'Log in'} <ArrowRight aria-hidden="true" className="size-4" />
-        </button>
-        {message && (
-          <p role="status" aria-live="polite" className="border-l-2 border-[#E49B0F] bg-[#FFF5D9] p-3 text-xs leading-relaxed text-zinc-700">
-            {message}
-          </p>
-        )}
-        {!isConfigured && (
-          <p className="text-xs leading-relaxed text-zinc-500">
-            Sign-in is temporarily unavailable while authentication settings finish updating.
-          </p>
-        )}
-      </form>
+          {!isConfigured && (
+            <p className="text-xs leading-relaxed text-zinc-500">
+              Sign-in is temporarily unavailable while authentication settings finish updating.
+            </p>
+          )}
+        </form>
 
-      <p className="mt-6 flex flex-wrap items-center gap-1.5 border-t border-zinc-200 pt-5 text-sm text-zinc-600">
-        <span>New to Ranchly?</span>
-        <StartFreeTrigger
-          hidePricingCopy={isAndroidApp}
-          className="h-auto bg-transparent p-0 text-sm font-bold text-[#004700] underline decoration-[#004700]/35 underline-offset-4 shadow-none hover:bg-transparent hover:decoration-[#004700]"
-        >
-          Create an account
-        </StartFreeTrigger>
-      </p>
-    </section>
+        <p className="mt-6 flex flex-wrap items-center gap-1.5 border-t border-zinc-200 pt-5 text-sm text-zinc-600">
+          <span>New to Ranchly?</span>
+          <StartFreeTrigger
+            hidePricingCopy={isAndroidApp}
+            className="h-auto bg-transparent p-0 text-sm font-bold text-[#004700] underline decoration-[#004700]/35 underline-offset-4 shadow-none hover:bg-transparent hover:decoration-[#004700]"
+          >
+            Create an account
+          </StartFreeTrigger>
+        </p>
+      </section>
+
+      {recoveryOpen && (
+        <PasswordRecoveryModal
+          initialEmail={email}
+          onClose={() => setRecoveryOpen(false)}
+          onEmailChange={(updatedEmail) => setEmail(updatedEmail)}
+        />
+      )}
+    </>
   );
 }

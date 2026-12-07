@@ -165,17 +165,31 @@ export async function loadMyFarmerAgroOrders(): Promise<OnlineAgroOrder[]> {
   return (data as unknown as OnlineOrderRow[]).map(mapOnlineOrder);
 }
 
+let realtimeChannelSequence = 0;
+
+function nextRealtimeChannelName(prefix: string, userId: string): string {
+  realtimeChannelSequence += 1;
+  const suffix = Math.random().toString(36).slice(2, 8);
+  return `${prefix}-${userId}-${realtimeChannelSequence}-${suffix}`;
+}
+
 export async function subscribeToMyFarmerAgroOrders(onUpdate: () => void): Promise<() => void> {
   const { supabase, user } = await getAgroCommerceUser();
   const channel = supabase
-    .channel(`farmer-agro-orders-${user.id}`)
+    .channel(nextRealtimeChannelName('farmer-agro-orders', user.id))
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'agro_chemist_online_orders', filter: `farmer_id=eq.${user.id}` },
       onUpdate,
     )
     .subscribe();
-  return () => { void supabase.removeChannel(channel); };
+
+  let unsubscribed = false;
+  return () => {
+    if (unsubscribed) return;
+    unsubscribed = true;
+    void supabase.removeChannel(channel);
+  };
 }
 
 export async function subscribeToMyAgroOrders(
@@ -183,7 +197,7 @@ export async function subscribeToMyAgroOrders(
 ): Promise<() => void> {
   const { supabase, user } = await getAgroCommerceUser();
   const channel = supabase
-    .channel(`agro-chemist-orders-${user.id}`)
+    .channel(nextRealtimeChannelName('agro-chemist-orders', user.id))
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'agro_chemist_online_orders', filter: `seller_id=eq.${user.id}` },
@@ -195,7 +209,13 @@ export async function subscribeToMyAgroOrders(
       () => onUpdate('state'),
     )
     .subscribe();
-  return () => { void supabase.removeChannel(channel); };
+
+  let unsubscribed = false;
+  return () => {
+    if (unsubscribed) return;
+    unsubscribed = true;
+    void supabase.removeChannel(channel);
+  };
 }
 
 function isMissingSchemaError(error: { code?: string } | null | undefined): boolean {
@@ -352,26 +372,35 @@ export async function loadOnlineFarmersFromSupabase(): Promise<FarmerPresence[]>
 }
 
 export async function subscribeToAgroPresence(onUpdate: () => void): Promise<() => void> {
-  const supabase = createClient();
-  if (!supabase) return () => {};
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return () => {};
+  try {
+    const supabase = createClient();
+    if (!supabase) return () => {};
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return () => {};
 
-  const channel = supabase
-    .channel(`agro-presence-live-${user.id}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'agro_chemist_presence' },
-      onUpdate,
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'farmer_presence' },
-      onUpdate,
-    )
-    .subscribe();
+    const channel = supabase
+      .channel(nextRealtimeChannelName('agro-presence-live', user.id))
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'agro_chemist_presence' },
+        onUpdate,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'farmer_presence' },
+        onUpdate,
+      )
+      .subscribe();
 
-  return () => { void supabase.removeChannel(channel); };
+    let unsubscribed = false;
+    return () => {
+      if (unsubscribed) return;
+      unsubscribed = true;
+      void supabase.removeChannel(channel);
+    };
+  } catch {
+    return () => {};
+  }
 }
 
 const STOREFRONT_KEY = 'olerai_agro_storefront_v1';

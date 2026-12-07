@@ -7,6 +7,7 @@ import MotionRanchBackdrop from '@/components/visuals/MotionRanchBackdrop';
 import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
+import { getVerifiedClaims } from '@/lib/supabase/session';
 
 export const metadata = {
   title: 'Choose your workspace | Olerai Ranchly',
@@ -93,14 +94,18 @@ const includedInPlan = [
 export default async function PortalPage({
   searchParams,
 }: {
-  searchParams: Promise<{ accessRequired?: string | string[]; source?: string | string[] }>;
+  searchParams: Promise<{
+    accessRequired?: string | string[];
+    accessError?: string | string[];
+    source?: string | string[];
+  }>;
 }) {
   if (!getSupabasePublicConfig()) redirect('/login?authError=configuration');
 
   const supabase = await createClient();
   if (!supabase) redirect('/login?authError=configuration');
 
-  const { data: claims, error } = await supabase.auth.getClaims();
+  const { claims, error } = await getVerifiedClaims(supabase);
   if (error || !claims) redirect('/login?authError=unauthorized');
 
   const [params, cookieStore, headerStore] = await Promise.all([
@@ -117,6 +122,7 @@ export default async function PortalPage({
   });
 
   const accessRequired = Array.isArray(params.accessRequired) ? params.accessRequired[0] : params.accessRequired;
+  const accessError = Array.isArray(params.accessError) ? params.accessError[0] : params.accessError;
   const accessRoleLabel =
     accessRequired === 'agro-chemist'
       ? 'Agro-Vet'
@@ -141,6 +147,13 @@ export default async function PortalPage({
           </div>
         </div>
       </header>
+
+      {accessError && !accessRoleLabel && (
+        <div className="border-b border-[#E49B0F]/40 bg-[#FFF9EA] px-4 py-3 text-center text-sm text-zinc-800">
+          <strong>Workspace verification is temporarily unavailable.</strong>{' '}
+          Please refresh and try opening your dashboard again, or sign out and sign back in.
+        </div>
+      )}
 
       {accessRoleLabel && (
         <div className="border-b border-[#E49B0F]/40 bg-[#FFF9EA] px-4 py-3 text-center text-sm text-zinc-800">

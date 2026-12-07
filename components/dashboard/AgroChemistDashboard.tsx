@@ -4861,10 +4861,14 @@ export default function AgroChemistDashboard({
       });
     };
     const unsubscribeLocal = subscribeAgroCommerce(refreshFarmers);
-    void subscribeToAgroPresence(refreshFarmers).then(cleanup => {
-      if (active) unsubscribeSupabase = cleanup;
-      else cleanup();
-    });
+    void subscribeToAgroPresence(refreshFarmers)
+      .then(cleanup => {
+        if (active) unsubscribeSupabase = cleanup;
+        else cleanup();
+      })
+      .catch(() => {
+        // Non-blocking: periodic presence polling continues if realtime disconnects
+      });
     return () => {
       active = false;
       unsubscribeLocal();
