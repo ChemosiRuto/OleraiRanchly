@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Analytics } from '@vercel/analytics/next';
 import ServiceWorkerRegister from '@/components/pwa/ServiceWorkerRegister';
 import { getSiteUrl } from '@/lib/siteUrl';
 import './globals.css';
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         {children}
         <ServiceWorkerRegister />
+        <Analytics />
       </body>
     </html>
   );
