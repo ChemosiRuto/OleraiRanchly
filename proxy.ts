@@ -21,10 +21,23 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getClaims();
+  try {
+    await supabase.auth.getClaims();
+  } catch {
+    // Allow request to proceed cleanly if upstream auth refresh briefly fails
+  }
   return response;
 }
 
 export const config = {
-  matcher: ['/portal/:path*', '/dashboard/:path*', '/api/:path*', '/auth/:path*', '/account/:path*', '/account-deletion'],
+  matcher: [
+    '/portal/:path*',
+    '/dashboard/:path*',
+    '/api/account/:path*',
+    '/api/reports/:path*',
+    '/api/billing/google-play/verify',
+    '/auth/:path*',
+    '/account/:path*',
+    '/account-deletion',
+  ],
 };

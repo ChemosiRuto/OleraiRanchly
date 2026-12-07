@@ -3,6 +3,8 @@ import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
@@ -69,15 +71,15 @@ export async function POST(request: Request) {
         supabase.from('medicine_records').delete().eq('owner_id', user.id),
         supabase.from('animals').delete().eq('owner_id', user.id),
         supabase.from('marketplace_listings').delete().eq('owner_id', user.id),
-        supabase.from('farmer_weekly_reports').delete().eq('owner_id', user.id),
+        supabase.from('farmer_weekly_reports').delete().eq('user_id', user.id),
         supabase.from('farmer_profiles').delete().eq('user_id', user.id),
         supabase.from('farmer_settings').delete().eq('user_id', user.id),
         supabase.from('farmer_presence').delete().eq('user_id', user.id),
         supabase.from('agro_chemist_dashboard_state').delete().eq('owner_id', user.id),
-        supabase.from('agro_chemist_profiles').delete().eq('owner_id', user.id),
-        supabase.from('agro_chemist_settings').delete().eq('owner_id', user.id),
+        supabase.from('agro_chemist_profiles').delete().eq('user_id', user.id),
+        supabase.from('agro_chemist_settings').delete().eq('user_id', user.id),
         supabase.from('agro_chemist_price_memory').delete().eq('owner_id', user.id),
-        supabase.from('agro_chemist_presence').delete().eq('user_id', user.id),
+        supabase.from('agro_chemist_presence').delete().eq('seller_id', user.id),
         supabase.from('veterinarian_profiles').delete().eq('owner_id', user.id),
         supabase.from('profiles').delete().eq('id', user.id),
       ]);

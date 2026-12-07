@@ -480,7 +480,7 @@ begin
   delete from public.medicine_records where owner_id = v_user_id;
   delete from public.animals where owner_id = v_user_id;
   delete from public.marketplace_listings where owner_id = v_user_id;
-  delete from public.farmer_weekly_reports where owner_id = v_user_id;
+  delete from public.farmer_weekly_reports where user_id = v_user_id;
   delete from public.farmer_profiles where user_id = v_user_id;
   delete from public.farmer_settings where user_id = v_user_id;
   delete from public.farmer_presence where user_id = v_user_id;
@@ -508,11 +508,11 @@ begin
 
   -- Purge agro-chemist records
   delete from public.agro_chemist_dashboard_state where owner_id = v_user_id;
-  delete from public.agro_chemist_profiles where owner_id = v_user_id;
-  delete from public.agro_chemist_settings where owner_id = v_user_id;
+  delete from public.agro_chemist_profiles where user_id = v_user_id;
+  delete from public.agro_chemist_settings where user_id = v_user_id;
   delete from public.agro_chemist_price_memory where owner_id = v_user_id;
-  delete from public.agro_chemist_presence where owner_id = v_user_id;
-  delete from public.agro_chemist_online_orders where buyer_id = v_user_id or seller_id = v_user_id;
+  delete from public.agro_chemist_presence where seller_id = v_user_id;
+  delete from public.agro_chemist_online_orders where farmer_id = v_user_id or seller_id = v_user_id;
 
   -- Purge moderation & profile records
   delete from public.user_blocks where blocker_id = v_user_id;

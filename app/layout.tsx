@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import ServiceWorkerRegister from '@/components/pwa/ServiceWorkerRegister';
+import { getSiteUrl } from '@/lib/siteUrl';
 import './globals.css';
 
 export const viewport: Viewport = {
@@ -10,11 +11,35 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: getSiteUrl(),
   title: 'Olerai Ranchly',
   applicationName: 'Olerai Ranchly',
   description:
     'Integrated livestock management, veterinary care bookings, and agro-vet marketplace.',
   manifest: '/manifest.webmanifest',
+  openGraph: {
+    type: 'website',
+    locale: 'en_KE',
+    siteName: 'Olerai Ranchly',
+    title: 'Olerai Ranchly — Connected Platform for Farmers, Veterinarians & Agro-Vets',
+    description:
+      'Manage livestock herd records and milk yields, publish and book veterinary visits, and run an online agro-vet storefront with POS — three connected workspaces in one account.',
+    images: [
+      {
+        url: '/hero-ranch-desktop.jpg',
+        width: 1376,
+        height: 768,
+        alt: 'Olerai Ranchly — Build to Grow, Be Your Own Boss',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Olerai Ranchly — Build to Grow, Be Your Own Boss',
+    description:
+      'Connected livestock management, veterinary bookings, and agro-vet storefront for Kenya.',
+    images: ['/hero-ranch-desktop.jpg'],
+  },
   icons: {
     icon: [
       { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },

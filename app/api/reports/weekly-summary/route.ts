@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 
+export const dynamic = 'force-dynamic';
+
 function formatIsoDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -108,12 +110,14 @@ export async function POST() {
   const treatmentsCount = medRows.length;
 
   let deliveryStatus: 'saved' | 'sent' | 'failed' = 'saved';
-  let deliveryNote = 'Snapshot saved to Supabase. Add RESEND_API_KEY in .env.local to enable direct email delivery.';
+  let deliveryNote = 'Snapshot saved to Supabase. Configure RESEND_API_KEY in your deployment environment variables to enable direct email delivery.';
   let sentAt: string | null = null;
 
   const resendApiKey = process.env.RESEND_API_KEY?.trim();
   const fromEmail =
-    process.env.WEEKLY_REPORT_FROM_EMAIL?.trim() || 'Olerai Ranchly <onboarding@resend.dev>';
+    process.env.WEEKLY_REPORT_FROM_EMAIL?.trim() ||
+    process.env.RESEND_FROM_EMAIL?.trim() ||
+    'Olerai Ranchly <onboarding@resend.dev>';
 
   if (resendApiKey) {
     const subject = `Your ranch at a glance — ${periodStart} to ${periodEnd}`;
