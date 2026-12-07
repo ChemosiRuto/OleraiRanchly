@@ -6,8 +6,8 @@ export type SupabasePublicConfig = {
 export function getSupabasePublicConfig(): SupabasePublicConfig | null {
   const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const rawKey =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!rawUrl || !rawKey) return null;
 
