@@ -134,7 +134,7 @@ export default async function PortalPage({
             <BrandLogo theme="light" size={44} priority showTagline />
           </Link>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500 sm:gap-5">
-            <span className="inline-flex items-center gap-2"><ShieldCheck aria-hidden="true" className="size-4 text-[#004700]" /> Member portal</span>
+            <span className="hidden items-center gap-2 sm:inline-flex"><ShieldCheck aria-hidden="true" className="size-4 text-[#004700]" /> Member portal</span>
             {!isAndroidApp && (
               <Link href="/" className="rounded-sm border border-zinc-300 px-3 py-2 text-zinc-800 transition-colors hover:border-[#004700] hover:text-[#004700]">Back to site</Link>
             )}

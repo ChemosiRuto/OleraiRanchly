@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import BrandLogo from '@/components/brand/BrandLogo';
 import {
   Activity, AlertTriangle, ArrowRight, ArrowUpRight, Beaker,
@@ -13,6 +12,7 @@ import {
   UserRound, X, type LucideIcon,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { navigateWithSessionReload } from '@/lib/authNavigation';
 import { useVetMetrics } from '@/hooks/useVetMetrics';
 import {
   syncPatientToSupabase,
@@ -462,7 +462,6 @@ function createRecordId(prefix: string): string {
 }
 
 export default function VeterinarianDashboard({ email, initialFirstName, isPaidActive = true }: VetDashboardProps) {
-  const router = useRouter();
   const [activeSection, setActiveSection] = useState<VetDashboardSection>('overview');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -720,8 +719,7 @@ export default function VeterinarianDashboard({ email, initialFirstName, isPaidA
     if (supabase) {
       await supabase.auth.signOut().catch(() => {});
     }
-    router.replace('/login?authError=logged_out');
-    router.refresh();
+    navigateWithSessionReload('/login?authError=logged_out');
   };
 
   const selectSection = (section: VetDashboardSection) => {

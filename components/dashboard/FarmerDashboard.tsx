@@ -2,7 +2,6 @@
 
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import BrandLogo from '@/components/brand/BrandLogo';
 import {
   Activity,
@@ -67,6 +66,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { navigateWithSessionReload } from '@/lib/authNavigation';
 import AddAnimalDialog from '@/components/dashboard/AddAnimalDialog';
 import {
   type Animal,
@@ -699,7 +699,6 @@ export default function FarmerDashboard({
   initialFirstName,
   initialFullName,
 }: FarmerDashboardProps) {
-  const router = useRouter();
   const [activeSection, setActiveSection] = useState<DashboardSection>('overview');
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [animalsLoading, setAnimalsLoading] = useState(true);
@@ -1180,9 +1179,8 @@ export default function FarmerDashboard({
 
   const handleLogout = async () => {
     const supabase = createClient();
-    if (supabase) await supabase.auth.signOut();
-    router.replace('/login');
-    router.refresh();
+    if (supabase) await supabase.auth.signOut().catch(() => {});
+    navigateWithSessionReload('/login?authError=logged_out');
   };
 
   const handleAnimalSaved = (savedAnimal: Animal, isEdit: boolean) => {

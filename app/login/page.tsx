@@ -1,10 +1,15 @@
 import Link from 'next/link';
 import { cookies, headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Beef, ShoppingBasket, Stethoscope } from 'lucide-react';
 import LoginCard from '@/components/auth/LoginCard';
 import BrandLogo from '@/components/brand/BrandLogo';
 import MotionRanchBackdrop from '@/components/visuals/MotionRanchBackdrop';
 import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
+import { getSupabasePublicConfig } from '@/lib/supabase/config';
+import { createClient } from '@/lib/supabase/server';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'Log in | Olerai Ranchly',
@@ -44,6 +49,16 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const safeNext =
     rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : undefined;
 
+  if (!loginError && getSupabasePublicConfig()) {
+    const supabase = await createClient();
+    if (supabase) {
+      const { data: claims, error } = await supabase.auth.getClaims();
+      if (!error && claims) {
+        redirect(safeNext ?? '/portal#workspaces');
+      }
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[#F1F2EB] text-zinc-950">
       <header className="relative z-10 flex min-h-[72px] items-center justify-between border-b border-zinc-200 bg-[#FCFBF7] px-4 sm:px-6 lg:px-10">
@@ -81,7 +96,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         </section>
 
         <section className="flex items-center justify-center px-4 py-10 sm:px-8 lg:px-12">
-          <LoginCard authError={loginError} nextPath={safeNext} />
+          <LoginCard authError={loginError} nextPath={safeNext} isAndroidApp={isAndroidApp} />
         </section>
       </div>
     </main>

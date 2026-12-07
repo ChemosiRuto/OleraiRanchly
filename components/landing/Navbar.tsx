@@ -18,7 +18,7 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-zinc-900/10 bg-[#F7F6F1]/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
         <Link
           href="/"
           aria-label="Olerai Ranchly home"
@@ -31,7 +31,7 @@ export default function Navbar() {
             height={244}
             priority
             quality={100}
-            className="h-10 w-auto max-w-[164px] object-contain sm:h-12 sm:max-w-[205px]"
+            className="h-8 w-auto max-w-[126px] object-contain min-[390px]:h-9 min-[390px]:max-w-[144px] sm:h-12 sm:max-w-[205px]"
           />
         </Link>
 
@@ -47,16 +47,16 @@ export default function Navbar() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           <Link
             href="/login"
-            className="hidden h-10 items-center px-3.5 text-sm font-semibold text-zinc-800 transition-colors hover:text-[#063D2D] md:inline-flex"
+            className="inline-flex h-9 items-center px-2 text-xs font-semibold text-zinc-800 transition-colors hover:text-[#063D2D] sm:h-10 sm:px-3.5 sm:text-sm"
           >
             Log in
           </Link>
           <StartFreeTrigger
             id="header-start-free"
-            className="h-10 rounded-md bg-[#063D2D] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#08523D] sm:px-5 sm:text-sm"
+            className="h-9 rounded-md bg-[#063D2D] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#08523D] sm:h-10 sm:px-5 sm:text-sm"
           >
             Start free
             <ArrowRight aria-hidden="true" className="ml-1.5 hidden size-3.5 sm:inline-block" />
@@ -67,7 +67,7 @@ export default function Navbar() {
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-primary-nav"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex size-10 items-center justify-center rounded-md border border-zinc-900/10 text-zinc-900 transition-colors hover:bg-zinc-900/5 md:hidden"
+            className="inline-flex size-9 items-center justify-center rounded-md border border-zinc-900/10 text-zinc-900 transition-colors hover:bg-zinc-900/5 md:hidden"
           >
             {mobileMenuOpen ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
           </button>

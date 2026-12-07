@@ -2,11 +2,11 @@
 
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, User, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import BrandLogo from '@/components/brand/BrandLogo';
+import { navigateWithSessionReload } from '@/lib/authNavigation';
 import { createClient } from '@/lib/supabase/client';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
@@ -14,10 +14,10 @@ type StartFreeTriggerProps = {
   children: ReactNode;
   className?: string;
   id?: string;
+  hidePricingCopy?: boolean;
 };
 
-function SignupDialog({ onClose }: { onClose: () => void }) {
-  const router = useRouter();
+function SignupDialog({ onClose, hidePricingCopy = false }: { onClose: () => void; hidePricingCopy?: boolean }) {
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -94,7 +94,7 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
       return;
     }
 
-    const email = String(formData.get('email') ?? '').trim();
+    const email = String(formData.get('email') ?? '').trim().toLowerCase();
     const password = String(formData.get('password') ?? '');
     const fullName = `${firstName} ${lastName}`;
     setIsSubmitting(true);
@@ -122,8 +122,7 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
       }
 
       if (data.session) {
-        router.replace('/portal#pricing');
-        router.refresh();
+        navigateWithSessionReload('/portal#workspaces');
         return;
       }
 
@@ -141,7 +140,7 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-[#031A14]/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-[#031A14]/75 p-4 py-6 backdrop-blur-sm sm:items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -172,7 +171,7 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
                 First name
                 <span className="relative mt-1.5 block">
                   <User aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-                  <input id="signup-first-name" name="firstName" type="text" autoComplete="given-name" maxLength={80} required className="h-11 w-full rounded-lg border border-zinc-300 bg-white pl-10 pr-3 text-sm font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15" placeholder="First name" />
+                  <input id="signup-first-name" name="firstName" type="text" autoComplete="given-name" enterKeyHint="next" maxLength={80} required className="h-11 w-full rounded-lg border border-zinc-300 bg-white pl-10 pr-3 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm" placeholder="First name" />
                 </span>
               </label>
 
@@ -180,7 +179,7 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
                 Last name
                 <span className="relative mt-1.5 block">
                   <User aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-                  <input id="signup-last-name" name="lastName" type="text" autoComplete="family-name" maxLength={80} required className="h-11 w-full rounded-lg border border-zinc-300 bg-white pl-10 pr-3 text-sm font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15" placeholder="Last name" />
+                  <input id="signup-last-name" name="lastName" type="text" autoComplete="family-name" enterKeyHint="next" maxLength={80} required className="h-11 w-full rounded-lg border border-zinc-300 bg-white pl-10 pr-3 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm" placeholder="Last name" />
                 </span>
               </label>
             </div>
@@ -189,7 +188,7 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
               Email address
               <span className="relative mt-1.5 block">
                 <Mail aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-                <input id="signup-email" name="email" type="email" inputMode="email" autoComplete="email" required className="h-11 w-full rounded-lg border border-zinc-300 bg-white pl-10 pr-3 text-sm font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15" placeholder="you@example.com" />
+                <input id="signup-email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" required className="h-11 w-full rounded-lg border border-zinc-300 bg-white pl-10 pr-3 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm" placeholder="you@example.com" />
               </span>
             </label>
 
@@ -197,7 +196,7 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
               Create password
               <span className="relative mt-1.5 block">
                 <LockKeyhole aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-                <input id="signup-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} required className="h-11 w-full rounded-lg border border-zinc-300 bg-white px-10 text-sm font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15" placeholder="At least 8 characters" />
+                <input id="signup-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" minLength={8} required className="h-11 w-full rounded-lg border border-zinc-300 bg-white px-10 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm" placeholder="At least 8 characters" />
                 <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center text-zinc-500 hover:text-zinc-900">
                   {showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
                 </button>
@@ -208,7 +207,7 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
               Confirm password
               <span className="relative mt-1.5 block">
                 <LockKeyhole aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-                <input id="signup-confirm-password" name="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} required className="h-11 w-full rounded-lg border border-zinc-300 bg-white px-10 text-sm font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15" placeholder="Re-enter your password" />
+                <input id="signup-confirm-password" name="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go" minLength={8} required className="h-11 w-full rounded-lg border border-zinc-300 bg-white px-10 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm" placeholder="Re-enter your password" />
                 <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} aria-label={showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'} className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center text-zinc-500 hover:text-zinc-900">
                   {showConfirmPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
                 </button>
@@ -233,15 +232,19 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
                 </Link>.
               </span>
             </label>
-            <p className="text-[11px] leading-relaxed text-zinc-500">New accounts start with a 7-day free trial across all three dashboards (KSh 100/month afterward for all features, no additional charges).</p>
+            <p className="text-[11px] leading-relaxed text-zinc-500">
+              {hidePricingCopy
+                ? 'New accounts start with a 7-day free trial across Farmer, Veterinarian, and Agro-Vet workspaces.'
+                : 'New accounts start with a 7-day free trial across all three dashboards (KSh 100/month afterward for all features, no additional charges).'}
+            </p>
             <button type="submit" disabled={isSubmitting || !isConfigured} className="relative flex h-11 w-full items-center justify-center rounded-md bg-[#E49B0F] px-4 text-sm font-bold text-zinc-950 transition-colors hover:bg-[#F3C96A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#004700] disabled:cursor-not-allowed disabled:opacity-50">
               {isSubmitting ? 'Creating account...' : 'Create account'} <ArrowRight aria-hidden="true" className="absolute right-4 size-4" />
             </button>
             {message && <p role="status" aria-live="polite" className="border-l-2 border-[#E49B0F] bg-[#FFF5D9] p-3 text-xs leading-relaxed text-zinc-700">{message}</p>}
-            {!isConfigured && <p className="text-xs leading-relaxed text-zinc-500">Add the Supabase URL and publishable key in your local environment to enable account creation.</p>}
+            {!isConfigured && <p className="text-xs leading-relaxed text-zinc-500">Account creation is temporarily unavailable while authentication settings finish updating.</p>}
           </form>
 
-          <p className="mt-5 text-center text-sm text-zinc-600">Already have an account? <Link href="/login" className="font-bold text-[#004700] underline decoration-[#004700]/30 underline-offset-4 hover:decoration-[#004700]">Log in</Link></p>
+          <p className="mt-5 text-center text-sm text-zinc-600">Already have an account? <Link href="/login" onClick={onClose} className="font-bold text-[#004700] underline decoration-[#004700]/30 underline-offset-4 hover:decoration-[#004700]">Log in</Link></p>
         </section>
       </div>
     </div>,
@@ -249,13 +252,13 @@ function SignupDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-export default function StartFreeTrigger({ children, className, id }: StartFreeTriggerProps) {
+export default function StartFreeTrigger({ children, className, id, hidePricingCopy = false }: StartFreeTriggerProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <>
       <Button id={id} type="button" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => setIsOpen(true)} className={className}>{children}</Button>
-      {isOpen && <SignupDialog onClose={() => setIsOpen(false)} />}
+      {isOpen && <SignupDialog onClose={() => setIsOpen(false)} hidePricingCopy={hidePricingCopy} />}
     </>
   );
 }

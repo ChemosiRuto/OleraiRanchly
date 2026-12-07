@@ -1,12 +1,11 @@
 'use client';
 
 import { type FormEvent, useId, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { ArrowRight, Eye, EyeOff, LockKeyhole } from 'lucide-react';
+import { navigateWithSessionReload } from '@/lib/authNavigation';
 import { createClient } from '@/lib/supabase/client';
 
 export default function UpdatePasswordCard() {
-  const router = useRouter();
   const passwordId = useId();
   const confirmationId = useId();
   const [showPassword, setShowPassword] = useState(false);
@@ -40,8 +39,7 @@ export default function UpdatePasswordCard() {
         return;
       }
 
-      router.replace('/portal#pricing');
-      router.refresh();
+      navigateWithSessionReload('/portal#workspaces');
     } catch {
       setMessage('We could not reach the password service. Please try again.');
     } finally {
@@ -60,7 +58,7 @@ export default function UpdatePasswordCard() {
           New password
           <span className="relative mt-1.5 block">
             <LockKeyhole aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-            <input id={passwordId} name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} required className="h-12 w-full border border-zinc-300 bg-white px-10 text-sm font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15" placeholder="At least 8 characters" />
+            <input id={passwordId} name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" minLength={8} required className="h-12 w-full border border-zinc-300 bg-white px-10 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm" placeholder="At least 8 characters" />
             <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide new password' : 'Show new password'} className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center text-zinc-500 hover:text-zinc-900">
               {showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
             </button>
@@ -71,7 +69,7 @@ export default function UpdatePasswordCard() {
           Confirm new password
           <span className="relative mt-1.5 block">
             <LockKeyhole aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-            <input id={confirmationId} name="confirmPassword" type={showConfirmation ? 'text' : 'password'} autoComplete="new-password" minLength={8} required className="h-12 w-full border border-zinc-300 bg-white px-10 text-sm font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15" placeholder="Re-enter your password" />
+            <input id={confirmationId} name="confirmPassword" type={showConfirmation ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go" minLength={8} required className="h-12 w-full border border-zinc-300 bg-white px-10 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm" placeholder="Re-enter your password" />
             <button type="button" onClick={() => setShowConfirmation(!showConfirmation)} aria-label={showConfirmation ? 'Hide confirmation password' : 'Show confirmation password'} className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center text-zinc-500 hover:text-zinc-900">
               {showConfirmation ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
             </button>

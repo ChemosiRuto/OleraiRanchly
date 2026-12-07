@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { CloudSun } from 'lucide-react';
 import BrandLogo from '@/components/brand/BrandLogo';
 import { createClient } from '@/lib/supabase/client';
+import { navigateWithSessionReload } from '@/lib/authNavigation';
 import {
   AgroChemistDataError,
   DEFAULT_AGRO_SETTINGS,
@@ -4605,7 +4605,6 @@ export default function AgroChemistDashboard({
   initialFirstName,
   initialFullName,
 }: AgroChemistDashboardProps) {
-  const router = useRouter();
   const legacyStorageKey = useMemo(() => `olerai_agro_dash_v1_${email || 'default'}`, [email]);
 
   const [page, setPage] = useState<Page>('overview');
@@ -5107,9 +5106,8 @@ export default function AgroChemistDashboard({
 
   const handleLogout = async () => {
     const supabase = createClient();
-    if (supabase) await supabase.auth.signOut();
-    router.replace('/login');
-    router.refresh();
+    if (supabase) await supabase.auth.signOut().catch(() => {});
+    navigateWithSessionReload('/login?authError=logged_out');
   };
 
   const nextReceiptSeq = useCallback((list: Sale[]) => {
