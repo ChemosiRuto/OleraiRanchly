@@ -24,6 +24,13 @@ export default async function VeterinarianDashboardPage() {
   if (error || !claims) redirect('/login?authError=unauthorized');
 
   const email = typeof claims.email === 'string' ? claims.email : 'Veterinarian';
-  const { firstName } = await resolveDashboardFirstName(supabase, email, 'veterinarian');
-  return <VeterinarianDashboard email={email} initialFirstName={firstName} isPaidActive={access.allowed} />;
+  const { firstName, fullName } = await resolveDashboardFirstName(supabase, email, 'veterinarian');
+  return (
+    <VeterinarianDashboard
+      email={email}
+      initialFirstName={firstName}
+      initialFullName={fullName}
+      isPaidActive={access.allowed}
+    />
+  );
 }

@@ -1,7 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { extractFirstName } from './userDisplayName';
+import { extractFirstName, isEmailDerivedName } from './userDisplayName';
 
 export type DashboardRoleKey = 'farmer' | 'veterinarian' | 'agro-chemist';
+
+function pickRealName(candidates: ReadonlyArray<string | null | undefined>, email: string): string {
+  for (const raw of candidates) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.includes('@')) continue;
+    if (isEmailDerivedName(trimmed, email)) continue;
+    return trimmed;
+  }
+  return '';
+}
 
 export async function resolveDashboardFirstName(
   supabase: SupabaseClient,
@@ -20,20 +31,33 @@ export async function resolveDashboardFirstName(
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
   const metaFirst = typeof meta.first_name === 'string' ? meta.first_name.trim() : '';
   const metaLast = typeof meta.last_name === 'string' ? meta.last_name.trim() : '';
+  const metaName = typeof meta.name === 'string' ? meta.name.trim() : '';
   const metaFull =
     (typeof meta.full_name === 'string' ? meta.full_name.trim() : '') ||
-    [metaFirst, metaLast].filter(Boolean).join(' ').trim();
+    [metaFirst, metaLast].filter(Boolean).join(' ').trim() ||
+    metaName;
 
-  const roleProfilePromise =
-    role === 'farmer'
-      ? supabase.from('farmer_profiles').select('full_name').eq('user_id', user.id).maybeSingle()
-      : role === 'agro-chemist'
-        ? supabase.from('agro_chemist_profiles').select('owner_full_name').eq('user_id', user.id).maybeSingle()
-        : supabase.from('veterinarian_profiles').select('full_name').eq('owner_id', user.id).maybeSingle();
-
-  const [sharedRes, roleRes] = await Promise.all([
-    supabase.from('profiles').select('first_name, last_name, full_name').eq('id', user.id).maybeSingle(),
-    roleProfilePromise,
+  const [sharedRes, farmerRes, agroRes, vetRes] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('first_name, last_name, full_name')
+      .eq('id', user.id)
+      .maybeSingle(),
+    supabase
+      .from('farmer_profiles')
+      .select('full_name')
+      .eq('user_id', user.id)
+      .maybeSingle(),
+    supabase
+      .from('agro_chemist_profiles')
+      .select('owner_full_name')
+      .eq('user_id', user.id)
+      .maybeSingle(),
+    supabase
+      .from('veterinarian_profiles')
+      .select('full_name')
+      .eq('owner_id', user.id)
+      .maybeSingle(),
   ]);
 
   const shared = (sharedRes.data ?? null) as {
@@ -42,20 +66,31 @@ export async function resolveDashboardFirstName(
     full_name?: string | null;
   } | null;
 
-  const roleRow = (roleRes.data ?? null) as {
-    full_name?: string | null;
-    owner_full_name?: string | null;
-  } | null;
+  const farmerFullName = ((farmerRes.data as { full_name?: string | null } | null)?.full_name ?? '').trim();
+  const agroFullName = ((agroRes.data as { owner_full_name?: string | null } | null)?.owner_full_name ?? '').trim();
+  const vetFullName = ((vetRes.data as { full_name?: string | null } | null)?.full_name ?? '').trim();
 
-  const roleFullName = (roleRow?.owner_full_name ?? roleRow?.full_name ?? '').trim();
+  const activeRoleFullName =
+    role === 'farmer' ? farmerFullName : role === 'agro-chemist' ? agroFullName : vetFullName;
+  const otherRoleNames =
+    role === 'farmer'
+      ? [vetFullName, agroFullName]
+      : role === 'agro-chemist'
+        ? [farmerFullName, vetFullName]
+        : [farmerFullName, agroFullName];
+
   const sharedFirst = (shared?.first_name ?? '').trim();
   const sharedFull =
     (shared?.full_name && !shared.full_name.includes('@') ? shared.full_name.trim() : '') ||
     [sharedFirst, (shared?.last_name ?? '').trim()].filter(Boolean).join(' ').trim();
 
-  const resolvedFullName = roleFullName || sharedFull || metaFull || '';
+  const resolvedFullName = pickRealName(
+    [activeRoleFullName, sharedFull, metaFull, ...otherRoleNames],
+    email,
+  );
+
   const firstName = extractFirstName(
-    [roleFullName, sharedFirst, metaFirst, sharedFull, metaFull],
+    [sharedFirst, metaFirst, activeRoleFullName, sharedFull, metaFull, ...otherRoleNames],
     email,
     fallback,
   );

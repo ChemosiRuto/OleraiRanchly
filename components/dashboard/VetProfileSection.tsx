@@ -31,6 +31,7 @@ import {
   formatVetDisplayNameFromEmail,
   upsertPaidVeterinarian,
 } from '@/lib/vetBookings';
+import { isEmailDerivedName } from '@/lib/userDisplayName';
 
 export type StoredVetPersonalProfile = {
   fullName: string;
@@ -208,6 +209,7 @@ function compressAvatarImage(file: File): Promise<string> {
 
 type VetProfileSectionProps = {
   email: string;
+  initialFullName?: string;
   isPaidActive: boolean;
   completedConsultsCount: number;
   patientsCount: number;
@@ -216,6 +218,7 @@ type VetProfileSectionProps = {
 
 export default function VetProfileSection({
   email,
+  initialFullName,
   isPaidActive,
   completedConsultsCount,
   patientsCount,
@@ -224,7 +227,13 @@ export default function VetProfileSection({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const getSnapshot = useCallback(() => loadVetPersonalProfile(email), [email]);
   const getServerSnap = useCallback(() => getServerProfileSnapshot(email), [email]);
-  const profile = useSyncExternalStore(subscribeVetProfile, getSnapshot, getServerSnap);
+  const rawProfile = useSyncExternalStore(subscribeVetProfile, getSnapshot, getServerSnap);
+  const cleanInitialFullName =
+    initialFullName && !isEmailDerivedName(initialFullName, email) ? initialFullName.trim() : '';
+  const profile =
+    cleanInitialFullName && isEmailDerivedName(rawProfile.fullName, email)
+      ? { ...rawProfile, fullName: cleanInitialFullName }
+      : rawProfile;
 
   const [isEditing, setIsEditing] = useState(false);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
@@ -238,7 +247,7 @@ export default function VetProfileSection({
     if (!isPaidActive) return;
     upsertPaidVeterinarian({
       vetEmail: email,
-      fullName: nextProfile.fullName.trim() || formatVetDisplayNameFromEmail(email),
+      fullName: nextProfile.fullName.trim() || cleanInitialFullName || formatVetDisplayNameFromEmail(email),
       practiceName: nextProfile.practiceName.trim() || 'Veterinary Practice',
       professionalTitle: nextProfile.professionalTitle.trim() || 'Veterinary Officer',
       specialty: nextProfile.specialty.trim() || 'General Livestock Care',

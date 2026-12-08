@@ -2,6 +2,7 @@ import {
   syncAppointmentBookingToSupabase,
   updateBookingSlotStatusInSupabase,
 } from './vetSupabaseSync';
+import { isEmailDerivedName } from './userDisplayName';
 
 export type VetBookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
 
@@ -151,16 +152,26 @@ export function formatVetDisplayNameFromEmail(email: string): string {
 export function ensurePaidVeterinarianRegistered(
   vetEmail: string,
   isPaidSubscriber: boolean,
+  preferredFullName?: string,
 ): PaidVeterinarianProfile | null {
   if (typeof window === 'undefined' || !vetEmail) return null;
   const normalized = vetEmail.trim().toLowerCase();
   const current = loadPaidVeterinarians();
   const existing = current.find((v) => v.vetEmail.toLowerCase() === normalized);
+  const cleanPreferred =
+    preferredFullName &&
+    preferredFullName.trim() &&
+    !isEmailDerivedName(preferredFullName, vetEmail)
+      ? preferredFullName.trim()
+      : '';
 
   if (existing) {
-    if (existing.isPaidSubscriber !== isPaidSubscriber) {
+    const shouldUpgradeName =
+      Boolean(cleanPreferred) && isEmailDerivedName(existing.fullName, vetEmail);
+    if (existing.isPaidSubscriber !== isPaidSubscriber || shouldUpgradeName) {
       const updated: PaidVeterinarianProfile = {
         ...existing,
+        fullName: shouldUpgradeName ? cleanPreferred : existing.fullName,
         isPaidSubscriber,
         updatedAt: new Date().toISOString(),
       };
@@ -176,7 +187,7 @@ export function ensurePaidVeterinarianRegistered(
 
   const created: PaidVeterinarianProfile = {
     vetEmail: normalized,
-    fullName: formatVetDisplayNameFromEmail(vetEmail),
+    fullName: cleanPreferred || formatVetDisplayNameFromEmail(vetEmail),
     practiceName: 'Olerai Veterinary Practice',
     professionalTitle: 'Licensed Veterinary Officer',
     specialty: 'Dairy, Beef Cattle & Small Ruminants',

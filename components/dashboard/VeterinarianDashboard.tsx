@@ -79,7 +79,7 @@ import {
   saveStoredVetPatients,
   subscribeVetPatients,
 } from '@/lib/vetPatients';
-import { extractFirstName } from '@/lib/userDisplayName';
+import { extractFirstName, isEmailDerivedName } from '@/lib/userDisplayName';
 
 type VetDashboardSection = 'overview' | 'patients' | 'schedule' | 'booking' | 'intelligence' | 'earnings' | 'reviews' | 'analytics' | 'reports' | 'profile' | 'settings';
 
@@ -91,7 +91,12 @@ type DialogState =
   | { kind: 'publish-booking-slot' }
   | null;
 
-type VetDashboardProps = { email: string; initialFirstName?: string; isPaidActive?: boolean };
+type VetDashboardProps = {
+  email: string;
+  initialFirstName?: string;
+  initialFullName?: string;
+  isPaidActive?: boolean;
+};
 
 const navigation: {
   group: string;
@@ -461,7 +466,12 @@ function createRecordId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export default function VeterinarianDashboard({ email, initialFirstName, isPaidActive = true }: VetDashboardProps) {
+export default function VeterinarianDashboard({
+  email,
+  initialFirstName,
+  initialFullName,
+  isPaidActive = true,
+}: VetDashboardProps) {
   const [activeSection, setActiveSection] = useState<VetDashboardSection>('overview');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -484,14 +494,33 @@ export default function VeterinarianDashboard({ email, initialFirstName, isPaidA
     () => paidVets.find((v) => v.vetEmail.toLowerCase() === email.trim().toLowerCase()) ?? null,
     [paidVets, email],
   );
+  const preferredFullName = useMemo(() => {
+    if (initialFullName?.trim() && !isEmailDerivedName(initialFullName, email)) {
+      return initialFullName.trim();
+    }
+    if (
+      initialFirstName?.trim() &&
+      initialFirstName.trim().toLowerCase() !== 'doctor' &&
+      !isEmailDerivedName(initialFirstName, email)
+    ) {
+      return initialFirstName.trim();
+    }
+    return '';
+  }, [initialFullName, initialFirstName, email]);
+
+  const resolvedDirectoryFullName =
+    myPaidListing?.fullName && !isEmailDerivedName(myPaidListing.fullName, email)
+      ? myPaidListing.fullName
+      : preferredFullName || formatVetDisplayNameFromEmail(email);
+
   const vetFirstName = useMemo(
-    () => extractFirstName([myPaidListing?.fullName, initialFirstName], email, 'Doctor'),
-    [myPaidListing?.fullName, initialFirstName, email],
+    () => extractFirstName([myPaidListing?.fullName, initialFirstName, initialFullName], email, 'Doctor'),
+    [myPaidListing?.fullName, initialFirstName, initialFullName, email],
   );
 
   useEffect(() => {
-    ensurePaidVeterinarianRegistered(email, isPaidActive);
-  }, [email, isPaidActive]);
+    ensurePaidVeterinarianRegistered(email, isPaidActive, preferredFullName);
+  }, [email, isPaidActive, preferredFullName]);
 
   useEffect(() => {
     let active = true;
@@ -1801,7 +1830,7 @@ export default function VeterinarianDashboard({ email, initialFirstName, isPaidA
                     const nextVisible = !(myPaidListing?.isVisible ?? true);
                     upsertPaidVeterinarian({
                       vetEmail: email,
-                      fullName: myPaidListing?.fullName ?? formatVetDisplayNameFromEmail(email),
+                      fullName: resolvedDirectoryFullName,
                       practiceName: myPaidListing?.practiceName ?? 'Olerai Veterinary Practice',
                       professionalTitle: myPaidListing?.professionalTitle ?? 'Licensed Veterinary Officer',
                       specialty: myPaidListing?.specialty ?? 'Dairy, Beef Cattle & Small Ruminants',
@@ -1860,7 +1889,7 @@ export default function VeterinarianDashboard({ email, initialFirstName, isPaidA
                     const parsedFee = Number(fd.get('consultationFee'));
                     upsertPaidVeterinarian({
                       vetEmail: email,
-                      fullName: String(fd.get('fullName') || '').trim() || formatVetDisplayNameFromEmail(email),
+                      fullName: String(fd.get('fullName') || '').trim() || resolvedDirectoryFullName,
                       practiceName: String(fd.get('practiceName') || '').trim() || 'Olerai Veterinary Practice',
                       professionalTitle: 'Licensed Veterinary Officer',
                       specialty: String(fd.get('specialty') || '').trim() || 'Livestock & Dairy Care',
@@ -1883,7 +1912,7 @@ export default function VeterinarianDashboard({ email, initialFirstName, isPaidA
                     </label>
                     <input
                       name="fullName"
-                      defaultValue={myPaidListing?.fullName ?? formatVetDisplayNameFromEmail(email)}
+                      defaultValue={resolvedDirectoryFullName}
                       className="mt-1 w-full rounded-md border border-[#1C3A4A] bg-[#062E40] px-3 py-1.5 text-xs text-white outline-none focus:border-[#22D3EE]"
                     />
                   </div>
@@ -2774,6 +2803,7 @@ export default function VeterinarianDashboard({ email, initialFirstName, isPaidA
   const renderProfile = () => (
     <VetProfileSection
       email={email}
+      initialFullName={preferredFullName}
       isPaidActive={isPaidActive}
       completedConsultsCount={consults.filter((c) => c.status === 'completed').length}
       patientsCount={patients.length}
@@ -3097,7 +3127,7 @@ export default function VeterinarianDashboard({ email, initialFirstName, isPaidA
           {dialog.kind === 'publish-booking-slot' && (
             <VetBookingSlotModal
               vetEmail={email}
-              defaultVetName={myPaidListing?.fullName || formatVetDisplayNameFromEmail(email)}
+              defaultVetName={resolvedDirectoryFullName}
               defaultPracticeName={myPaidListing?.practiceName || 'Olerai Veterinary Practice'}
               defaultLocation={myPaidListing?.county || ''}
               defaultPhone={myPaidListing?.phone || ''}
