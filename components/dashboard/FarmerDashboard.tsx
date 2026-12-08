@@ -26,7 +26,6 @@ import {
   Droplets,
   Egg,
   Eye,
-  Filter,
   Flag,
   Globe,
   Handshake,
@@ -63,11 +62,15 @@ import {
   Wheat,
   Wrench,
   X,
+  ZoomIn,
   type LucideIcon,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { navigateWithSessionReload } from '@/lib/authNavigation';
 import AddAnimalDialog from '@/components/dashboard/AddAnimalDialog';
+import MarketplaceImageLightbox, {
+  type MarketplaceLightboxItem,
+} from '@/components/dashboard/MarketplaceImageLightbox';
 import {
   type Animal,
   AnimalDataError,
@@ -789,6 +792,10 @@ export default function FarmerDashboard({
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [activeOrderReceipt, setActiveOrderReceipt] = useState<OnlineAgroOrder | null>(null);
   const [storeSourceFilter, setStoreSourceFilter] = useState<'all' | 'agro-store' | 'community'>('all');
+  const [marketplaceLightbox, setMarketplaceLightbox] = useState<{
+    items: MarketplaceLightboxItem[];
+    index: number;
+  } | null>(null);
   const [blockedIdentifiers, setBlockedIdentifiers] = useState<string[]>([]);
   const displayName = extractFirstName([profileName, initialFirstName], email, 'Farmer');
   const milkToday = milkRecords
@@ -1838,15 +1845,76 @@ export default function FarmerDashboard({
     const totalVisibleCount = visibleAgroProducts.length + filteredCommunityListings.length;
     const totalAllClustersCount = clusterTallies.reduce((sum, c) => sum + c.totalCount, 0);
 
+    const lightboxItems: MarketplaceLightboxItem[] = [
+      ...visibleAgroProducts.map((product) => {
+        const mappedCategory: ListingCategory =
+          product.category === 'Drugs'
+            ? 'Medicines'
+            : product.category === 'Feed'
+              ? 'Feed'
+              : product.category === 'Supplements'
+                ? 'Supplements'
+                : 'Equipment';
+        const displayShop =
+          product.shopName && product.shopName.trim().toLowerCase() === 'your agro-chemist shop'
+            ? 'Your Agro-Vet Shop'
+            : product.shopName || 'Agro-Vet shop';
+        const phoneHref = product.shopPhone?.trim().replace(/[^+0-9]/g, '');
+        return {
+          id: `agro-${product.id}`,
+          kind: 'agro' as const,
+          title: product.name,
+          category: mappedCategory,
+          imageUrl: product.imageUrl,
+          emoji: product.emoji || '🧪',
+          priceLabel: formatKsh(product.sellPrice),
+          unitLabel: product.packSize || 'unit',
+          sellerName: displayShop,
+          county: product.shopCounty || agroShopPresence?.county || 'Other',
+          stockLabel: product.stock <= 0 ? 'Out of stock' : `${product.stock} in stock`,
+          outOfStock: product.stock <= 0,
+          description:
+            [
+              product.description || product.dosageOrUsage,
+              product.targetSpecies ? `Species: ${product.targetSpecies}` : '',
+              product.withdrawalPeriod ? `Withdrawal: ${product.withdrawalPeriod}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · ') || undefined,
+          phone: product.shopPhone,
+          phoneHref: phoneHref || undefined,
+        };
+      }),
+      ...filteredCommunityListings.map((listing) => ({
+        id: listing.id,
+        kind: 'community' as const,
+        title: listing.title,
+        category: listing.category,
+        imageUrl: listing.attributes?.image_url,
+        priceLabel: formatKsh(listing.priceKsh),
+        unitLabel: listing.negotiable ? 'Negotiable' : 'Fixed price',
+        sellerName: listing.contactName || 'Verified farmer',
+        county: listing.locationCounty,
+        description: listingSummary(listing),
+      })),
+    ];
+
+    const openLightboxAt = (itemId: string) => {
+      const idx = lightboxItems.findIndex((item) => item.id === itemId);
+      if (idx >= 0) {
+        setMarketplaceLightbox({ items: lightboxItems, index: idx });
+      }
+    };
+
     return (
       <>
         <SectionHeading
           eyebrow="FARM / MARKETPLACE & VERIFIED AGRO-VET PRODUCTS"
           title="Marketplace & Online Agro-Vet Store"
-          description="Browse a randomized, image-forward grid of verified Agro-Vet products and farmer listings. Filter by category, county, or search to find what your farm needs."
+          description="Browse verified Agro-Vet supplies and farmer listings. Tap any product photo to zoom in and inspect details."
           action={
-            <div className="flex flex-wrap items-center gap-2.5">
-              <label className="group inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[#22D3EE]/40 bg-gradient-to-r from-[#0D252C] to-[#111D18] py-1 pl-1 pr-4 text-sm font-semibold text-[#67E8F9] shadow-[0_4px_12px_rgba(34,211,238,0.14)] transition-all hover:-translate-y-0.5 hover:border-[#22D3EE]/70">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="group inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#22D3EE]/40 bg-gradient-to-r from-[#0D252C] to-[#111D18] py-1 pl-1 pr-3 text-xs font-semibold text-[#67E8F9] shadow-[0_4px_12px_rgba(34,211,238,0.14)] transition-all hover:-translate-y-0.5 hover:border-[#22D3EE]/70 sm:min-h-10 sm:gap-2 sm:pr-4 sm:text-sm">
                 <input
                   type="file"
                   accept="image/*"
@@ -1859,57 +1927,74 @@ export default function FarmerDashboard({
                     e.target.value = '';
                   }}
                 />
-                <span className="flex size-8 items-center justify-center rounded-full bg-[#22D3EE]/15 ring-1 ring-[#22D3EE]/35 transition-colors group-hover:bg-[#22D3EE]/25">
-                  <Camera className="size-4 text-[#67E8F9]" />
+                <span className="flex size-7 items-center justify-center rounded-full bg-[#22D3EE]/15 ring-1 ring-[#22D3EE]/35 transition-colors group-hover:bg-[#22D3EE]/25 sm:size-8">
+                  <Camera className="size-3.5 text-[#67E8F9] sm:size-4" />
                 </span>
-                📸 Upload Photo to Auto-Detect
+                <span className="sm:hidden">Photo detect</span>
+                <span className="hidden sm:inline">Upload Photo to Auto-Detect</span>
               </label>
               <button
                 type="button"
                 onClick={() => setDialog({ kind: 'post-listing' })}
-                className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-[#F59E0B]/30 bg-gradient-to-r from-[#2A1F0D] to-[#111D18] py-1 pl-1 pr-4 text-sm font-semibold text-[#FCD34D] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_12px_rgba(245,158,11,0.16)] transition-all hover:-translate-y-0.5 hover:border-[#F59E0B]/60 hover:from-[#33270F]"
+                className="group inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#F59E0B]/30 bg-gradient-to-r from-[#2A1F0D] to-[#111D18] py-1 pl-1 pr-3 text-xs font-semibold text-[#FCD34D] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_12px_rgba(245,158,11,0.16)] transition-all hover:-translate-y-0.5 hover:border-[#F59E0B]/60 hover:from-[#33270F] sm:min-h-10 sm:gap-2 sm:pr-4 sm:text-sm"
               >
-                <span className="flex size-8 items-center justify-center rounded-full bg-[#F59E0B]/15 ring-1 ring-[#F59E0B]/30 transition-colors group-hover:bg-[#F59E0B]/25">
-                  <Plus className="size-4" />
+                <span className="flex size-7 items-center justify-center rounded-full bg-[#F59E0B]/15 ring-1 ring-[#F59E0B]/30 transition-colors group-hover:bg-[#F59E0B]/25 sm:size-8">
+                  <Plus className="size-3.5 sm:size-4" />
                 </span>
-                Post a listing
+                Post listing
               </button>
             </div>
           }
         />
 
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {([
-                { id: 'all', label: `All Verified Entries (${countyAndSearchMatchedAgro.length + countyAndSearchMatchedCommunity.length})` },
-                { id: 'agro-store', label: `🧪 Verified Agro-Vet Store (${countyAndSearchMatchedAgro.length})` },
-                { id: 'community', label: `🌾 Farmer Community Listings (${countyAndSearchMatchedCommunity.length})` },
-              ] as const).map((pill) => (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => setStoreSourceFilter(pill.id)}
-                  className={`rounded-md border px-3 py-1.5 text-xs font-bold transition-colors ${
-                    storeSourceFilter === pill.id
-                      ? 'border-[#34D399] bg-[#34D399]/15 text-[#6EE7B7]'
-                      : 'border-[#24372D] bg-[#0B1511] text-[#9AA9A0] hover:text-white'
-                  }`}
-                >
-                  {pill.label}
-                </button>
-              ))}
-            </div>
+        {/* Compact Horizontal-Scroll Source & Category Strips on Mobile */}
+        <div className="mb-2.5 flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mb-3 sm:flex-wrap">
+          {([
+            {
+              id: 'all',
+              shortLabel: `All (${countyAndSearchMatchedAgro.length + countyAndSearchMatchedCommunity.length})`,
+              fullLabel: `All Verified Entries (${countyAndSearchMatchedAgro.length + countyAndSearchMatchedCommunity.length})`,
+            },
+            {
+              id: 'agro-store',
+              shortLabel: `🧪 Agro-Vet (${countyAndSearchMatchedAgro.length})`,
+              fullLabel: `🧪 Verified Agro-Vet Store (${countyAndSearchMatchedAgro.length})`,
+            },
+            {
+              id: 'community',
+              shortLabel: `🌾 Community (${countyAndSearchMatchedCommunity.length})`,
+              fullLabel: `🌾 Farmer Community Listings (${countyAndSearchMatchedCommunity.length})`,
+            },
+          ] as const).map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => setStoreSourceFilter(pill.id)}
+              className={`shrink-0 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-[11px] font-bold transition-colors sm:px-3 sm:text-xs ${
+                storeSourceFilter === pill.id
+                  ? 'border-[#34D399] bg-[#34D399]/15 text-[#6EE7B7]'
+                  : 'border-[#24372D] bg-[#0B1511] text-[#9AA9A0] hover:text-white'
+              }`}
+            >
+              <span className="sm:hidden">{pill.shortLabel}</span>
+              <span className="hidden sm:inline">{pill.fullLabel}</span>
+            </button>
+          ))}
         </div>
 
         {marketError && storeSourceFilter === 'community' && (
-          <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-[#E49B0F]/30 bg-[#E49B0F]/[0.06] p-3 text-xs text-[#F3C96A]">
+          <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 border border-[#E49B0F]/30 bg-[#E49B0F]/[0.06] p-3 text-xs text-[#F3C96A]">
             <span className="inline-flex items-center gap-2"><CircleHelp className="size-4 shrink-0" /> {marketError}</span>
             <button type="button" onClick={() => setMarketLoadAttempt((attempt) => attempt + 1)} className="font-bold underline underline-offset-4">Retry</button>
           </div>
         )}
 
         {/* Systematic Category Cluster Tabs with Live Verified Tallies */}
-        <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Marketplace category clusters">
+        <div
+          className="mb-2.5 flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mb-3 sm:flex-wrap sm:gap-2"
+          role="tablist"
+          aria-label="Marketplace category clusters"
+        >
           {marketTabs.map((tab) => {
             const count =
               tab === 'All'
@@ -1922,7 +2007,7 @@ export default function FarmerDashboard({
                 role="tab"
                 aria-selected={marketFilter === tab}
                 onClick={() => setMarketFilter(tab)}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-[11px] font-semibold transition-colors sm:min-h-9 sm:gap-1.5 sm:px-3 sm:text-xs ${
                   marketFilter === tab
                     ? activeTabClass
                     : 'border-[#24372D] bg-[#111D18] text-[#9AA9A0] hover:text-white'
@@ -1944,34 +2029,35 @@ export default function FarmerDashboard({
           })}
         </div>
 
-        <div className="mb-4 grid gap-3 rounded-lg border border-[#24372D] bg-[#111D18] p-3 sm:grid-cols-[1fr_auto_auto]">
-          <label className="relative block">
+        {/* Compact Search + Side-by-Side Mobile County/Sort Bar */}
+        <div className="mb-3 grid grid-cols-2 gap-2 rounded-lg border border-[#24372D] bg-[#111D18] p-2 sm:grid-cols-[1fr_170px_170px] sm:gap-2.5 sm:p-2.5">
+          <label className="relative col-span-2 block sm:col-span-1">
             <span className="sr-only">Search listings</span>
-            <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#718178]" />
+            <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-[#718178]" />
             <input
               value={marketSearch}
               onChange={(event) => setMarketSearch(event.target.value)}
-              placeholder="Search agro-vet medicines, feeds, supplements, dosage, or community listings…"
-              className="h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] pl-9 pr-3 text-sm text-[#E7EFEA] outline-none focus:border-[#34D399]"
+              placeholder="Search agro-vet medicines, feeds, or listings…"
+              className="h-9 w-full rounded-md border border-[#2A4033] bg-[#0B1511] pl-8 pr-3 text-base text-[#E7EFEA] outline-none focus:border-[#34D399] sm:h-10 sm:pl-9 sm:text-sm"
             />
           </label>
-          <label>
+          <label className="min-w-0">
             <span className="sr-only">Filter by county</span>
             <select
               value={countyFilter}
               onChange={(event) => setCountyFilter(event.target.value)}
-              className="h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm text-[#E7EFEA] outline-none focus:border-[#34D399]"
+              className="h-9 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-2.5 text-xs text-[#E7EFEA] outline-none focus:border-[#34D399] sm:h-10 sm:px-3 sm:text-sm"
             >
               <option>All counties</option>
               {KENYA_COUNTIES.map((county) => <option key={county}>{county}</option>)}
             </select>
           </label>
-          <label>
+          <label className="min-w-0">
             <span className="sr-only">Sort listings</span>
             <select
               value={listingSort}
               onChange={(event) => setListingSort(event.target.value as ListingSort)}
-              className="h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm text-[#E7EFEA] outline-none focus:border-[#34D399]"
+              className="h-9 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-2.5 text-xs text-[#E7EFEA] outline-none focus:border-[#34D399] sm:h-10 sm:px-3 sm:text-sm"
             >
               <option value="random">Random order</option>
               <option value="newest">Newest first</option>
@@ -1981,19 +2067,24 @@ export default function FarmerDashboard({
           </label>
         </div>
 
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#829189]">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#829189] sm:text-xs">
           <span className="min-w-0">
-            {marketLoading ? 'Syncing community listings · ' : ''}Tallied {totalVisibleCount} verified item{totalVisibleCount === 1 ? '' : 's'} across {visibleClusters.length} active cluster{visibleClusters.length === 1 ? '' : 's'} ({visibleAgroProducts.length} Agro-Vet · {filteredCommunityListings.length} Farmer Community)
+            {marketLoading ? 'Syncing · ' : ''}
+            <strong className="font-bold text-[#C4D0C9]">{totalVisibleCount}</strong> verified item{totalVisibleCount === 1 ? '' : 's'} ({visibleAgroProducts.length} Agro-Vet · {filteredCommunityListings.length} Community)
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1"><Filter className="size-3" /> Cluster: {marketFilter}</span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[10px] text-[#6EE7B7] sm:text-xs">
+            <ZoomIn aria-hidden="true" className="size-3.5" />
+            <span>Tap photo to zoom</span>
+          </span>
         </div>
 
         {visibleClusters.length > 0 ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 2xl:grid-cols-5">
             {visibleAgroProducts.map((product) => (
               <AgroStoreProductCard
                 key={`agro-${product.id}`}
                 product={product}
+                onInspect={() => openLightboxAt(`agro-${product.id}`)}
               />
             ))}
             {filteredCommunityListings.map((listing) => (
@@ -2001,6 +2092,7 @@ export default function FarmerDashboard({
                 key={listing.id}
                 listing={listing}
                 onView={() => setDialog({ kind: 'listing-details', listingId: listing.id })}
+                onInspectImage={() => openLightboxAt(listing.id)}
               />
             ))}
           </div>
@@ -3802,6 +3894,19 @@ export default function FarmerDashboard({
           }}
         />
       )}
+      {marketplaceLightbox && (
+        <MarketplaceImageLightbox
+          items={marketplaceLightbox.items}
+          activeIndex={marketplaceLightbox.index}
+          onSelectIndex={(index) =>
+            setMarketplaceLightbox((current) => (current ? { ...current, index } : null))
+          }
+          onClose={() => setMarketplaceLightbox(null)}
+          onViewCommunityListing={(listingId) =>
+            setDialog({ kind: 'listing-details', listingId })
+          }
+        />
+      )}
       {toast && <div role="status" aria-live="polite" className="fixed inset-x-3 bottom-5 z-[100] mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-md border border-[#34D399]/30 bg-[#10231A] px-4 py-3 text-xs font-semibold text-[#E7EFEA] shadow-2xl"><Check className="size-4 shrink-0 text-[#34D399]" /><span className="min-w-0 break-words">{toast}</span></div>}
     </div>
   );
@@ -4415,50 +4520,102 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ListingCard({ listing, onView }: { listing: MarketplaceListing; onView: () => void }) {
+function ListingCard({
+  listing,
+  onView,
+  onInspectImage,
+}: {
+  listing: MarketplaceListing;
+  onView: () => void;
+  onInspectImage: () => void;
+}) {
   const imageUrl = listing.attributes?.image_url;
   return (
-    <article className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[#24372D] bg-[#111D18] transition-colors hover:border-[#34D399]/40">
-      {imageUrl ? (
-        <div className="relative h-40 w-full overflow-hidden border-b border-[#24372D] bg-[#0B1511]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={imageUrl} alt={listing.title} className="size-full object-cover" />
-          <div className="absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-1.5">
-            <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[9px] font-bold backdrop-blur-sm ${listingCategoryTone(listing.category)}`}>
-              {listingCategoryIcon(listing.category)} {listing.category}
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-[#24372D] bg-[#111D18] transition-colors hover:border-[#34D399]/50">
+      <button
+        type="button"
+        onClick={imageUrl ? onInspectImage : onView}
+        aria-label={imageUrl ? `Zoom photo of ${listing.title}` : `View details for ${listing.title}`}
+        className="group/img relative aspect-[4/3] w-full overflow-hidden border-b border-[#24372D] bg-[#0B1511] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#34D399]"
+      >
+        {imageUrl ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={imageUrl}
+              alt={listing.title}
+              className="size-full object-cover transition-transform duration-300 group-hover/img:scale-105"
+            />
+            <span className="pointer-events-none absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/65 px-1.5 py-0.5 text-[9px] font-semibold text-white backdrop-blur-xs">
+              <ZoomIn aria-hidden="true" className="size-2.5 text-[#6EE7B7]" />
+              <span className="hidden sm:inline">Zoom</span>
             </span>
-            <span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-bold backdrop-blur-sm ${listing.negotiable ? 'border-[#F59E0B]/40 bg-[#0B1511]/90 text-[#FCD34D]' : 'border-[#24372D] bg-[#0B1511]/90 text-[#9AA9A0]'}`}>
-              {listing.negotiable ? '🤝 Negotiable' : '🔒 Fixed price'}
-            </span>
+          </>
+        ) : (
+          <div className="flex size-full flex-col items-center justify-center bg-gradient-to-br from-[#10261B] to-[#0B1511] p-2 text-center">
+            <span className="text-2xl opacity-80">{listingCategoryIcon(listing.category)}</span>
+            <span className="mt-1 text-[9px] font-semibold text-[#829189]">{listing.category}</span>
           </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#24372D] bg-gradient-to-br from-[#10261B] to-[#111D18] p-3.5 sm:p-4">
-          <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[9px] font-bold ${listingCategoryTone(listing.category)}`}>
-            {listingCategoryIcon(listing.category)} {listing.category}
-          </span>
-          <span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-bold ${listing.negotiable ? 'border-[#F59E0B]/25 bg-[#F59E0B]/10 text-[#FCD34D]' : 'border-[#24372D] bg-[#0B1511] text-[#718178]'}`}>
-            {listing.negotiable ? 'Negotiable' : 'Fixed price'}
-          </span>
-        </div>
-      )}
+        )}
 
-      <div className="flex flex-1 flex-col p-4">
-        <h2 className="truncate text-sm font-bold text-[#E7EFEA]">{listing.title}</h2>
-        <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#829189]">
-          {listingSummary(listing)}
+        <div className="pointer-events-none absolute inset-x-1.5 top-1.5 flex items-start justify-between gap-1">
+          <span
+            className={`inline-flex max-w-[66%] items-center gap-1 truncate rounded border px-1.5 py-0.5 text-[8px] font-bold backdrop-blur-xs sm:text-[9px] ${listingCategoryTone(listing.category)} bg-[#07150F]/85`}
+          >
+            <span className="truncate">{listing.category}</span>
+          </span>
+          <span
+            className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[8px] font-bold backdrop-blur-xs sm:text-[9px] ${
+              listing.negotiable
+                ? 'border-[#F59E0B]/40 bg-[#0B1511]/90 text-[#FCD34D]'
+                : 'border-[#24372D] bg-[#0B1511]/90 text-[#9AA9A0]'
+            }`}
+          >
+            {listing.negotiable ? 'Neg.' : 'Fixed'}
+          </span>
+        </div>
+      </button>
+
+      <div className="flex flex-1 flex-col p-2 sm:p-2.5">
+        <button
+          type="button"
+          onClick={onView}
+          className="line-clamp-2 min-h-[2rem] text-left text-[11px] font-bold leading-4 text-[#E7EFEA] transition-colors hover:text-[#6EE7B7] sm:text-xs"
+        >
+          {listing.title}
+        </button>
+
+        <p className="mt-0.5 flex items-center gap-1 truncate text-[10px] text-[#9AA9A0]">
+          <MapPin aria-hidden="true" className="size-2.5 shrink-0 text-[#67E8F9]" />
+          <span className="truncate">
+            {listing.locationCounty}
+            {listing.contactName ? ` · ${listing.contactName}` : ''}
+          </span>
         </p>
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[#9AA9A0]">
-          <span className="inline-flex items-center gap-1"><MapPin className="size-3 text-[#67E8F9]" /> {listing.locationCounty}</span>
-          <span>{listing.contactName || 'Verified farmer'}</span>
+        <p className="mt-1.5 truncate font-mono text-xs font-black text-[#6EE7B7] sm:text-sm">
+          {formatKsh(listing.priceKsh)}
+        </p>
+
+        <div className="mt-auto flex items-center gap-1.5 pt-2">
+          <button
+            type="button"
+            onClick={onView}
+            className="flex min-h-8 flex-1 items-center justify-center rounded-md bg-[#34D399] px-2 py-1 text-[10px] font-bold text-[#07150F] transition-colors hover:bg-[#6EE7B7] sm:text-[11px]"
+          >
+            View listing
+          </button>
+          {imageUrl && (
+            <button
+              type="button"
+              onClick={onInspectImage}
+              aria-label={`Zoom image for ${listing.title}`}
+              className="flex size-8 shrink-0 items-center justify-center rounded-md border border-[#2A4033] bg-[#0B1511] text-[#C4D0C9] transition-colors hover:border-[#34D399]/60 hover:text-[#6EE7B7]"
+            >
+              <ZoomIn aria-hidden="true" className="size-3.5" />
+            </button>
+          )}
         </div>
-
-        <p className="mt-4 font-mono text-lg font-bold text-[#6EE7B7]">{formatKsh(listing.priceKsh)}</p>
-
-        <button type="button" onClick={onView} className="mt-4 min-h-9 rounded-md bg-[#34D399] text-[10px] font-bold text-[#07150F] transition-colors hover:bg-[#6EE7B7]">
-          View listing
-        </button>
       </div>
     </article>
   );
@@ -5648,11 +5805,17 @@ function AddMedicineDialog({ animals, defaultAnimalId, onClose, onSaved }: {
 
 function AgroStoreProductCard({
   product,
+  onInspect,
 }: {
   product: AgroStoreProduct;
+  onInspect: () => void;
 }) {
   const outOfStock = product.stock <= 0;
   const phoneHref = product.shopPhone?.trim().replace(/[^+0-9]/g, '');
+  const displayShopName =
+    product.shopName && product.shopName.trim().toLowerCase() === 'your agro-chemist shop'
+      ? 'Your Agro-Vet Shop'
+      : product.shopName || 'Agro-Vet shop';
   const mappedCategory: ListingCategory =
     product.category === 'Drugs'
       ? 'Medicines'
@@ -5663,53 +5826,102 @@ function AgroStoreProductCard({
           : 'Equipment';
 
   return (
-    <article className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-[#2C4739] bg-[#111D18] transition-colors hover:border-[#34D399]/60">
-      <div className="relative flex h-28 items-center justify-center overflow-hidden border-b border-[#24372D] bg-[#0B1511] p-2 sm:h-32">
-          {product.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-[#2C4739] bg-[#111D18] transition-colors hover:border-[#34D399]/60">
+      <button
+        type="button"
+        onClick={onInspect}
+        aria-label={`View larger photo and details for ${product.name}`}
+        className="group/img relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden border-b border-[#24372D] bg-[#0B1511] p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#34D399] sm:p-2.5"
+      >
+        {product.imageUrl ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={product.imageUrl}
               alt={product.name}
-              className="size-full object-contain"
+              className="size-full object-contain transition-transform duration-300 group-hover/img:scale-105"
             />
-          ) : (
-            <div className="flex size-full flex-col items-center justify-center">
-              <span className="text-4xl">{product.emoji || '🧪'}</span>
-              <span className="mt-1 text-[9px] font-semibold text-[#829189]">No product photo</span>
-            </div>
-          )}
-      </div>
-
-      <div className="flex flex-1 flex-col p-2.5">
-        <div className="mb-1 flex items-center justify-between gap-1">
-          <span className={`inline-flex min-w-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[9px] font-bold ${listingCategoryTone(mappedCategory)}`}>
-            {listingCategoryIcon(mappedCategory)} {mappedCategory}
-          </span>
-          <span className="truncate text-[9px] text-[#829189]">{product.shopCounty || 'Other'}</span>
-        </div>
-        <h3 className="line-clamp-2 min-h-8 text-xs font-bold leading-4 text-[#F0F5F2]">{product.name}</h3>
-        <p className="mt-0.5 truncate text-[10px] font-medium text-[#9AA9A0]">{product.shopName || 'Agro-Vet shop'}</p>
-        <p className="mt-1 font-mono text-sm font-black text-[#6EE7B7]">
-          {formatKsh(product.sellPrice)}
-          <span className="ml-1 text-[9px] font-normal text-[#829189]">/ {product.packSize || 'unit'}</span>
-        </p>
-        <p className={`mt-0.5 text-[9px] ${outOfStock ? 'text-[#FDA4AF]' : 'text-[#829189]'}`}>
-          {outOfStock ? 'Out of stock' : `${product.stock} in stock`}
-        </p>
-        {phoneHref ? (
-          <a
-            href={`tel:${phoneHref}`}
-            aria-label={`Call ${product.shopName || 'shop'} at ${product.shopPhone}`}
-            className="mt-2 inline-flex min-h-8 items-center justify-center gap-1 rounded bg-[#34D399] px-2 py-1 text-[10px] font-bold text-[#07150F] hover:bg-[#6EE7B7]"
-          >
-            <Phone aria-hidden="true" className="size-3" />
-            <span className="truncate">Call {product.shopPhone}</span>
-          </a>
+            <span className="pointer-events-none absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold text-white backdrop-blur-xs">
+              <ZoomIn aria-hidden="true" className="size-2.5 text-[#6EE7B7]" />
+              <span className="hidden sm:inline">Zoom</span>
+            </span>
+          </>
         ) : (
-          <span className="mt-2 inline-flex min-h-8 items-center justify-center rounded border border-[#2A4033] px-2 py-1 text-[10px] font-semibold text-[#829189]">
-            Shop phone unavailable
-          </span>
+          <div className="flex size-full flex-col items-center justify-center">
+            <span className="text-3xl sm:text-4xl">{product.emoji || '🧪'}</span>
+            <span className="mt-1 text-[9px] font-semibold text-[#829189]">No photo</span>
+          </div>
         )}
+
+        <div className="pointer-events-none absolute inset-x-1.5 top-1.5 flex items-start justify-between gap-1">
+          <span
+            className={`inline-flex max-w-[66%] items-center gap-1 truncate rounded border px-1.5 py-0.5 text-[8px] font-bold backdrop-blur-xs sm:text-[9px] ${listingCategoryTone(mappedCategory)} bg-[#07150F]/85`}
+          >
+            <span className="truncate">{mappedCategory}</span>
+          </span>
+          <span
+            className={`shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[8px] font-bold backdrop-blur-xs sm:text-[9px] ${
+              outOfStock
+                ? 'border-[#FB7185]/40 bg-[#0B1511]/90 text-[#FDA4AF]'
+                : 'border-[#34D399]/35 bg-[#0B1511]/90 text-[#6EE7B7]'
+            }`}
+          >
+            {outOfStock ? 'Out' : `${product.stock} left`}
+          </span>
+        </div>
+      </button>
+
+      <div className="flex flex-1 flex-col p-2 sm:p-2.5">
+        <button
+          type="button"
+          onClick={onInspect}
+          className="line-clamp-2 min-h-[2rem] text-left text-[11px] font-bold leading-4 text-[#F0F5F2] transition-colors hover:text-[#6EE7B7] sm:text-xs"
+        >
+          {product.name}
+        </button>
+
+        <p className="mt-0.5 truncate text-[10px] text-[#9AA9A0]">
+          {displayShopName} · {product.shopCounty || 'Other'}
+        </p>
+
+        <div className="mt-1.5 flex items-baseline gap-1 overflow-hidden">
+          <span className="shrink-0 font-mono text-xs font-black text-[#6EE7B7] sm:text-sm">
+            {formatKsh(product.sellPrice)}
+          </span>
+          <span className="truncate text-[9px] text-[#829189]">
+            / {product.packSize || 'unit'}
+          </span>
+        </div>
+
+        <div className="mt-auto flex items-center gap-1.5 pt-2">
+          {phoneHref ? (
+            <a
+              href={`tel:${phoneHref}`}
+              aria-label={`Call ${displayShopName} at ${product.shopPhone}`}
+              className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-md bg-[#34D399] px-2 py-1 text-[10px] font-bold text-[#07150F] transition-colors hover:bg-[#6EE7B7] sm:text-[11px]"
+            >
+              <Phone aria-hidden="true" className="size-3 shrink-0" />
+              <span className="truncate sm:hidden">Call shop</span>
+              <span className="hidden truncate sm:inline">Call {product.shopPhone}</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={onInspect}
+              className="inline-flex min-h-8 flex-1 items-center justify-center rounded-md border border-[#2A4033] px-2 py-1 text-[10px] font-semibold text-[#C4D0C9] hover:border-[#34D399]/60"
+            >
+              Details
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onInspect}
+            aria-label={`Inspect and zoom ${product.name}`}
+            className="flex size-8 shrink-0 items-center justify-center rounded-md border border-[#2A4033] bg-[#0B1511] text-[#C4D0C9] transition-colors hover:border-[#34D399]/60 hover:text-[#6EE7B7]"
+          >
+            <ZoomIn aria-hidden="true" className="size-3.5" />
+          </button>
+        </div>
       </div>
     </article>
   );
