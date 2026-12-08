@@ -5,6 +5,8 @@ import { ArrowRight, ArrowRightLeft, Beef, Check, ShieldCheck, ShoppingCart, Ste
 import BrandLogo from '@/components/brand/BrandLogo';
 import MotionRanchBackdrop from '@/components/visuals/MotionRanchBackdrop';
 import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
+import { computeMembershipWindow } from '@/lib/billing';
+import type { DashboardAccess } from '@/lib/dashboardAccess';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 import { getVerifiedClaims } from '@/lib/supabase/session';
@@ -108,11 +110,21 @@ export default async function PortalPage({
   const { claims, error } = await getVerifiedClaims(supabase);
   if (error || !claims) redirect('/login?authError=unauthorized');
 
-  const [params, cookieStore, headerStore] = await Promise.all([
+  const [params, cookieStore, headerStore, accessRes] = await Promise.all([
     searchParams,
     cookies(),
     headers(),
+    supabase.rpc('get_dashboard_access', { p_role: 'farmer' }),
   ]);
+
+  const access =
+    !accessRes.error && accessRes.data && typeof accessRes.data === 'object'
+      ? (accessRes.data as DashboardAccess)
+      : null;
+
+  const { daysRemaining, formattedDate: accessUntilFormatted } = computeMembershipWindow(
+    access?.accessUntil,
+  );
 
   const isAndroidApp = isAndroidAppRequest({
     cookieValue: cookieStore.get(ANDROID_APP_COOKIE)?.value,
@@ -147,6 +159,53 @@ export default async function PortalPage({
           </div>
         </div>
       </header>
+
+      {access && (
+        <div
+          className={`border-b px-4 py-2.5 text-xs ${
+            access.allowed
+              ? 'border-[#004700]/15 bg-[#EAF1E6] text-zinc-800'
+              : 'border-[#E49B0F]/40 bg-[#FFF9EA] text-zinc-900'
+          }`}
+        >
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 sm:px-2 lg:px-4">
+            <p className="leading-relaxed">
+              {access.reason === 'paid' ? (
+                <>
+                  <strong className="text-[#004700]">All-Access Membership Active</strong>
+                  {accessUntilFormatted ? ` · Valid through ${accessUntilFormatted}` : ''}
+                </>
+              ) : access.allowed ? (
+                <>
+                  <strong className="text-[#004700]">7-Day Free Trial Active</strong>
+                  {daysRemaining !== null
+                    ? ` · ${daysRemaining} day${daysRemaining === 1 ? '' : 's'} remaining`
+                    : ''}
+                  {accessUntilFormatted ? ` (ends ${accessUntilFormatted})` : ''}
+                </>
+              ) : isAndroidApp ? (
+                <>
+                  <strong>Your 7-day free trial has ended.</strong> Manage your Olerai Ranchly
+                  membership on our website in your browser to restore workspace access here.
+                </>
+              ) : (
+                <>
+                  <strong>Your 7-day free trial has ended.</strong> Activate your KSh 100/month
+                  all-access membership on the web billing page to continue.
+                </>
+              )}
+            </p>
+            {!isAndroidApp && (
+              <Link
+                href="/billing"
+                className="inline-flex shrink-0 items-center gap-1 font-bold text-[#004700] underline decoration-[#004700]/35 underline-offset-4 hover:decoration-[#004700]"
+              >
+                Manage membership <ArrowRight aria-hidden="true" className="size-3.5" />
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
 
       {accessError && !accessRoleLabel && (
         <div className="border-b border-[#E49B0F]/40 bg-[#FFF9EA] px-4 py-3 text-center text-sm text-zinc-800">
@@ -329,6 +388,12 @@ export default async function PortalPage({
                   Switch freely between Farmer, Veterinarian, and Agro-Vet from one account. Every
                   module and update is included without any extra role charges.
                 </p>
+                <Link
+                  href="/billing"
+                  className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-sm bg-[#E49B0F] px-4 text-xs font-bold uppercase tracking-[0.06em] text-zinc-950 transition-colors hover:bg-[#F3C96A]"
+                >
+                  Open web billing &amp; status <ArrowRight aria-hidden="true" className="size-3.5" />
+                </Link>
               </div>
               <div className="flex flex-col justify-between border border-zinc-200 bg-white p-5 text-xs leading-relaxed text-zinc-600 sm:p-6">
                 <div>

@@ -65,11 +65,15 @@ export const config = {
   matcher: [
     '/login',
     '/portal/:path*',
+    '/billing/:path*',
     '/dashboard/:path*',
     '/api/account/:path*',
+    '/api/billing/:path*',
     '/api/reports/:path*',
     '/auth/:path*',
     '/account/:path*',
     '/account-deletion',
+    '/privacy',
+    '/terms',
   ],
 };

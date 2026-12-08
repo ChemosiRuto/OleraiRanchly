@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: ['/', '/login', '/privacy', '/terms', '/account-deletion'],
-        disallow: ['/dashboard/', '/portal', '/api/', '/account/', '/auth/', '/offline'],
+        disallow: ['/dashboard/', '/portal', '/billing', '/api/', '/account/', '/auth/', '/offline'],
       },
     ],
     sitemap: `${origin}/sitemap.xml`,

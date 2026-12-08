@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { cookies, headers } from 'next/headers';
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import BrandLogo from '@/components/brand/BrandLogo';
+import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
 import { createClient } from '@/lib/supabase/server';
 import AccountDeletionClient from '@/components/account/AccountDeletionClient';
 
@@ -12,7 +14,24 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default async function AccountDeletionPage() {
+export default async function AccountDeletionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ source?: string | string[] }>;
+}) {
+  const [params, cookieStore, headerStore] = await Promise.all([
+    searchParams,
+    cookies(),
+    headers(),
+  ]);
+  const isAndroidApp = isAndroidAppRequest({
+    cookieValue: cookieStore.get(ANDROID_APP_COOKIE)?.value,
+    sourceParam: params.source,
+    requestedWith: headerStore.get('x-requested-with'),
+    referer: headerStore.get('referer'),
+  });
+  const homeHref = isAndroidApp ? '/portal' : '/';
+
   let signedInEmail: string | null = null;
   try {
     const supabase = await createClient();
@@ -28,15 +47,15 @@ export default async function AccountDeletionPage() {
     <main className="min-h-dvh bg-[#0A1410] text-[#E7EFEA]">
       <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[#1F3429] pb-5">
-          <Link href="/" aria-label="Olerai Ranchly home" className="inline-flex items-center">
+          <Link href={homeHref} aria-label="Olerai Ranchly home" className="inline-flex items-center">
             <BrandLogo theme="dark" size={40} compact showTagline />
           </Link>
           <div className="flex flex-wrap items-center gap-3">
             <Link
-              href="/"
+              href={homeHref}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6EE7B7] hover:text-white"
             >
-              <ArrowLeft className="size-3.5" /> Home
+              <ArrowLeft className="size-3.5" /> {isAndroidApp ? 'Back to portal' : 'Home'}
             </Link>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FB7185]/30 bg-[#FB7185]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#FDA4AF]">
               <Trash2 className="size-3.5" /> Account &amp; Data Deletion

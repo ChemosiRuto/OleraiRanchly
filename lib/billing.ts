@@ -36,3 +36,51 @@ export const ALL_ACCESS_PLAN = {
   summary:
     'One flat KSh 100/month plan unlocks Farmer, Veterinarian, and Agro-Vet workspaces with all features and zero additional charges.',
 } as const;
+
+export type PaybillPublicConfig = {
+  paybillNumber: string | null;
+  businessName: string;
+  isLive: boolean;
+};
+
+/**
+ * Generates a deterministic, human-friendly M-Pesa Paybill Account Reference
+ * for an authenticated user (e.g. `OR-C28A31D9`) so manual or Daraja C2B
+ * payments reconcile unambiguously to one Supabase user UUID.
+ */
+export function buildPaybillAccountReference(userId: string): string {
+  const cleanHex = userId.replace(/[^a-fA-F0-9]/g, '').toUpperCase().slice(0, 8);
+  return cleanHex ? `OR-${cleanHex}` : 'OR-MEMBER';
+}
+
+export function getPaybillPublicConfig(): PaybillPublicConfig {
+  const rawPaybill = process.env.NEXT_PUBLIC_MPESA_PAYBILL_NUMBER?.trim() || '';
+  const paybillNumber = /^\d{4,10}$/.test(rawPaybill) ? rawPaybill : null;
+  const businessName =
+    process.env.NEXT_PUBLIC_MPESA_BUSINESS_NAME?.trim() || 'Olerai Ranchly';
+
+  return {
+    paybillNumber,
+    businessName,
+    isLive: Boolean(paybillNumber),
+  };
+}
+
+export function computeMembershipWindow(accessUntil?: string): {
+  daysRemaining: number | null;
+  formattedDate: string | null;
+} {
+  if (!accessUntil) return { daysRemaining: null, formattedDate: null };
+  const target = new Date(accessUntil);
+  if (!Number.isFinite(target.getTime())) {
+    return { daysRemaining: null, formattedDate: null };
+  }
+  const msPerDay = 1000 * 60 * 60 * 24;
+  const daysRemaining = Math.max(0, Math.ceil((target.getTime() - Date.now()) / msPerDay));
+  const formattedDate = target.toLocaleDateString('en-KE', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  return { daysRemaining, formattedDate };
+}

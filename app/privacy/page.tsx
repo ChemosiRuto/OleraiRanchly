@@ -1,27 +1,48 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { cookies, headers } from 'next/headers';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import BrandLogo from '@/components/brand/BrandLogo';
+import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | Olerai Ranchly',
   description: 'How Olerai Ranchly collects, uses, protects, and deletes personal and farm data under the Kenya Data Protection Act (2019) and Google Play User Data Policy.',
 };
 
-export default function PrivacyPolicyPage() {
+export default async function PrivacyPolicyPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ source?: string | string[] }>;
+}) {
+  const [params, cookieStore, headerStore] = await Promise.all([
+    searchParams,
+    cookies(),
+    headers(),
+  ]);
+  const isAndroidApp = isAndroidAppRequest({
+    cookieValue: cookieStore.get(ANDROID_APP_COOKIE)?.value,
+    sourceParam: params.source,
+    requestedWith: headerStore.get('x-requested-with'),
+    referer: headerStore.get('referer'),
+  });
+  const homeHref = isAndroidApp ? '/portal' : '/';
+
   return (
     <main className="min-h-dvh bg-[#0A1410] text-[#E7EFEA]">
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[#1F3429] pb-5">
-          <Link href="/" aria-label="Olerai Ranchly home" className="inline-flex items-center">
+          <Link href={homeHref} aria-label="Olerai Ranchly home" className="inline-flex items-center">
             <BrandLogo theme="dark" size={40} compact showTagline />
           </Link>
           <div className="flex flex-wrap items-center gap-3">
             <Link
-              href="/"
+              href={homeHref}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6EE7B7] hover:text-white"
             >
-              <ArrowLeft className="size-3.5" /> Home
+              <ArrowLeft className="size-3.5" /> {isAndroidApp ? 'Back to portal' : 'Home'}
             </Link>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#34D399]/30 bg-[#34D399]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#6EE7B7]">
               <ShieldCheck className="size-3.5" /> Kenya DPA (2019) &amp; Play Compliant
@@ -74,8 +95,10 @@ export default function PrivacyPolicyPage() {
               Olerai Ranchly uses encrypted HTTPS/TLS in transit and relies on trusted infrastructure processors:
               <strong> Supabase</strong> (authentication, PostgreSQL database with Row-Level Security, and private
               file storage), <strong>Vercel</strong> (application hosting), <strong>Google Play</strong> (Android
-              distribution and digital subscription billing), and <strong>Resend</strong> (optional weekly report
-              emails when enabled). Data may be processed in secure cloud data centers outside Kenya with appropriate
+              app distribution), <strong>Safaricom M-Pesa Paybill</strong> (for web-managed subscriptions paid
+              strictly outside the Android app, where transaction reference codes and payer numbers are retained
+              for statutory KRA accounting), and <strong>Resend</strong> (optional weekly report emails when
+              enabled). Data may be processed in secure cloud data centers outside Kenya with appropriate
               contractual and technical safeguards.
             </p>
           </section>

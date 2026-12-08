@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getPaybillPublicConfig } from '@/lib/billing';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,7 @@ export async function GET() {
   const supabasePublic = Boolean(publicConfig);
   const supabaseAdmin = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
   const emailDelivery = Boolean(process.env.RESEND_API_KEY?.trim());
+  const paybillConfigured = getPaybillPublicConfig().isLive;
   const supabaseProjectRef = extractSupabaseProjectRef(publicConfig?.url);
 
   return NextResponse.json(
@@ -36,6 +38,7 @@ export async function GET() {
       checks: {
         supabasePublic,
         supabaseAdmin,
+        paybillConfigured,
         emailDelivery,
       },
     },
