@@ -15,11 +15,17 @@ function resolveRequestOrigin(request: NextRequest, fallbackOrigin: string): str
   return fallbackOrigin;
 }
 
-function getSafeNextPath(value: string | null, origin: string) {
-  if (!value?.startsWith('/') || value.startsWith('//')) return new URL('/portal#workspaces', origin);
+function getDefaultNextPath(type: EmailOtpType | null): string {
+  if (type === 'recovery') return '/account/update-password';
+  if (type === 'signup' || type === 'email') return '/account/verified';
+  return '/portal#workspaces';
+}
+
+function getSafeNextPath(value: string | null, origin: string, fallbackPath: string) {
+  if (!value?.startsWith('/') || value.startsWith('//')) return new URL(fallbackPath, origin);
 
   const target = new URL(value, origin);
-  return target.origin === origin ? target : new URL('/portal#workspaces', origin);
+  return target.origin === origin ? target : new URL(fallbackPath, origin);
 }
 
 export async function GET(request: NextRequest) {
@@ -28,7 +34,8 @@ export async function GET(request: NextRequest) {
   const code = requestUrl.searchParams.get('code');
   const tokenHash = requestUrl.searchParams.get('token_hash');
   const type = requestUrl.searchParams.get('type') as EmailOtpType | null;
-  const redirectUrl = getSafeNextPath(requestUrl.searchParams.get('next'), publicOrigin);
+  const fallbackNext = getDefaultNextPath(type);
+  const redirectUrl = getSafeNextPath(requestUrl.searchParams.get('next'), publicOrigin, fallbackNext);
   const errorKind =
     type === 'recovery' || redirectUrl.pathname === '/account/update-password'
       ? 'recovery'

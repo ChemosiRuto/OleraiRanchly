@@ -44,7 +44,7 @@ function getInitialBanner(authError?: string): BannerState {
     case 'confirmation':
       return {
         tone: 'error',
-        text: 'That confirmation link is invalid or expired. Sign in or request a new confirmation email below.',
+        text: 'That verification link has expired, was already used, or was opened in a different browser. Try signing in below, or resend a fresh verification email.',
       };
     case 'recovery':
       return {
@@ -81,7 +81,9 @@ export default function LoginCard({
   const [showPassword, setShowPassword] = useState(false);
   const [banner, setBanner] = useState<BannerState>(() => getInitialBanner(authError));
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
+  const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(
+    () => authError === 'confirmation',
+  );
   const [isResendingConfirmation, setIsResendingConfirmation] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
 
@@ -200,7 +202,7 @@ export default function LoginCard({
         type: 'signup',
         email: normalizedEmail,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent('/portal#workspaces')}`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent('/account/verified')}`,
         },
       });
       if (error) {
