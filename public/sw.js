@@ -6,7 +6,7 @@
  * - On navigation failure (offline), serve the cached `/offline` fallback page cleanly.
  */
 
-const CACHE_NAME = 'olerai-ranchly-shell-v4';
+const CACHE_NAME = 'olerai-ranchly-shell-v5';
 const OFFLINE_URL = '/offline';
 const PRECACHE_ASSETS = [
   OFFLINE_URL,

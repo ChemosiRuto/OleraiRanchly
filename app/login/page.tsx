@@ -94,7 +94,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             {roles.map((role) => (
               <span
                 key={role.number}
-                className="inline-flex items-center gap-1.5 rounded-sm border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold tracking-[0.08em] text-emerald-50"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold tracking-[0.08em] text-emerald-50"
               >
                 <role.icon aria-hidden="true" className="size-3 text-[#F3C96A]" />
                 {role.label}

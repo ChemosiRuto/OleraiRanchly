@@ -1,6 +1,7 @@
 'use client';
 
 import { type FormEvent, useId, useRef, useState } from 'react';
+import Image from 'next/image';
 import {
   AlertCircle,
   ArrowRight,
@@ -234,15 +235,30 @@ export default function LoginCard({
     <>
       <section
         aria-labelledby="login-heading"
-        className="w-full max-w-md rounded-md border border-zinc-200 bg-[#FCFBF7] p-5 shadow-[0_20px_70px_rgba(6,61,45,0.08)] sm:p-8"
+        className="w-full max-w-md rounded-2xl border border-zinc-200/90 bg-[#FCFBF7] p-5 shadow-[0_20px_70px_rgba(6,61,45,0.10)] sm:p-8"
       >
-        <p className="mb-2 text-[10px] font-bold tracking-[0.18em] text-[#004700]">
-          MEMBER ACCESS / 02
-        </p>
-        <h1 id="login-heading" className="text-2xl font-bold leading-tight text-zinc-950 sm:text-3xl">
-          Welcome back.
-        </h1>
-        <p className="mt-1.5 text-sm leading-relaxed text-zinc-600">
+        <div className="mb-5 flex items-center gap-3.5">
+          <div className="relative flex size-14 shrink-0 items-center justify-center rounded-full bg-[#063D2D] shadow-[0_8px_22px_rgba(6,61,45,0.28)] ring-2 ring-[#E49B0F]/45 sm:size-16">
+            <Image
+              src="/icons/icon-192.png"
+              alt="Olerai Ranchly"
+              width={64}
+              height={64}
+              priority
+              quality={100}
+              className="size-full rounded-full object-contain"
+            />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold tracking-[0.18em] text-[#004700]">
+              OLERAI RANCHLY · MEMBER ACCESS
+            </p>
+            <h1 id="login-heading" className="mt-0.5 text-2xl font-bold leading-tight text-zinc-950 sm:text-3xl">
+              Welcome back.
+            </h1>
+          </div>
+        </div>
+        <p className="text-sm leading-relaxed text-zinc-600">
           {isAndroidApp
             ? 'Sign in with your Olerai Ranchly account to open your active workspace(s).'
             : 'Sign in to open your Farmer, Veterinarian, and Agro-Vet workspaces.'}
@@ -311,7 +327,7 @@ export default function LoginCard({
                   if (banner?.tone === 'error') setBanner(null);
                 }}
                 required
-                className="h-12 w-full rounded-sm border border-zinc-300 bg-white pl-10 pr-3 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm"
+                className="h-12 w-full rounded-lg border border-zinc-300 bg-white pl-10 pr-3 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm"
                 placeholder="you@example.com"
               />
             </span>
@@ -340,7 +356,7 @@ export default function LoginCard({
                   if (banner?.tone === 'error') setBanner(null);
                 }}
                 required
-                className="h-12 w-full rounded-sm border border-zinc-300 bg-white pl-10 pr-12 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm"
+                className="h-12 w-full rounded-lg border border-zinc-300 bg-white pl-10 pr-12 text-base font-normal text-zinc-950 outline-none transition focus:border-[#004700] focus:ring-2 focus:ring-[#004700]/15 sm:text-sm"
                 placeholder="Enter your password"
               />
               <button
@@ -383,7 +399,7 @@ export default function LoginCard({
           <button
             type="submit"
             disabled={isSubmitting || !isConfigured}
-            className="flex h-12 w-full items-center justify-between rounded-sm bg-[#063D2D] px-4 text-sm font-bold text-white transition-colors hover:bg-[#004700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E49B0F] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-12 w-full items-center justify-between rounded-lg bg-[#063D2D] px-4 text-sm font-bold text-white transition-colors hover:bg-[#004700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E49B0F] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span>{isSubmitting ? 'Signing in...' : 'Log in'}</span>
             <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
