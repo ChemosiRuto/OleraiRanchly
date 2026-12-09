@@ -4,14 +4,23 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, Clock, ShieldCheck } from 'lucide-react';
 import BrandLogo from '@/components/brand/BrandLogo';
-import BillingClient, { type PaymentClaimRecord } from '@/components/billing/BillingClient';
+import BillingClient, {
+  type PaymentClaimRecord,
+  type RoleAccessSummary,
+} from '@/components/billing/BillingClient';
 import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
 import {
-  ALL_ACCESS_PLAN,
+  ALL_DASHBOARD_ROLES,
+  BASE_DASHBOARD_PRICE_KSH,
+  EXTRA_DASHBOARD_PRICE_KSH,
+  ALL_THREE_DASHBOARDS_PRICE_KSH,
   buildPaybillAccountReference,
+  computeMembershipWindow,
+  formatDashboardRoleLabel,
   getPaybillPublicConfig,
+  normalizeDashboardRoles,
 } from '@/lib/billing';
-import type { DashboardAccess } from '@/lib/dashboardAccess';
+import type { DashboardAccess, DashboardRole } from '@/lib/dashboardAccess';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 import { getVerifiedClaims } from '@/lib/supabase/session';
@@ -21,30 +30,17 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Membership & Web Billing | Olerai Ranchly',
   description:
-    'Manage your Olerai Ranchly all-access membership and view payment receipts on the web.',
+    'Choose your Olerai Ranchly workspace plan (KSh 100 base + KSh 50 per additional dashboard, KSh 200 for all 3) and view receipts on the web.',
   robots: {
     index: false,
     follow: false,
   },
 };
 
-function formatDate(iso?: string): string {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleDateString('en-KE', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
-  } catch {
-    return iso;
-  }
-}
-
 export default async function WebBillingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ source?: string | string[] }>;
+  searchParams: Promise<{ source?: string | string[]; add?: string | string[] }>;
 }) {
   const [params, cookieStore, headerStore] = await Promise.all([
     searchParams,
@@ -85,9 +81,9 @@ export default async function WebBillingPage({
               Memberships are not purchased inside this Android app
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-zinc-600">
-              Olerai Ranchly for Android is a companion app for your account. Manage or renew your
-              membership on the Olerai Ranchly website in your browser, and your active account will
-              unlock all three workspaces automatically whenever you sign in here.
+              Olerai Ranchly for Android is a login-only companion app for existing members. Choose
+              or renew your workspace plan on the Olerai Ranchly website in your browser, then sign
+              in here to access your purchased dashboard(s).
             </p>
             <Link
               href="/portal"
@@ -114,13 +110,15 @@ export default async function WebBillingPage({
   const accountReference = buildPaybillAccountReference(userId);
   const paybillConfig = getPaybillPublicConfig();
 
-  const [accessRes, claimsRes] = await Promise.all([
+  const [farmerRes, vetRes, agroRes, claimsRes] = await Promise.all([
     supabase.rpc('get_dashboard_access', { p_role: 'farmer' }),
+    supabase.rpc('get_dashboard_access', { p_role: 'veterinarian' }),
+    supabase.rpc('get_dashboard_access', { p_role: 'agro-chemist' }),
     userId
       ? supabase
           .from('subscription_payment_claims')
           .select(
-            'id, account_reference, paybill_number, mpesa_receipt, payer_phone, amount_ksh, period_days, status, kra_etims_invoice_no, submitted_at, verified_at',
+            'id, account_reference, paybill_number, selected_roles, mpesa_receipt, payer_phone, amount_ksh, period_days, status, kra_etims_invoice_no, submitted_at, verified_at',
           )
           .eq('owner_id', userId)
           .order('submitted_at', { ascending: false })
@@ -128,19 +126,51 @@ export default async function WebBillingPage({
       : Promise.resolve({ data: [] as PaymentClaimRecord[], error: null }),
   ]);
 
-  const access =
-    !accessRes.error && accessRes.data && typeof accessRes.data === 'object'
-      ? (accessRes.data as DashboardAccess)
-      : null;
+  const mapAccess = (role: DashboardRole, res: { data: unknown; error: unknown }): RoleAccessSummary => {
+    const parsed =
+      !res.error && res.data && typeof res.data === 'object' ? (res.data as DashboardAccess) : null;
+    return {
+      role,
+      allowed: Boolean(parsed?.allowed),
+      reason: parsed?.reason ?? 'payment_required',
+      accessUntil: parsed?.accessUntil,
+    };
+  };
+
+  const roleAccess: RoleAccessSummary[] = [
+    mapAccess('farmer', farmerRes),
+    mapAccess('veterinarian', vetRes),
+    mapAccess('agro-chemist', agroRes),
+  ];
+
+  const paidRoles = roleAccess.filter((r) => r.allowed && r.reason === 'paid').map((r) => r.role);
+  const trialRoles = roleAccess.filter((r) => r.allowed && r.reason !== 'paid').map((r) => r.role);
+
+  const requestedAdd = Array.isArray(params.add) ? params.add[0] : params.add;
+  const initialSelectedRoles = normalizeDashboardRoles([
+    ...paidRoles,
+    ...(requestedAdd ? [requestedAdd] : []),
+  ]);
+  const fallbackSelectedRoles: DashboardRole[] =
+    initialSelectedRoles.length > 0 ? initialSelectedRoles : ['farmer'];
+
+  const firstAccessWithDate =
+    roleAccess.find((r) => r.allowed && r.reason === 'paid' && r.accessUntil) ??
+    roleAccess.find((r) => r.allowed && r.accessUntil) ??
+    roleAccess.find((r) => r.accessUntil);
+  const { formattedDate: accessUntilLabel } = computeMembershipWindow(
+    firstAccessWithDate?.accessUntil,
+  );
 
   const initialClaims: PaymentClaimRecord[] =
     !claimsRes.error && Array.isArray(claimsRes.data)
       ? (claimsRes.data as PaymentClaimRecord[])
       : [];
 
-  const isPaid = access?.allowed && access.reason === 'paid';
-  const isTrial = access?.allowed && (access.reason === 'grace' || access.reason === 'free');
-  const accessUntilLabel = formatDate(access?.accessUntil);
+  const activePaidSummary =
+    paidRoles.length === ALL_DASHBOARD_ROLES.length
+      ? 'All 3 Dashboards'
+      : paidRoles.map((r) => formatDashboardRoleLabel(r)).join(' + ');
 
   return (
     <main className="flex min-h-dvh flex-col bg-[#F1F2EB] text-zinc-950">
@@ -166,38 +196,43 @@ export default async function WebBillingPage({
                 OLERAI RANCHLY · WEB MEMBERSHIP PORTAL
               </p>
               <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
-                {isPaid
-                  ? 'Your All-Access Membership is active'
-                  : isTrial
+                {paidRoles.length > 0
+                  ? `Active plan: ${activePaidSummary}`
+                  : trialRoles.length > 0
                     ? 'Your 7-day free trial is active'
-                    : 'Activate your All-Access Membership'}
+                    : 'Choose your Olerai Ranchly workspace plan'}
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-emerald-50/80">
-                Signed in as <strong className="text-white">{email}</strong>. One flat{' '}
-                <strong>KSh {ALL_ACCESS_PLAN.priceKshMonthly}/month</strong> membership unlocks
-                Farmer, Veterinarian, and Agro-Vet workspaces with zero additional charges.
+                Signed in as <strong className="text-white">{email}</strong>. Start with 1 dashboard
+                at <strong>KSh {BASE_DASHBOARD_PRICE_KSH}/month</strong>, add any extra dashboard
+                for <strong>+KSh {EXTRA_DASHBOARD_PRICE_KSH}/month</strong>, or unlock all 3 for{' '}
+                <strong>KSh {ALL_THREE_DASHBOARDS_PRICE_KSH}/month</strong>. Purchased dashboards
+                sync automatically when you log into the Android app.
               </p>
             </div>
 
             <div className="rounded-sm border border-white/20 bg-[#042B20]/80 px-4 py-3 text-xs">
               <div className="flex items-center gap-2 font-bold text-[#F3C96A]">
-                {isPaid ? (
+                {paidRoles.length > 0 ? (
                   <>
-                    <CheckCircle2 aria-hidden="true" className="size-4" /> Paid · Active
+                    <CheckCircle2 aria-hidden="true" className="size-4" /> {paidRoles.length}/3
+                    Dashboards Paid
                   </>
-                ) : isTrial ? (
+                ) : trialRoles.length > 0 ? (
                   <>
                     <Clock aria-hidden="true" className="size-4" /> 7-Day Free Trial
                   </>
                 ) : (
                   <>
-                    <ShieldCheck aria-hidden="true" className="size-4" /> Renewal Needed
+                    <ShieldCheck aria-hidden="true" className="size-4" /> Subscription Required
                   </>
                 )}
               </div>
               {accessUntilLabel && (
                 <p className="mt-1 text-emerald-100/80">
-                  {access?.allowed ? `Valid through ${accessUntilLabel}` : `Ended ${accessUntilLabel}`}
+                  {paidRoles.length > 0 || trialRoles.length > 0
+                    ? `Valid through ${accessUntilLabel}`
+                    : `Ended ${accessUntilLabel}`}
                 </p>
               )}
             </div>
@@ -208,7 +243,8 @@ export default async function WebBillingPage({
           accountReference={accountReference}
           paybillConfig={paybillConfig}
           initialClaims={initialClaims}
-          planPriceKsh={ALL_ACCESS_PLAN.priceKshMonthly}
+          roleAccess={roleAccess}
+          initialSelectedRoles={fallbackSelectedRoles}
         />
 
         <div className="rounded-sm border border-zinc-200 bg-[#FCFBF7] p-4 text-xs leading-relaxed text-zinc-600">

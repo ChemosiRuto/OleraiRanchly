@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
 import {
-  ALL_ACCESS_PLAN,
   buildPaybillAccountReference,
+  calculateMonthlyPlanKsh,
   getPaybillPublicConfig,
+  normalizeDashboardRoles,
 } from '@/lib/billing';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
   const { data, error } = await supabase
     .from('subscription_payment_claims')
     .select(
-      'id, account_reference, paybill_number, mpesa_receipt, payer_phone, amount_ksh, period_days, status, kra_etims_invoice_no, submitted_at, verified_at',
+      'id, account_reference, paybill_number, selected_roles, mpesa_receipt, payer_phone, amount_ksh, period_days, status, kra_etims_invoice_no, submitted_at, verified_at',
     )
     .eq('owner_id', user.id)
     .order('submitted_at', { ascending: false })
@@ -110,6 +111,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid request payload.' }, { status: 400 });
   }
 
+  const rawRoles = Array.isArray(body.selectedRoles)
+    ? body.selectedRoles.map((v) => String(v))
+    : [];
+  const selectedRoles = normalizeDashboardRoles(rawRoles);
+  if (selectedRoles.length === 0) {
+    return NextResponse.json(
+      { error: 'Select at least one dashboard (Farmer, Veterinarian, or Agro-Vet).' },
+      { status: 400 },
+    );
+  }
+
   const mpesaReceipt = String(body.mpesaReceipt ?? '')
     .trim()
     .toUpperCase()
@@ -140,6 +152,7 @@ export async function POST(request: NextRequest) {
   }
 
   const accountReference = buildPaybillAccountReference(user.id);
+  const amountKsh = calculateMonthlyPlanKsh(selectedRoles);
 
   const { data, error } = await supabase
     .from('subscription_payment_claims')
@@ -148,15 +161,16 @@ export async function POST(request: NextRequest) {
       account_reference: accountReference,
       payment_channel: 'mpesa_paybill',
       paybill_number: paybillConfig.paybillNumber,
+      selected_roles: selectedRoles,
       mpesa_receipt: mpesaReceipt,
       payer_phone: payerPhone,
-      amount_ksh: ALL_ACCESS_PLAN.priceKshMonthly,
+      amount_ksh: amountKsh,
       period_days: 30,
       status: 'pending_verification',
       notes,
     })
     .select(
-      'id, account_reference, paybill_number, mpesa_receipt, payer_phone, amount_ksh, period_days, status, kra_etims_invoice_no, submitted_at, verified_at',
+      'id, account_reference, paybill_number, selected_roles, mpesa_receipt, payer_phone, amount_ksh, period_days, status, kra_etims_invoice_no, submitted_at, verified_at',
     )
     .single();
 
@@ -167,11 +181,11 @@ export async function POST(request: NextRequest) {
         { status: 409 },
       );
     }
-    if (error.code === '42P01' || error.code === 'PGRST205') {
+    if (error.code === '42P01' || error.code === 'PGRST205' || error.code === '42703') {
       return NextResponse.json(
         {
           error:
-            'Subscription ledger migration (202612080018_subscription_payment_claims.sql) must be applied in Supabase before recording receipts.',
+            'Apply the latest subscription ledger migration (202612080018_subscription_payment_claims.sql) in Supabase before recording receipts.',
         },
         { status: 503 },
       );

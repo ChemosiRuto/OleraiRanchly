@@ -72,9 +72,9 @@ export default async function TermsOfServicePage({
           <section className="space-y-2">
             <h2 className="text-lg font-bold text-white">2. Workspace Free Trial &amp; Web-Managed Membership</h2>
             <ul className="list-disc space-y-1.5 pl-5">
-              <li><strong>7-Day Free Trial:</strong> New accounts receive a 7-day free trial with full access across Farmer, Veterinarian, and Agro-Vet dashboards. No payment card is collected at signup and there is no automatic charge when day 7 ends.</li>
-              <li><strong>All-Access Membership (KSh 100/month):</strong> A single flat rate of KSh 100/month unlocks all three dashboards (Farmer, Veterinarian, and Agro-Vet) and all features under one account with no additional per-role charges.</li>
-              <li><strong>Separate Web Billing &amp; Companion Android App:</strong> Digital workspace memberships are managed and paid exclusively on Olerai Ranchly&apos;s separate web billing page outside the Android app. The Android app published on Google Play operates strictly as a consumption-only companion app with no in-app digital purchases; active members simply sign in to access their workspaces.</li>
+              <li><strong>7-Day Free Trial:</strong> New accounts created on our website receive a 7-day free trial with full access across Farmer, Veterinarian, and Agro-Vet dashboards. No payment card is collected at signup and there is no automatic charge when day 7 ends.</li>
+              <li><strong>Tiered Workspace Pricing (KSh 100 – KSh 200/month):</strong> Your primary workspace (Farmer, Veterinarian, or Agro-Vet) is KSh 100/month. Each additional workspace added to the same account is +KSh 50/month (KSh 150/month for 2 dashboards; KSh 200/month for all 3 dashboards together).</li>
+              <li><strong>Web-Managed Billing &amp; Login-Only Companion Android App:</strong> Digital workspace memberships are selected, paid, and managed exclusively on the Olerai Ranchly website outside the Android app. The Android app published on Google Play operates strictly as a login-only consumption companion app with no in-app registration or digital purchases; existing members simply sign in to access their active workspace(s).</li>
             </ul>
           </section>
 

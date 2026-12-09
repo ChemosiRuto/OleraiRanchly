@@ -7,11 +7,11 @@ import { Minus, Plus } from 'lucide-react';
 const FAQ_ITEMS = [
   {
     q: 'What is included when I create an account today?',
-    a: 'Every new account starts with a 7-day free trial with full access across Farmer, Veterinarian, and Agro-Vet tools. No payment card is collected at signup, and after day 7 a single flat KSh 100/month membership unlocks all three dashboards and all features with no additional charges.',
+    a: 'Every new account starts with a 7-day free trial across Farmer, Veterinarian, and Agro-Vet tools with no payment card required. After day 7, activate your primary workspace for KSh 100/month, add any extra workspace for +KSh 50/month (KSh 150 for 2 dashboards), or unlock all 3 dashboards together for KSh 200/month on our website.',
   },
   {
     q: 'Can one account switch between Farmer, Veterinarian, and Agro-Vet?',
-    a: 'Yes. Many Kenyan agribusiness owners both rear livestock and operate an agro-vet shop or veterinary practice. One Olerai Ranchly account lets you open and switch between workspaces directly from your sidebar or Member Portal.',
+    a: 'Yes. Many Kenyan agribusiness owners both rear livestock and operate an agro-vet shop or veterinary practice. One Olerai Ranchly account lets you unlock 1, 2, or all 3 workspaces on the web and sign in on the Android app to access every active dashboard automatically.',
   },
   {
     q: 'How do payments work for subscriptions vs. supplies and vet visits?',

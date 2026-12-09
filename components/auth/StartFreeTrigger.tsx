@@ -589,7 +589,7 @@ function SignupDialog({
               <p className="text-[11px] leading-relaxed text-zinc-500">
                 {hidePricingCopy
                   ? 'New accounts start with a 7-day free trial across Farmer, Veterinarian, and Agro-Vet workspaces.'
-                  : 'New accounts start with a 7-day free trial across all three dashboards (KSh 100/month afterward for all features, no additional charges).'}
+                  : 'New accounts start with a 7-day free trial across all three dashboards (then KSh 100/month for 1 workspace + KSh 50 per additional workspace, KSh 200/month for all 3).'}
               </p>
 
               {errorMessage && (

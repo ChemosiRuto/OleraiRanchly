@@ -391,8 +391,10 @@ export default async function AccountVerifiedPage({
               <p>
                 <strong className="text-zinc-950">Transparent trial &amp; pricing:</strong> Enjoy 7
                 full days of unrestricted access across all three dashboards with zero card
-                required. After day 7, continue on one flat <strong>KSh 100/month</strong>{' '}
-                all-access plan with no additional charges.
+                required. After day 7, continue on the web at <strong>KSh 100/month</strong> for 1
+                workspace, <strong>+KSh 50/month</strong> per extra workspace (
+                <strong>KSh 150</strong> for 2 · <strong>KSh 200/month</strong> for all 3) — synced
+                automatically to your Android login.
               </p>
             )}
           </div>

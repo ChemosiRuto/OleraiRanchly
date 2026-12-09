@@ -140,7 +140,7 @@ const WORKSPACES: WorkspaceDefinition[] = [
           statusTone: 'text-[#FCD34D]',
         },
       ],
-      syncNote: 'Included in your 7-day free trial and flat KSh 100/month all-access plan.',
+      syncNote: 'Included in your 7-day free trial · KSh 100/month base (+KSh 50 per extra workspace).',
     },
   },
   {

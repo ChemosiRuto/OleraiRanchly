@@ -9,10 +9,10 @@ This document is the complete operational handbook for publishing **Olerai Ranch
 - **Web & API Hosting:** Next.js 16 App Router (SSR + Route Handlers) deployed on **Vercel** over HTTPS with custom domain (e.g. `https://olerairanchly.com`).
 - **Database, Auth & Storage:** **Supabase** (PostgreSQL + Row Level Security + Supabase Auth + private `animal-photos` Storage bucket).
 - **Android Distribution:** **Google Play Trusted Web Activity (TWA)** built with `@bubblewrap/cli` (`targetSdkVersion` ≥ 35 / Android 15+) with **`enablePlayBilling: false`** (zero `com.android.vending.BILLING` permission).
-- **Automatic Consumption-Only Android App Mode:**
+- **Automatic Login-Only Consumption Android App Mode:**
   - `app/manifest.ts` launches the Android TWA at `/portal?source=android-app`.
   - `proxy.ts` sets the `olerai_app_mode=android` cookie automatically whenever `?source=android-app` or `X-Requested-With: com.olerairanchly.app` is detected.
-  - Inside Android App Mode, `/portal` and `/login` hide marketing/pricing links and display only static, non-clickable membership text (zero checkout buttons, zero external payment links, zero anti-steering risk).
+  - Inside Android App Mode, `/login` is strictly **login-only** (no in-app signup button, no pricing), `/portal` displays only each dashboard's Active/Locked status with neutral non-clickable text, and `/billing` + `/api/billing/paybill-claim` are hard-blocked (zero checkout UI, zero clickable billing links, zero anti-steering risk).
 - **PWA Assets Installed in Repo:**
   - Web App Manifest: `app/manifest.ts` → `/manifest.webmanifest`
   - Service Worker & Offline Fallback: `public/sw.js`, `components/pwa/ServiceWorkerRegister.tsx`, `app/offline/page.tsx`
@@ -25,7 +25,7 @@ This document is the complete operational handbook for publishing **Olerai Ranch
 
 | Flow / Feature | Category | Permitted Rule on Google Play | Status in Codebase |
 |---|---|---|---|
-| **All-Access Membership (KSh 100 / month)** — Farmer + Veterinarian + Agro-Vet, all features, zero extra charges | **Web-Managed Membership (Consumption-Only Companion App)** | **0% Google Play fees** when memberships are sold exclusively on a **separate web page outside the Android app**, and the Android app contains **zero in-app digital checkout** and **zero clickable links/buttons to the web payment page** (static text-only guidance is permitted). | Enforced — `start_url: '/portal?source=android-app'` activates Consumption-Only mode; zero Play Billing SDK; zero clickable payment URLs in app. |
+| **Workspace Memberships (KSh 100 base + KSh 50 per extra dashboard; KSh 150 for 2 · KSh 200/month for all 3)** | **Web-Managed Membership (Login-Only Consumption Companion App — Netflix Model)** | **0% Google Play fees** when accounts & subscriptions are managed exclusively on the **Olerai Ranchly website (`/billing`) outside the Android app**, and the Android app is strictly **login-only** with **zero in-app digital checkout** and **zero clickable links/buttons to the web payment page** (static text-only guidance is permitted). | Enforced — `start_url: '/portal?source=android-app'` activates Login-Only Consumption mode; zero Play Billing SDK; zero in-app signup or payment links; per-role Active/Locked status on `/portal`. |
 | **7-Day Free Trial** | Free Introductory Access | No card collected at signup; no auto-billing after day 7 (`get_dashboard_access` enforces `interval '7 days'` + unified `'all'` role unlock). | Active in migration `202612030017`. |
 | **Agro-Vet Online Storefront** (feeds, minerals, equipment, OTC supplies) | **Physical Goods** | Exempt from Google Play Billing — settles directly between buyer and shop (M-Pesa, Cash on Delivery, Bank Transfer). | Enforced — orders record direct settlement outside app. |
 | **Farmer-to-Farmer Marketplace** (livestock, feed, tools) | **Physical Goods & Off-App Services** | Exempt from Google Play Billing — direct buyer–seller settlement. | Enforced — call/negotiate directly. |
@@ -146,14 +146,10 @@ When prompted by Bubblewrap:
 
 ---
 
-## 6. Connecting Your Separate Web Payment Page Later
+## 6. Connecting Your Web M-Pesa Paybill & Automated Approval
 
-When your payment account (e.g., M-Pesa Paybill/Till via Daraja, Paystack, Pesapal, or card processor) is ready:
-1. Build and host the checkout strictly on your **separate browser web page** (for example `https://pay.<your-domain>` or a dedicated web-only billing page that is **never linked from inside the Android app**).
-2. When a user completes their **KSh 100 / month** payment on that web page, your payment webhook uses `SUPABASE_SERVICE_ROLE_KEY` to upsert one single row in `public.dashboard_entitlements`:
-   - `owner_id`: user's Supabase UUID
-   - `role`: `'all'`
-   - `status`: `'active'`
-   - `platform`: `'web'`
-   - `access_until`: `now() + interval '30 days'`
-3. That single `'all'` row immediately unlocks **Farmer**, **Veterinarian**, and **Agro-Vet** dashboards across both web and the Google Play Android app with **0% Google Play commission**.
+When your Sole Proprietor Safaricom M-Pesa Paybill is approved:
+1. Set `NEXT_PUBLIC_MPESA_PAYBILL_NUMBER` (and `NEXT_PUBLIC_MPESA_BUSINESS_NAME`) in Vercel so the browser-only `/billing` page activates live Paybill instructions & receipt claims (Android App Mode remains strictly blocked with HTTP 403 / static text).
+2. Run migration `supabase/migrations/202612080018_subscription_payment_claims.sql` in Supabase.
+3. When a user pays **KSh 100** (1 workspace), **KSh 150** (2 workspaces), or **KSh 200** (all 3 workspaces) on `/billing`, call `approve_paybill_subscription_claim(claim_id, etims_invoice)` (from Daraja C2B webhook or Supabase SQL Editor).
+4. That RPC records the KRA eTIMS invoice reference and unlocks **ONLY the purchased role(s)** (or `'all'` for KSh 200) in `public.dashboard_entitlements` for 30 days — immediately syncing to the user's Android app login with **0% Google Play commission**.

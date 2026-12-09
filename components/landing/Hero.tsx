@@ -6,8 +6,8 @@ import HeroWorkspaceDock from './HeroWorkspaceDock';
 
 const HERO_SPECS = [
   { value: '7-day trial', label: 'Free full access to all 3 workspaces' },
-  { value: 'KSh 100/mo', label: 'All 3 dashboards — zero extra charges' },
-  { value: '1 account', label: 'Switch Farmer, Vet & Agro-Vet roles' },
+  { value: 'KSh 100–200', label: 'KSh 100 base + KSh 50 per extra role' },
+  { value: '1 account', label: 'Web billing synced to your Android login' },
 ] as const;
 
 export default function Hero() {

@@ -6,17 +6,37 @@ const PRICING_ROWS = [
   {
     plan: '7-Day Free Trial',
     detail:
-      'Full access to Farmer, Veterinarian, and Agro-Vet dashboards with all features unlocked. No payment card required.',
+      'Full access across Farmer, Veterinarian, and Agro-Vet dashboards. No payment card required and no automatic billing.',
     price: 'Free',
     cadence: 'First 7 days',
+    badge: null,
     highlight: false,
   },
   {
-    plan: 'All-Access Membership (All 3 Dashboards)',
+    plan: '1 Workspace (Primary Role)',
     detail:
-      'Complete Farmer + Veterinarian + Agro-Vet access under one account with every feature included and zero additional charges.',
+      'Choose Farmer, Veterinarian, or Agro-Vet with every tool inside that workspace unlocked across web and Android.',
     price: 'KSh 100',
     cadence: 'per month',
+    badge: 'Base plan',
+    highlight: false,
+  },
+  {
+    plan: 'Each Additional Workspace (+1 Role)',
+    detail:
+      'Add a second workspace for +KSh 50/month (KSh 150/month for any 2 dashboards under one account).',
+    price: '+KSh 50',
+    cadence: 'per extra role',
+    badge: 'Add-on',
+    highlight: false,
+  },
+  {
+    plan: 'All 3 Dashboards (Full Suite)',
+    detail:
+      'Farmer + Veterinarian + Agro-Vet combined (KSh 100 base + KSh 50 + KSh 50) under one Olerai Ranchly login.',
+    price: 'KSh 200',
+    cadence: 'per month',
+    badge: 'Complete suite',
     highlight: true,
   },
 ] as const;
@@ -38,25 +58,29 @@ export default function PricingSection() {
             id="pricing-heading"
             className="mt-2.5 text-3xl font-bold tracking-[-0.025em] leading-tight text-zinc-950 sm:text-4xl"
           >
-            Start with a 7-day free trial. One flat price for all three dashboards.
+            Start with a 7-day free trial. Pay only for the workspaces you use.
           </h2>
           <p className="mt-4 text-sm leading-relaxed text-zinc-600 sm:text-base">
             Every new account begins with a <strong>7-day free trial</strong> with no automatic
-            billing when day 7 ends. After your trial, a single <strong>KSh 100/month</strong> plan
-            unlocks all features across Farmer, Veterinarian, and Agro-Vet with no additional
-            charges.
+            billing when day 7 ends. Afterward, activate your first dashboard for{' '}
+            <strong>KSh 100/month</strong>, add any extra dashboard for{' '}
+            <strong>+KSh 50/month</strong>, or unlock all three together for{' '}
+            <strong>KSh 200/month</strong>.
           </p>
 
           <ul className="mt-6 space-y-2.5 text-sm text-zinc-700">
             <li className="flex items-start gap-2.5">
               <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#063D2D]" />
-              <span>All three dashboards included under one account — zero extra per-role fees.</span>
+              <span>
+                <strong>1 role = KSh 100</strong> · <strong>2 roles = KSh 150</strong> ·{' '}
+                <strong>All 3 roles = KSh 200/month</strong>.
+              </span>
             </li>
             <li className="flex items-start gap-2.5">
               <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#063D2D]" />
               <span>
-                Memberships are managed on our separate <strong>web billing page</strong> outside
-                the Android app, with no hidden charges.
+                Sign up and manage your plan on the <strong>Olerai Ranchly website</strong>, then
+                simply log into the Android app to access your purchased dashboard(s).
               </span>
             </li>
             <li className="flex items-start gap-2.5">
@@ -94,16 +118,22 @@ export default function PricingSection() {
               {PRICING_ROWS.map((row) => (
                 <div
                   key={row.plan}
-                  className={`flex flex-col justify-between gap-3 px-4 py-5 sm:flex-row sm:items-center sm:px-6 ${
+                  className={`flex flex-col justify-between gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-6 sm:py-5 ${
                     row.highlight ? 'bg-[#FFF9EA]/90' : ''
                   }`}
                 >
                   <div className="min-w-0 pr-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-base font-bold text-zinc-950">{row.plan}</h3>
-                      {row.highlight && (
-                        <span className="rounded bg-[#063D2D] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#F3C96A]">
-                          All features included
+                      {row.badge && (
+                        <span
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] ${
+                            row.highlight
+                              ? 'bg-[#063D2D] text-[#F3C96A]'
+                              : 'bg-[#EAF1E6] text-[#063D2D]'
+                          }`}
+                        >
+                          {row.badge}
                         </span>
                       )}
                     </div>
@@ -123,9 +153,9 @@ export default function PricingSection() {
           <div className="mt-4 flex items-start gap-2.5 text-xs leading-relaxed text-zinc-600">
             <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#063D2D]" />
             <p>
-              All amounts are shown in Kenyan shillings (KES). One flat KSh 100/month rate covers
-              all three dashboards with zero additional charges; memberships are activated and
-              managed separately on our web billing page.
+              All amounts are shown in Kenyan shillings (KES). Memberships are paid and managed on
+              the Olerai Ranchly website — your Android app automatically unlocks every dashboard
+              active on your account when you log in.
             </p>
           </div>
         </div>

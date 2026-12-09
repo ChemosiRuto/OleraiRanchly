@@ -50,3 +50,11 @@ start-out.txt
 build_err.txt
 *.log
 
+# Android TWA build directory, signing keys, and binaries (never commit keys!)
+/android-twa/
+*.keystore
+*.jks
+*.apk
+*.aab
+
+

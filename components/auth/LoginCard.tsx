@@ -243,7 +243,9 @@ export default function LoginCard({
           Welcome back.
         </h1>
         <p className="mt-1.5 text-sm leading-relaxed text-zinc-600">
-          Sign in to open your Farmer, Veterinarian, and Agro-Vet workspaces.
+          {isAndroidApp
+            ? 'Sign in with your Olerai Ranchly account to open your active workspace(s).'
+            : 'Sign in to open your Farmer, Veterinarian, and Agro-Vet workspaces.'}
         </p>
 
         {banner && (
@@ -394,15 +396,26 @@ export default function LoginCard({
           )}
         </form>
 
-        <p className="mt-6 flex flex-wrap items-center gap-1.5 border-t border-zinc-200 pt-5 text-sm text-zinc-600">
-          <span>New to Ranchly?</span>
-          <StartFreeTrigger
-            hidePricingCopy={isAndroidApp}
-            className="h-auto bg-transparent p-0 text-sm font-bold text-[#004700] underline decoration-[#004700]/35 underline-offset-4 shadow-none hover:bg-transparent hover:decoration-[#004700]"
-          >
-            Create an account
-          </StartFreeTrigger>
-        </p>
+        {isAndroidApp ? (
+          <div className="mt-6 rounded-sm border border-zinc-200 bg-[#F1F2EB] p-3.5 text-xs leading-relaxed text-zinc-600">
+            <p className="font-bold text-zinc-900">Member sign-in only</p>
+            <p className="mt-1">
+              Olerai Ranchly for Android is a companion app for existing members. Create your
+              account and choose your workspace plan on the Olerai Ranchly website in your browser,
+              then sign in here to access your unlocked dashboard(s).
+            </p>
+          </div>
+        ) : (
+          <p className="mt-6 flex flex-wrap items-center gap-1.5 border-t border-zinc-200 pt-5 text-sm text-zinc-600">
+            <span>New to Ranchly?</span>
+            <StartFreeTrigger
+              hidePricingCopy={false}
+              className="h-auto bg-transparent p-0 text-sm font-bold text-[#004700] underline decoration-[#004700]/35 underline-offset-4 shadow-none hover:bg-transparent hover:decoration-[#004700]"
+            >
+              Create an account
+            </StartFreeTrigger>
+          </p>
+        )}
       </section>
 
       {recoveryOpen && (
