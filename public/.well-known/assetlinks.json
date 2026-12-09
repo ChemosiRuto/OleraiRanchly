@@ -5,9 +5,9 @@
     ],
     "target": {
       "namespace": "android_app",
-      "package_name": "com.olerairanchly.app",
+      "package_name": "app.vercel.olerai_ranchly.twa",
       "sha256_cert_fingerprints": [
-        "REPLACE_WITH_GOOGLE_PLAY_APP_SIGNING_SHA256_FINGERPRINT"
+        "BF:2C:81:53:98:36:84:10:75:3E:48:D3:C5:C8:01:35:A5:01:10:3F:34:75:3F:E2:C0:D1:58:5E:61:83:14:BD"
       ]
     }
   }

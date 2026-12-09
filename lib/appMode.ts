@@ -1,6 +1,22 @@
 export const ANDROID_APP_COOKIE = 'olerai_app_mode';
 export const ANDROID_APP_SOURCE = 'android-app';
 export const ANDROID_TWA_PACKAGE = 'com.olerairanchly.app';
+export const ANDROID_TWA_PACKAGES = [
+  'com.olerairanchly.app',
+  'app.vercel.olerai_ranchly.twa',
+] as const;
+
+export function isAndroidTwaPackage(value?: string | null): boolean {
+  if (!value) return false;
+  const normalized = value.trim().toLowerCase();
+  return ANDROID_TWA_PACKAGES.some((pkg) => pkg === normalized);
+}
+
+export function isAndroidTwaReferer(referer?: string | null): boolean {
+  if (!referer) return false;
+  const normalized = referer.trim().toLowerCase();
+  return ANDROID_TWA_PACKAGES.some((pkg) => normalized.startsWith(`android-app://${pkg}`));
+}
 
 /**
  * Detects whether a request originates from the Google Play Android app (TWA).
@@ -23,9 +39,7 @@ export function isAndroidAppRequest({
   if (source === 'web') return false;
   if (source === ANDROID_APP_SOURCE) return true;
   if (cookieValue === 'android') return true;
-  if (requestedWith && requestedWith.toLowerCase() === ANDROID_TWA_PACKAGE) return true;
-  if (referer && referer.toLowerCase().startsWith(`android-app://${ANDROID_TWA_PACKAGE}`)) {
-    return true;
-  }
+  if (isAndroidTwaPackage(requestedWith)) return true;
+  if (isAndroidTwaReferer(referer)) return true;
   return false;
 }

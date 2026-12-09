@@ -3,20 +3,26 @@ import { NextResponse, type NextRequest } from 'next/server';
 import {
   ANDROID_APP_COOKIE,
   ANDROID_APP_SOURCE,
-  ANDROID_TWA_PACKAGE,
+  isAndroidTwaPackage,
+  isAndroidTwaReferer,
 } from './lib/appMode';
 import { getSupabasePublicConfig } from './lib/supabase/config';
 
 function applyAppModeCookie(request: NextRequest, response: NextResponse) {
   const source = request.nextUrl.searchParams.get('source');
-  const requestedWith = request.headers.get('x-requested-with')?.toLowerCase();
+  const requestedWith = request.headers.get('x-requested-with');
+  const referer = request.headers.get('referer');
 
   if (source === 'web') {
     response.cookies.delete(ANDROID_APP_COOKIE);
     return;
   }
 
-  if (source === ANDROID_APP_SOURCE || requestedWith === ANDROID_TWA_PACKAGE) {
+  if (
+    source === ANDROID_APP_SOURCE ||
+    isAndroidTwaPackage(requestedWith) ||
+    isAndroidTwaReferer(referer)
+  ) {
     response.cookies.set(ANDROID_APP_COOKIE, 'android', {
       path: '/',
       sameSite: 'lax',
