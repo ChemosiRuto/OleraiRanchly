@@ -56,7 +56,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     if (supabase) {
       const { claims, error } = await getVerifiedClaims(supabase);
       if (!error && claims) {
-        redirect(safeNext ?? '/portal#workspaces');
+        redirect(safeNext ?? (isAndroidApp ? '/portal' : '/portal#workspaces'));
       }
     }
   }

@@ -3,9 +3,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 import {
   ANDROID_APP_COOKIE,
   ANDROID_APP_SOURCE,
+  LAST_ROLE_COOKIE,
   isAndroidAppUserAgent,
   isAndroidTwaPackage,
   isAndroidTwaReferer,
+  isAppDashboardRole,
 } from './lib/appMode';
 import { getSupabasePublicConfig } from './lib/supabase/config';
 
@@ -14,6 +16,17 @@ function applyAppModeCookie(request: NextRequest, response: NextResponse) {
   const requestedWith = request.headers.get('x-requested-with');
   const referer = request.headers.get('referer');
   const userAgent = request.headers.get('user-agent');
+
+  const dashboardMatch = request.nextUrl.pathname.match(/^\/dashboard\/([^/]+)/);
+  const matchedRole = dashboardMatch?.[1];
+  if (isAppDashboardRole(matchedRole)) {
+    response.cookies.set(LAST_ROLE_COOKIE, matchedRole, {
+      path: '/',
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
 
   if (source === 'web') {
     response.cookies.delete(ANDROID_APP_COOKIE);

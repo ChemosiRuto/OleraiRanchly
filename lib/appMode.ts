@@ -1,4 +1,5 @@
 export const ANDROID_APP_COOKIE = 'olerai_app_mode';
+export const LAST_ROLE_COOKIE = 'olerai_last_role';
 export const ANDROID_APP_SOURCE = 'android-app';
 export const ANDROID_APP_USER_AGENT_TOKEN = 'OleraiRanchlyAndroidApp';
 export const ANDROID_TWA_PACKAGE = 'com.olerairanchly.app';
@@ -6,6 +7,36 @@ export const ANDROID_TWA_PACKAGES = [
   'com.olerairanchly.app',
   'app.vercel.olerai_ranchly.twa',
 ] as const;
+
+export type AppDashboardRole = 'farmer' | 'veterinarian' | 'agro-chemist';
+
+export function isAppDashboardRole(value?: string | null): value is AppDashboardRole {
+  return value === 'farmer' || value === 'veterinarian' || value === 'agro-chemist';
+}
+
+export function dashboardPathForRole(role: AppDashboardRole): string {
+  return `/dashboard/${role}`;
+}
+
+export function resolvePreferredDashboardPath(
+  accessByRole: Partial<
+    Record<AppDashboardRole, { allowed?: boolean; reason?: string } | null>
+  >,
+  preferredRole?: string | null,
+): string | null {
+  if (isAppDashboardRole(preferredRole) && accessByRole[preferredRole]?.allowed) {
+    return dashboardPathForRole(preferredRole);
+  }
+
+  const orderedRoles: AppDashboardRole[] = ['farmer', 'veterinarian', 'agro-chemist'];
+  const paidRole = orderedRoles.find(
+    (role) => accessByRole[role]?.allowed && accessByRole[role]?.reason === 'paid',
+  );
+  if (paidRole) return dashboardPathForRole(paidRole);
+
+  const unlockedRole = orderedRoles.find((role) => accessByRole[role]?.allowed);
+  return unlockedRole ? dashboardPathForRole(unlockedRole) : null;
+}
 
 export function isAndroidTwaPackage(value?: string | null): boolean {
   if (!value) return false;

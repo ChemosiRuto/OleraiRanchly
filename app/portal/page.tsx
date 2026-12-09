@@ -15,7 +15,12 @@ import {
 import PortalSignOutButton from '@/components/auth/PortalSignOutButton';
 import BrandLogo from '@/components/brand/BrandLogo';
 import MotionRanchBackdrop from '@/components/visuals/MotionRanchBackdrop';
-import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
+import {
+  ANDROID_APP_COOKIE,
+  LAST_ROLE_COOKIE,
+  isAndroidAppRequest,
+  resolvePreferredDashboardPath,
+} from '@/lib/appMode';
 import {
   ALL_THREE_DASHBOARDS_PRICE_KSH,
   BASE_DASHBOARD_PRICE_KSH,
@@ -146,20 +151,34 @@ export default async function PortalPage({
     accessRequired?: string | string[];
     accessError?: string | string[];
     source?: string | string[];
+    choose?: string | string[];
   }>;
 }) {
+  const [params, cookieStore, headerStore] = await Promise.all([
+    searchParams,
+    cookies(),
+    headers(),
+  ]);
+
+  const isAndroidApp = isAndroidAppRequest({
+    cookieValue: cookieStore.get(ANDROID_APP_COOKIE)?.value,
+    sourceParam: params.source,
+    requestedWith: headerStore.get('x-requested-with'),
+    referer: headerStore.get('referer'),
+    userAgent: headerStore.get('user-agent'),
+  });
+
   if (!getSupabasePublicConfig()) redirect('/login?authError=configuration');
 
   const supabase = await createClient();
   if (!supabase) redirect('/login?authError=configuration');
 
   const { claims, error } = await getVerifiedClaims(supabase);
-  if (error || !claims) redirect('/login?authError=unauthorized');
+  if (error || !claims) {
+    redirect(isAndroidApp ? '/login' : '/login?authError=unauthorized');
+  }
 
-  const [params, cookieStore, headerStore, farmerRes, vetRes, agroRes] = await Promise.all([
-    searchParams,
-    cookies(),
-    headers(),
+  const [farmerRes, vetRes, agroRes] = await Promise.all([
     supabase.rpc('get_dashboard_access', { p_role: 'farmer' }),
     supabase.rpc('get_dashboard_access', { p_role: 'veterinarian' }),
     supabase.rpc('get_dashboard_access', { p_role: 'agro-chemist' }),
@@ -170,6 +189,26 @@ export default async function PortalPage({
     veterinarian: parseAccess(vetRes),
     'agro-chemist': parseAccess(agroRes),
   };
+
+  const chooseParam = Array.isArray(params.choose) ? params.choose[0] : params.choose;
+  const accessRequired = Array.isArray(params.accessRequired)
+    ? params.accessRequired[0]
+    : params.accessRequired;
+  const accessError = Array.isArray(params.accessError)
+    ? params.accessError[0]
+    : params.accessError;
+
+  // In the native Android app, open straight into the member's active dashboard Overview
+  // unless they explicitly asked to view the workspace chooser or hit an access notice.
+  if (isAndroidApp && chooseParam !== '1' && !accessRequired && !accessError) {
+    const preferredDashboard = resolvePreferredDashboardPath(
+      accessByRole,
+      cookieStore.get(LAST_ROLE_COOKIE)?.value,
+    );
+    if (preferredDashboard) {
+      redirect(preferredDashboard);
+    }
+  }
 
   const roleEntries = (['farmer', 'veterinarian', 'agro-chemist'] as const).map((role) => ({
     role,
@@ -191,20 +230,6 @@ export default async function PortalPage({
     primaryAccess?.accessUntil,
   );
 
-  const isAndroidApp = isAndroidAppRequest({
-    cookieValue: cookieStore.get(ANDROID_APP_COOKIE)?.value,
-    sourceParam: params.source,
-    requestedWith: headerStore.get('x-requested-with'),
-    referer: headerStore.get('referer'),
-    userAgent: headerStore.get('user-agent'),
-  });
-
-  const accessRequired = Array.isArray(params.accessRequired)
-    ? params.accessRequired[0]
-    : params.accessRequired;
-  const accessError = Array.isArray(params.accessError)
-    ? params.accessError[0]
-    : params.accessError;
   const accessRoleLabel =
     accessRequired === 'agro-chemist'
       ? 'Agro-Vet'

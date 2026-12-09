@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import PasswordRecoveryModal from '@/components/auth/PasswordRecoveryModal';
 import StartFreeTrigger from '@/components/auth/StartFreeTrigger';
-import { navigateWithSessionReload } from '@/lib/authNavigation';
+import { replaceWithSessionReload } from '@/lib/authNavigation';
 import { createClient } from '@/lib/supabase/client';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
@@ -82,6 +82,7 @@ export default function LoginCard({
   const [showPassword, setShowPassword] = useState(false);
   const [banner, setBanner] = useState<BannerState>(() => getInitialBanner(authError));
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
   const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(
     () => authError === 'confirmation',
   );
@@ -92,8 +93,7 @@ export default function LoginCard({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const supabase = createClient();
-    if (!supabase) {
+    if (!isConfigured) {
       setBanner({
         tone: 'error',
         text: 'Authentication setup is required before you can sign in.',
@@ -128,25 +128,41 @@ export default function LoginCard({
     setNeedsEmailConfirmation(false);
 
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: normalizedEmail,
-        password,
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: normalizedEmail,
+          password,
+          nextPath,
+        }),
       });
 
-      if (error) {
-        const lower = error.message?.toLowerCase() ?? '';
-        if (lower.includes('email not confirmed')) {
+      const payload = (await response.json().catch(() => null)) as
+        | { ok?: boolean; code?: string; redirectTo?: string; error?: string }
+        | null;
+
+      if (!response.ok || !payload?.ok) {
+        const code = payload?.code ?? '';
+        if (code === 'email_not_confirmed') {
           setNeedsEmailConfirmation(true);
           setBanner({
             tone: 'info',
             text: 'Your email address has not been confirmed yet. Open the confirmation link in your inbox or resend it below.',
           });
-        } else if (error.status === 429 || lower.includes('too many') || lower.includes('rate limit')) {
+        } else if (code === 'rate_limited' || response.status === 429) {
           setBanner({
             tone: 'error',
             text: 'Too many sign-in attempts. Please wait a minute and try again.',
           });
-        } else if (lower.includes('network') || lower.includes('fetch')) {
+        } else if (code === 'configuration' || response.status === 503) {
+          setBanner({
+            tone: 'error',
+            text: 'Authentication service is finishing configuration. Please try again shortly.',
+          });
+        } else if (code === 'network_error' || response.status >= 500) {
           setBanner({
             tone: 'error',
             text: 'We could not reach the sign-in service. Check your internet connection and try again.',
@@ -161,22 +177,25 @@ export default function LoginCard({
         return;
       }
 
-      if (!data.session) {
-        setBanner({
-          tone: 'error',
-          text: 'Sign-in did not establish an active session. Check that browser cookies are enabled and try again.',
-        });
-        setIsSubmitting(false);
-        return;
-      }
+      // Show smooth circular-medallion brand transition overlay while dashboard Overview loads
+      setIsRedirecting(true);
 
-      // Full page navigation guarantees freshly written Supabase SSR cookies are sent
-      // on the next server request across Mobile Safari, Android Chrome, TWA, and desktop.
-      const target =
+      const fallbackTarget =
         nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//')
           ? nextPath
-          : '/portal#workspaces';
-      navigateWithSessionReload(target);
+          : isAndroidApp
+            ? '/portal'
+            : '/portal#workspaces';
+      const destination =
+        typeof payload.redirectTo === 'string' &&
+        payload.redirectTo.startsWith('/') &&
+        !payload.redirectTo.startsWith('//')
+          ? payload.redirectTo
+          : fallbackTarget;
+
+      // Full history-replacing navigation guarantees native HTTP Set-Cookie headers
+      // from /api/auth/login are sent immediately on the next server render.
+      replaceWithSessionReload(destination);
     } catch {
       setBanner({
         tone: 'error',
@@ -433,6 +452,31 @@ export default function LoginCard({
           </p>
         )}
       </section>
+
+      {isRedirecting && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#063D2D] px-6 text-center text-white"
+        >
+          <div className="relative flex size-24 items-center justify-center rounded-full bg-[#04261C] shadow-[0_18px_50px_rgba(0,0,0,0.4)] ring-2 ring-[#E49B0F]/70">
+            <Image
+              src="/icons/icon-192.png"
+              alt="Olerai Ranchly"
+              width={96}
+              height={96}
+              priority
+              quality={100}
+              className="size-full animate-pulse rounded-full object-contain"
+            />
+          </div>
+          <p className="mt-5 text-[11px] font-bold tracking-[0.22em] text-[#F3C96A]">
+            OLERAI RANCHLY
+          </p>
+          <p className="mt-2 text-lg font-semibold text-white">Opening your overview…</p>
+          <p className="mt-1 text-xs text-emerald-100/75">Syncing your active workspace</p>
+        </div>
+      )}
 
       {recoveryOpen && (
         <PasswordRecoveryModal

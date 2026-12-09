@@ -3345,7 +3345,7 @@ export default function FarmerDashboard({
                 <p className="text-sm font-bold text-[#E7EFEA]">Farmer workspace</p>
                 <p className="mt-1 text-xs leading-relaxed text-[#9AA9A0]">Role switching and multi-role billing connect after role configuration.</p>
               </div>
-              <Link href="/portal#workspaces" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-md border border-[#2A4033] px-3 text-xs font-semibold text-[#D3DED7] transition-colors hover:border-[#34D399] hover:text-[#6EE7B7]">Manage roles <ArrowRight className="size-3" /></Link>
+              <Link href="/portal?choose=1#workspaces" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-md border border-[#2A4033] px-3 text-xs font-semibold text-[#D3DED7] transition-colors hover:border-[#34D399] hover:text-[#6EE7B7]">Manage roles <ArrowRight className="size-3" /></Link>
             </Panel>
           </div>
         </form>
