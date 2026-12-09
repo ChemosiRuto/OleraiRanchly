@@ -137,6 +137,7 @@ export default async function AccountVerifiedPage({
     sourceParam: params.source,
     requestedWith: headerStore.get('x-requested-with'),
     referer: headerStore.get('referer'),
+    userAgent: headerStore.get('user-agent'),
   });
 
   const user = userRes.data.user;

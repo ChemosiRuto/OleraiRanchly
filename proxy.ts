@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import {
   ANDROID_APP_COOKIE,
   ANDROID_APP_SOURCE,
+  isAndroidAppUserAgent,
   isAndroidTwaPackage,
   isAndroidTwaReferer,
 } from './lib/appMode';
@@ -12,6 +13,7 @@ function applyAppModeCookie(request: NextRequest, response: NextResponse) {
   const source = request.nextUrl.searchParams.get('source');
   const requestedWith = request.headers.get('x-requested-with');
   const referer = request.headers.get('referer');
+  const userAgent = request.headers.get('user-agent');
 
   if (source === 'web') {
     response.cookies.delete(ANDROID_APP_COOKIE);
@@ -21,7 +23,8 @@ function applyAppModeCookie(request: NextRequest, response: NextResponse) {
   if (
     source === ANDROID_APP_SOURCE ||
     isAndroidTwaPackage(requestedWith) ||
-    isAndroidTwaReferer(referer)
+    isAndroidTwaReferer(referer) ||
+    isAndroidAppUserAgent(userAgent)
   ) {
     response.cookies.set(ANDROID_APP_COOKIE, 'android', {
       path: '/',

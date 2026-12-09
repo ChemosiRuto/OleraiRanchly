@@ -52,6 +52,14 @@ build_err.txt
 
 # Android TWA build directory, signing keys, and binaries (never commit keys!)
 /android-twa/
+/mobile-android/node_modules/
+/mobile-android/android/.gradle/
+/mobile-android/android/.idea/
+/mobile-android/android/build/
+/mobile-android/android/app/build/
+/mobile-android/android/capacitor-cordova-android-plugins/build/
+/mobile-android/android/local.properties
+/mobile-android/android/captures/
 *.keystore
 *.jks
 *.apk

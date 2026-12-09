@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Olerai Ranchly</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: #063D2D;
+      color: #F4F7F5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .wrap { padding: 24px; max-width: 320px; }
+    .badge {
+      width: 88px;
+      height: 88px;
+      border-radius: 9999px;
+      margin: 0 auto 18px;
+      border: 2px solid rgba(228, 155, 15, 0.55);
+      background: #04261C;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .badge img { width: 100%; height: 100%; object-fit: cover; }
+    h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    p { margin-top: 8px; font-size: 13px; color: #B4D3C6; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="badge">
+      <img src="./icon.png" alt="Olerai Ranchly" />
+    </div>
+    <h1>Olerai Ranchly</h1>
+    <p>Connecting to your workspace…</p>
+  </div>
+  <script>
+    window.location.replace('https://olerai-ranchly.vercel.app/portal?source=android-app');
+  </script>
+</body>
+</html>

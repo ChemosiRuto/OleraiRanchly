@@ -43,6 +43,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     sourceParam: source,
     requestedWith: headerStore.get('x-requested-with'),
     referer: headerStore.get('referer'),
+    userAgent: headerStore.get('user-agent'),
   });
 
   const loginError = Array.isArray(authError) ? authError[0] : authError;

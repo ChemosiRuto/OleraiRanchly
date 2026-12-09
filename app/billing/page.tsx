@@ -53,6 +53,7 @@ export default async function WebBillingPage({
     sourceParam: params.source,
     requestedWith: headerStore.get('x-requested-with'),
     referer: headerStore.get('referer'),
+    userAgent: headerStore.get('user-agent'),
   });
 
   // Strict Consumption-Only guard: never render digital subscription checkout inside Android App Mode

@@ -27,6 +27,7 @@ export default async function PrivacyPolicyPage({
     sourceParam: params.source,
     requestedWith: headerStore.get('x-requested-with'),
     referer: headerStore.get('referer'),
+    userAgent: headerStore.get('user-agent'),
   });
   const homeHref = isAndroidApp ? '/portal' : '/';
 

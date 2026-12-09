@@ -1,0 +1,27 @@
+{
+  "appId": "com.olerairanchly.app",
+  "appName": "Olerai Ranchly",
+  "webDir": "www",
+  "server": {
+    "url": "https://olerai-ranchly.vercel.app/portal?source=android-app",
+    "cleartext": false,
+    "androidScheme": "https",
+    "allowNavigation": [
+      "olerai-ranchly.vercel.app",
+      "*.olerai-ranchly.vercel.app",
+      "localhost"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#063D2D",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false,
+    "appendUserAgent": "OleraiRanchlyAndroidApp/1.0"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable"
+    }
+  }
+}

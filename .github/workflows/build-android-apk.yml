@@ -1,0 +1,152 @@
+name: Build Android Full-Screen APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'App version name (e.g. 1.0.0)'
+        required: false
+        default: '1.0.0'
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile-android/**'
+      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build Signed Full-Screen Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: mobile-android/package-lock.json
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Install Capacitor dependencies and sync Android
+        working-directory: mobile-android
+        run: |
+          npm ci
+          npx cap sync android
+
+      - name: Prepare Android signing keystore
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "Using repository release signing keystore (Play Store mode)."
+            printf '%s' "$KEYSTORE_B64" | base64 -d > /tmp/olerai-release.keystore
+            echo "ANDROID_KEYSTORE_PATH=/tmp/olerai-release.keystore" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+            echo "playstore_signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No Play Store keystore secret set — generating a signed test APK keystore."
+            TEST_PASS="olerai-test-build-key"
+            keytool -genkeypair -v \
+              -keystore /tmp/olerai-test.keystore \
+              -storetype PKCS12 \
+              -alias olerai-test \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 3650 \
+              -storepass "$TEST_PASS" \
+              -keypass "$TEST_PASS" \
+              -dname "CN=Olerai Ranchly, OU=Mobile, O=Olerai Ranchly, L=Nairobi, C=KE"
+            echo "ANDROID_KEYSTORE_PATH=/tmp/olerai-test.keystore" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$TEST_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=olerai-test" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$TEST_PASS" >> "$GITHUB_ENV"
+            echo "playstore_signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build signed full-screen APK
+        working-directory: mobile-android/android
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: ${{ inputs.version_name || '1.0.0' }}
+        run: |
+          sed -i 's/\r$//' gradlew
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../../OleraiRanchly-fullscreen.apk
+          ls -lh ../../OleraiRanchly-fullscreen.apk
+
+      - name: Verify APK signature
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose OleraiRanchly-fullscreen.apk
+          else
+            echo "apksigner not found; skipping explicit verify step."
+          fi
+
+      - name: Build Google Play App Bundle (AAB) when production keystore is configured
+        if: steps.signing.outputs.playstore_signed == 'true'
+        working-directory: mobile-android/android
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: ${{ inputs.version_name || '1.0.0' }}
+        run: |
+          ./gradlew bundleRelease --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab ../../OleraiRanchly-playstore.aab
+          ls -lh ../../OleraiRanchly-playstore.aab
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OleraiRanchly-Android-APK
+          path: OleraiRanchly-fullscreen.apk
+          retention-days: 30
+
+      - name: Upload Play Store AAB artifact
+        if: steps.signing.outputs.playstore_signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OleraiRanchly-PlayStore-AAB
+          path: OleraiRanchly-playstore.aab
+          retention-days: 30
+
+      - name: Write download summary
+        run: |
+          {
+            echo "## Olerai Ranchly Full-Screen Android APK Ready"
+            echo ""
+            echo "- **Package ID:** \`com.olerairanchly.app\`"
+            echo "- **Version:** \`${{ inputs.version_name || '1.0.0' }}\` (build \`${{ github.run_number }}\`)"
+            echo "- **Full-Screen Native WebView:** Works on every Android browser/phone with zero URL bar or share button."
+            echo "- **Billing Compliance:** Login-only Consumption Mode (0% Google Play commission, zero Play Billing permissions)."
+            echo ""
+            echo "### How to Install on Your Phone"
+            echo "1. Download **OleraiRanchly-Android-APK** from the **Artifacts** section below and extract \`OleraiRanchly-fullscreen.apk\`."
+            echo "2. Uninstall any previous PWABuilder/test Olerai Ranchly app on your phone."
+            echo "3. Tap \`OleraiRanchly-fullscreen.apk\` on your phone to install."
+          } >> "$GITHUB_STEP_SUMMARY"

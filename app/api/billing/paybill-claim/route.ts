@@ -20,6 +20,7 @@ function blockIfAndroidApp(request: NextRequest): NextResponse | null {
     sourceParam: request.nextUrl.searchParams.get('source'),
     requestedWith: request.headers.get('x-requested-with'),
     referer: request.headers.get('referer'),
+    userAgent: request.headers.get('user-agent'),
   });
 
   if (isAndroid) {

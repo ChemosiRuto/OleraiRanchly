@@ -196,6 +196,7 @@ export default async function PortalPage({
     sourceParam: params.source,
     requestedWith: headerStore.get('x-requested-with'),
     referer: headerStore.get('referer'),
+    userAgent: headerStore.get('user-agent'),
   });
 
   const accessRequired = Array.isArray(params.accessRequired)
