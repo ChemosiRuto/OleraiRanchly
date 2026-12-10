@@ -153,7 +153,9 @@ export function buildLivestockAdvisory({
   weatherCode: number;
 }): LivestockWeatherAdvisory {
   const clampedRh = Math.max(0, Math.min(100, humidity));
-  const rawThi = tempC - (0.55 - 0.0055 * clampedRh) * (tempC - 14.5);
+  // Standard NRC (1971) dairy cattle THI formula (uses Fahrenheit scale where <68 comfortable, 68-71 warm, >=72 heat stress)
+  const tempF = tempC * 1.8 + 32;
+  const rawThi = tempF - (0.55 - 0.0055 * clampedRh) * (tempF - 58);
   const thi = Math.round(rawThi);
 
   let heatStressLevel: LivestockWeatherAdvisory['heatStressLevel'] = 'comfortable';
