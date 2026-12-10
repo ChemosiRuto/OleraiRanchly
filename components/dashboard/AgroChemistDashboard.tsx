@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CloudSun } from 'lucide-react';
 import BrandLogo from '@/components/brand/BrandLogo';
+import LiveWeatherWidget from '@/components/dashboard/LiveWeatherWidget';
+import { useGpsWeather } from '@/hooks/useGpsWeather';
 import { signOutAndRedirect } from '@/lib/authNavigation';
 import {
   AgroChemistDataError,
@@ -752,6 +753,7 @@ function OverviewPage({ products, sales, debts, openPOS, onViewSale, onCollect, 
   products: Product[]; sales: Sale[]; debts: Debt[];
   openPOS: () => void; onViewSale: (s: Sale) => void; onCollect: (d: Debt) => void;
 }) {
+  const gpsWeather = useGpsWeather();
   const todayIso = todayLocal();
   const todaySales = sales.filter(s => s.date === todayIso);
   const todayTotal = todaySales.reduce((a, s) => a + s.total, 0);
@@ -774,20 +776,8 @@ function OverviewPage({ products, sales, debts, openPOS, onViewSale, onCollect, 
     <div className="overview-page">
       <div className="overview-heading">
         <PageHeader name={base.name} greeting={base.greeting} subtitle="Live business overview" />
-        <div className="agro-weather" role="group" aria-label={`Sample local weather forecast for ${base.shopProfile.town || 'your area'}`}>
-          <span className="agro-weather-icon">
-            <CloudSun aria-hidden="true" />
-          </span>
-          <div className="agro-weather-copy">
-            <span className="agro-weather-location">
-              {(base.shopProfile.town.trim() || 'KENYA').toUpperCase()} · FORECAST
-            </span>
-            <span className="agro-weather-condition">Partly cloudy</span>
-          </div>
-          <div className="agro-weather-temperature">
-            <strong>24<span>°C</span></strong>
-            <span>L 18° · H 27°</span>
-          </div>
+        <div className="w-full max-w-full sm:w-auto sm:min-w-[230px] sm:max-w-[300px]">
+          <LiveWeatherWidget weather={gpsWeather} theme="agro" variant="pill" />
         </div>
       </div>
 

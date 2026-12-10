@@ -18,7 +18,6 @@ import {
   Check,
   ChevronDown,
   CircleHelp,
-  CloudSun,
   Clock,
   Coins,
   CreditCard,
@@ -66,7 +65,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { signOutAndRedirect } from '@/lib/authNavigation';
+import { useGpsWeather } from '@/hooks/useGpsWeather';
 import AddAnimalDialog from '@/components/dashboard/AddAnimalDialog';
+import LiveWeatherWidget from '@/components/dashboard/LiveWeatherWidget';
 import MarketplaceImageLightbox, {
   type MarketplaceLightboxItem,
 } from '@/components/dashboard/MarketplaceImageLightbox';
@@ -750,7 +751,8 @@ export default function FarmerDashboard({
   const [profileName, setProfileName] = useState(
     initialFullName?.trim() || initialFirstName?.trim() || extractFirstName([], email, 'Farmer'),
   );
-  const [farmLocation, setFarmLocation] = useState('Kericho County');
+  const [farmLocation, setFarmLocation] = useState('');
+  const gpsWeather = useGpsWeather();
   const [farmName, setFarmName] = useState('Olerai Ranch');
   const [profilePhone, setProfilePhone] = useState('');
   const [primarySpecies, setPrimarySpecies] = useState('Cattle');
@@ -1422,11 +1424,16 @@ export default function FarmerDashboard({
     }
   };
 
-  const weatherLocationLabel = (() => {
-    const clean = farmLocation.trim();
-    if (!clean || /^location not set$/i.test(clean)) return 'Kericho';
-    return clean.replace(/\s+county$/i, '').trim() || 'Kericho';
-  })();
+  const handleSaveGpsAreaToProfile = (areaLabel: string) => {
+    setFarmLocation(areaLabel);
+    setToast(`Farm location set to ${areaLabel}. Save in Profile to keep it stored.`);
+  };
+
+  const overviewLocationLabel =
+    gpsWeather.data?.location.displayLabel ||
+    (farmLocation.trim() && !/^location not set$/i.test(farmLocation.trim())
+      ? farmLocation.trim()
+      : '');
 
   const renderOverview = () => (
     <div className="flex flex-col">
@@ -1434,34 +1441,33 @@ export default function FarmerDashboard({
       <SectionHeading
         eyebrow="FARM OVERVIEW / LIVE HERD DATA"
         title={`Welcome back, ${displayName}.`}
-        description={`${farmLocation} · Your herd at a glance`}
+        description={
+          overviewLocationLabel
+            ? `${overviewLocationLabel} · Your herd at a glance`
+            : 'Your herd at a glance'
+        }
         compactMobile
         prominentMobile
         action={
-          <div className="flex flex-row items-stretch gap-2 max-[374px]:gap-1.5 sm:flex-col sm:items-stretch lg:flex-row lg:items-center">
-            <div role="group" aria-label="Farm weather forecast" className="flex min-h-12 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-[#22D3EE]/20 bg-gradient-to-r from-[#0F2924] via-[#111D18] to-[#102129] px-2 py-1.5 shadow-[0_8px_24px_rgba(34,211,238,0.07)] sm:min-h-14 sm:px-2.5 sm:py-2">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-[#22D3EE]/20 bg-[#22D3EE]/10 text-[#67E8F9] sm:size-9">
-                <CloudSun aria-hidden="true" className="size-4 sm:size-5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[9px] font-bold tracking-[0.08em] text-[#67E8F9]">{weatherLocationLabel.toUpperCase()}<span className="hidden sm:inline"> · SAMPLE FORECAST</span></p>
-                <p className="truncate text-[10px] font-semibold text-[#E7EFEA] sm:text-[11px]">Partly cloudy</p>
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="text-sm font-black tracking-tight text-[#F0F5F2]">24<span className="text-xs text-[#67E8F9]">°C</span></p>
-                <p className="hidden text-[8px] font-semibold text-[#9AA9A0] sm:block">L 18° · H 27°</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleStartAddAnimal}
-              className="inline-flex min-h-11 shrink-0 self-center items-center gap-1.5 rounded-md bg-[#34D399] px-2.5 text-sm font-bold text-[#07150F] transition-colors hover:bg-[#6EE7B7] max-[374px]:min-h-10 max-[374px]:gap-1.5 max-[374px]:px-2 max-[374px]:text-[11px] sm:min-h-10 sm:px-4 sm:text-sm"
-            >
-              <Plus className="size-4 max-[374px]:size-3.5" /> Add animal
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleStartAddAnimal}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-[#34D399] px-3.5 text-sm font-bold text-[#07150F] transition-colors hover:bg-[#6EE7B7] sm:min-h-10 sm:px-4"
+          >
+            <Plus className="size-4" /> Add animal
+          </button>
         }
       />
+      </div>
+
+      <div className="order-2">
+        <LiveWeatherWidget
+          weather={gpsWeather}
+          theme="farmer"
+          variant="card"
+          savedProfileLocation={farmLocation}
+          onSaveAreaToProfile={handleSaveGpsAreaToProfile}
+        />
       </div>
 
       <div className="order-5 md:order-2">
@@ -3645,7 +3651,10 @@ export default function FarmerDashboard({
     if (dialog.kind === 'post-listing') {
       return (
         <PostListingDialog
-          defaultCounty={farmLocation === 'Location not set' ? 'Kericho' : farmLocation}
+          defaultCounty={
+            gpsWeather.data?.location.county.replace(/\s+county$/i, '').trim() ||
+            (farmLocation && farmLocation !== 'Location not set' ? farmLocation : '')
+          }
           initialImageFile={dialog.initialImageFile}
           existingListings={[...myListings, ...marketListings]}
           onClose={close}
@@ -3711,7 +3720,13 @@ export default function FarmerDashboard({
         <header className="sticky top-0 z-30 flex min-h-14 items-center gap-3 border-b border-[#1F3429] bg-[#0D1913]/95 px-3 backdrop-blur sm:min-h-[64px] sm:px-5 lg:px-7">
           <div className={`${mobileSearchOpen ? 'flex' : 'hidden'} relative min-w-0 flex-1 md:flex`}><Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#718178]" /><input value={search} onChange={event => setSearch(event.target.value)} onKeyDown={handleSearchKeyDown} placeholder="Search herd, listings, services…" className="h-10 w-full min-w-0 rounded-md border border-[#24372D] bg-[#111D18] pl-9 pr-3 text-xs text-[#E7EFEA] outline-none placeholder:text-[#718178] focus:border-[#34D399]" /></div>
           <button type="button" aria-label={mobileSearchOpen ? 'Close search' : 'Toggle search'} onClick={() => setMobileSearchOpen(value => !value)} className="flex size-9 shrink-0 items-center justify-center rounded-md border border-[#24372D] text-[#C4D0C9] hover:text-white md:hidden">{mobileSearchOpen ? <X className="size-4" /> : <Search className="size-4" />}</button>
-          <div className="hidden items-center gap-2 rounded-md border border-[#24372D] bg-[#111D18] px-3 py-2 text-[10px] text-[#AAB7AF] sm:flex"><CloudSun className="size-4 text-[#67E8F9]" /><span><strong className="text-[#E7EFEA]">24°C</strong> · {weatherLocationLabel}</span></div>
+          <LiveWeatherWidget
+            weather={gpsWeather}
+            theme="farmer"
+            variant="header"
+            savedProfileLocation={farmLocation}
+            onSaveAreaToProfile={handleSaveGpsAreaToProfile}
+          />
           <div className={`${mobileSearchOpen ? 'hidden md:flex' : 'flex'} ml-auto shrink-0 items-center gap-2`}>
             <button
               type="button"

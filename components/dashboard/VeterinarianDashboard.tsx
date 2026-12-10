@@ -5,14 +5,16 @@ import Link from 'next/link';
 import BrandLogo from '@/components/brand/BrandLogo';
 import {
   Activity, AlertTriangle, ArrowRight, ArrowUpRight, Beaker,
-  Bell, CalendarDays, Check, Clock, CloudSun, Coins, CreditCard,
+  Bell, CalendarDays, Check, Clock, Coins, CreditCard,
   FileText, HeartPulse, LogOut,
   Pill, Plus, Printer, Search,
   Settings, ShieldCheck, Sparkles, Star, Stethoscope, TrendingUp,
   UserRound, X, type LucideIcon,
 } from 'lucide-react';
 import { signOutAndRedirect } from '@/lib/authNavigation';
+import { useGpsWeather } from '@/hooks/useGpsWeather';
 import { useVetMetrics } from '@/hooks/useVetMetrics';
+import LiveWeatherWidget from '@/components/dashboard/LiveWeatherWidget';
 import {
   syncPatientToSupabase,
   deletePatientFromSupabase,
@@ -903,15 +905,12 @@ export default function VeterinarianDashboard({
     fallbackFollowUpsDue: pendingFollowUps,
   });
 
-  const practiceCounty = useMemo(() => {
-    const clean = (myPaidListing?.county ?? '').trim();
-    return clean || 'Bomet County';
-  }, [myPaidListing?.county]);
+  const gpsWeather = useGpsWeather();
 
-  const weatherLocationLabel = useMemo(() => {
-    const stripped = practiceCounty.replace(/\s+county$/i, '').trim();
-    return stripped || 'Bomet';
-  }, [practiceCounty]);
+  const practiceCounty =
+    (myPaidListing?.county ?? '').trim() ||
+    gpsWeather.data?.location.displayLabel ||
+    'Your practice';
 
   const healthyPatientsCount = useMemo(
     () => patients.filter((p) => p.status === 'healthy' || p.status === 'recovered').length,
@@ -967,32 +966,7 @@ export default function VeterinarianDashboard({
             prominentMobile
             action={
               <div className="flex flex-row items-stretch gap-2 max-[374px]:gap-1.5 sm:flex-col sm:items-stretch lg:flex-row lg:items-center">
-                <div
-                  role="group"
-                  aria-label="Practice weather forecast"
-                  className="flex min-h-12 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-[#22D3EE]/20 bg-gradient-to-r from-[#062E40] via-[#062738] to-[#083347] px-2 py-1.5 shadow-[0_8px_24px_rgba(34,211,238,0.07)] sm:min-h-14 sm:px-2.5 sm:py-2"
-                >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-[#22D3EE]/20 bg-[#22D3EE]/10 text-[#67E8F9] sm:size-9">
-                    <CloudSun aria-hidden="true" className="size-4 sm:size-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[9px] font-bold tracking-[0.08em] text-[#67E8F9]">
-                      {weatherLocationLabel.toUpperCase()}
-                      <span className="hidden sm:inline"> · SAMPLE FORECAST</span>
-                    </p>
-                    <p className="truncate text-[10px] font-semibold text-[#F0F7FA] sm:text-[11px]">
-                      Partly cloudy
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-black tracking-tight text-[#F0F7FA]">
-                      24<span className="text-xs text-[#67E8F9]">°C</span>
-                    </p>
-                    <p className="hidden text-[8px] font-semibold text-[#93B3C3] sm:block">
-                      L 18° · H 27°
-                    </p>
-                  </div>
-                </div>
+                <LiveWeatherWidget weather={gpsWeather} theme="vet" variant="pill" />
                 <button
                   type="button"
                   onClick={() => setDialog({ kind: 'add-patient' })}
@@ -2959,12 +2933,7 @@ export default function VeterinarianDashboard({
           >
             {mobileSearchOpen ? <X className="size-4" /> : <Search className="size-4" />}
           </button>
-          <div className="hidden items-center gap-2 rounded-md border border-[#1C3A4A] bg-[#062E40] px-3 py-2 text-[10px] text-[#93B3C3] sm:flex">
-            <CloudSun className="size-4 text-[#67E8F9]" />
-            <span>
-              <strong className="text-[#F0F7FA]">24°C</strong> · {weatherLocationLabel}
-            </span>
-          </div>
+          <LiveWeatherWidget weather={gpsWeather} theme="vet" variant="header" />
           <div className={`${mobileSearchOpen ? 'hidden md:flex' : 'flex'} ml-auto shrink-0 items-center gap-2`}>
             <button
               type="button"
