@@ -1448,26 +1448,32 @@ export default function FarmerDashboard({
         }
         compactMobile
         prominentMobile
-        action={
-          <button
-            type="button"
-            onClick={handleStartAddAnimal}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-[#34D399] px-3.5 text-sm font-bold text-[#07150F] transition-colors hover:bg-[#6EE7B7] sm:min-h-10 sm:px-4"
-          >
-            <Plus className="size-4" /> Add animal
-          </button>
-        }
       />
       </div>
 
-      <div className="order-2">
-        <LiveWeatherWidget
-          weather={gpsWeather}
-          theme="farmer"
-          variant="card"
-          savedProfileLocation={farmLocation}
-          onSaveAreaToProfile={handleSaveGpsAreaToProfile}
-        />
+      <div className="order-2 mb-4 flex items-stretch gap-2 sm:mb-5 sm:gap-2.5">
+        <button
+          type="button"
+          onClick={handleStartAddAnimal}
+          className="flex shrink-0 flex-col items-center justify-center gap-1 rounded-xl bg-[#34D399] px-2.5 py-2 text-center text-[#07150F] shadow-[0_8px_22px_rgba(52,211,153,0.18)] transition-all hover:bg-[#6EE7B7] sm:flex-row sm:gap-2 sm:px-4"
+        >
+          <span className="flex size-6 items-center justify-center rounded-full bg-[#07150F]/12 sm:size-7">
+            <Plus aria-hidden="true" className="size-3.5 sm:size-4" />
+          </span>
+          <span className="whitespace-nowrap text-[11px] font-extrabold leading-tight sm:text-sm">
+            Add animal
+          </span>
+        </button>
+
+        <div className="flex min-w-0 flex-1">
+          <LiveWeatherWidget
+            weather={gpsWeather}
+            theme="farmer"
+            variant="card"
+            savedProfileLocation={farmLocation}
+            onSaveAreaToProfile={handleSaveGpsAreaToProfile}
+          />
+        </div>
       </div>
 
       <div className="order-5 md:order-2">

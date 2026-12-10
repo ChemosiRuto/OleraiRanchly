@@ -517,67 +517,101 @@ export default function LiveWeatherWidget({
   }
 
   if (variant === 'card') {
-    const areaMetaParts = data
-      ? [data.location.subArea, data.location.county, data.location.country].filter(Boolean)
-      : [];
+    const secondaryRegion = data
+      ? [data.location.county, data.location.country]
+          .filter(
+            (part) =>
+              part &&
+              part.toLowerCase().replace(/\s+county$/i, '') !==
+                data.location.areaName.toLowerCase().replace(/\s+county$/i, ''),
+          )
+          .join(', ')
+      : '';
+
+    const thiTone =
+      data?.advisory.heatStressLevel === 'alert'
+        ? 'bg-[#FB7185]/20 text-[#FDA4AF]'
+        : data?.advisory.heatStressLevel === 'watch'
+          ? 'bg-[#E49B0F]/20 text-[#FCD34D]'
+          : 'bg-[#34D399]/18 text-[#6EE7B7]';
 
     return (
       <>
         <section
           aria-label="Live GPS farm weather and area details"
-          className="mb-5 overflow-hidden rounded-2xl border border-[#22D3EE]/25 bg-gradient-to-br from-[#0E2F26] via-[#101F1A] to-[#0E222A] p-3.5 shadow-[0_14px_36px_rgba(6,61,45,0.22)] sm:mb-6 sm:p-4"
+          className="flex w-full min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-[#22D3EE]/25 bg-gradient-to-r from-[#0E2F26] via-[#101F1A] to-[#0E222A] px-2.5 py-2 shadow-[0_10px_28px_rgba(6,61,45,0.22)] sm:px-3.5 sm:py-2"
         >
           {data ? (
             <>
-              {/* Top row: Area Name Details + Live GPS Badge + Refresh */}
-              <div className="flex items-start justify-between gap-2.5">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] ${
-                        data.location.source === 'gps'
-                          ? 'bg-[#34D399]/18 text-[#6EE7B7]'
-                          : 'bg-[#E49B0F]/18 text-[#F3C96A]'
-                      }`}
-                    >
+              {/* Row 1: Weather Icon + Area Details + Live Temp + GPS Refresh */}
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDetailsOpen(true)}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                >
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#22D3EE]/25 bg-[#22D3EE]/12 text-[#67E8F9] sm:size-9">
+                    <WeatherConditionIcon icon={data.current.icon} className="size-4 sm:size-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
                       <span
-                        className={`size-1.5 rounded-full ${
+                        title={
+                          data.location.source === 'gps'
+                            ? `Live GPS (${data.location.coordinatesLabel})`
+                            : 'Approximate area'
+                        }
+                        className={`size-1.5 shrink-0 rounded-full ${
                           data.location.source === 'gps'
                             ? 'animate-pulse bg-[#34D399]'
                             : 'bg-[#E49B0F]'
                         }`}
                       />
-                      {data.location.source === 'gps' ? 'Live GPS' : 'Approx. Area'}
-                    </span>
-                    <span className="truncate font-mono text-[10px] text-[#8DA99D]">
-                      {data.location.coordinatesLabel}
-                    </span>
-                  </div>
-
-                  <div className="mt-1.5 flex items-baseline gap-1.5">
-                    <MapPin
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0 translate-y-0.5 text-[#F3C96A]"
-                    />
-                    <h2 className="truncate text-sm font-bold text-[#F0F5F2] sm:text-base">
-                      {data.location.areaName}
-                    </h2>
-                  </div>
-                  {areaMetaParts.length > 0 && (
-                    <p className="mt-0.5 truncate pl-5 text-[11px] text-[#9BB2A7]">
-                      {areaMetaParts.join(' · ')}
+                      <span className="truncate text-xs font-bold leading-tight text-[#F0F5F2] sm:text-sm">
+                        {data.location.areaName}
+                      </span>
+                      {secondaryRegion && (
+                        <span className="hidden truncate text-[10px] font-medium text-[#9BB2A7] min-[400px]:inline">
+                          · {secondaryRegion}
+                        </span>
+                      )}
+                      <span className="hidden shrink-0 font-mono text-[9px] text-[#7E9B8E] md:inline">
+                        ({data.location.coordinatesLabel})
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[10px] font-medium leading-tight text-[#C7DAD1] sm:text-[11px]">
+                      <span>{data.current.condition}</span>
+                      <span className="text-[#8CA498]">
+                        {' '}
+                        · L {data.current.todayMinC}° H {data.current.todayMaxC}°
+                      </span>
+                      <span className="hidden text-[#8CA498] sm:inline">
+                        {' '}
+                        · Feels {data.current.feelsLikeC}°
+                      </span>
                     </p>
-                  )}
-                </div>
+                  </div>
+                </button>
 
                 <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setDetailsOpen(true)}
+                    className="text-right"
+                    aria-label={`Current temperature ${data.current.tempC} degrees Celsius. Open forecast.`}
+                  >
+                    <span className="text-lg font-black leading-none tracking-tight text-white sm:text-xl">
+                      {data.current.tempC}
+                      <span className="text-xs font-bold text-[#67E8F9]">°C</span>
+                    </span>
+                  </button>
                   <button
                     type="button"
                     disabled={isRefreshing}
                     onClick={refreshGps}
                     aria-label="Refresh GPS location and weather"
-                    title="Refresh GPS position"
-                    className="flex size-8 items-center justify-center rounded-lg border border-white/12 bg-white/[0.06] text-[#67E8F9] transition-colors hover:border-[#34D399]/45 hover:bg-white/10 disabled:opacity-50"
+                    title={`Refresh GPS (${data.location.coordinatesLabel})`}
+                    className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-white/12 bg-white/[0.06] text-[#67E8F9] transition-colors hover:border-[#34D399]/50 hover:bg-white/10 disabled:opacity-50"
                   >
                     {isRefreshing ? (
                       <RefreshCw aria-hidden="true" className="size-3.5 animate-spin" />
@@ -585,110 +619,63 @@ export default function LiveWeatherWidget({
                       <LocateFixed aria-hidden="true" className="size-3.5" />
                     )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setDetailsOpen(true)}
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#22D3EE]/30 bg-[#22D3EE]/10 px-2.5 text-[11px] font-bold text-[#67E8F9] transition-colors hover:bg-[#22D3EE]/20"
-                  >
-                    <span>Forecast</span>
-                    <ChevronRight aria-hidden="true" className="size-3.5" />
-                  </button>
                 </div>
               </div>
 
-              {/* Middle row: Current Temp + Condition + Key Live Metrics */}
-              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setDetailsOpen(true)}
-                  className="flex items-center gap-3 text-left"
-                >
-                  <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-[#22D3EE]/25 bg-[#22D3EE]/12 text-[#67E8F9]">
-                    <WeatherConditionIcon icon={data.current.icon} className="size-6" />
-                  </span>
-                  <div>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-black leading-none tracking-tight text-white sm:text-3xl">
-                        {data.current.tempC}
-                        <span className="text-base font-bold text-[#67E8F9]">°C</span>
-                      </span>
-                      <span className="text-xs font-semibold text-[#E7EFEA]">
-                        {data.current.condition}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-[#9AA9A0]">
-                      Feels {data.current.feelsLikeC}° · Low {data.current.todayMinC}° · High{' '}
-                      {data.current.todayMaxC}°
-                    </p>
-                  </div>
-                </button>
-
-                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                  <div className="rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-center">
-                    <p className="flex items-center justify-center gap-1 text-[9px] font-bold uppercase text-[#67E8F9]">
-                      <Droplets aria-hidden="true" className="size-3" /> Rain
-                    </p>
-                    <p className="mt-0.5 text-xs font-black text-white">
-                      {data.current.rainChance}%
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-center">
-                    <p className="flex items-center justify-center gap-1 text-[9px] font-bold uppercase text-[#6EE7B7]">
-                      <Thermometer aria-hidden="true" className="size-3" /> Humid
-                    </p>
-                    <p className="mt-0.5 text-xs font-black text-white">
-                      {data.current.humidity}%
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-center">
-                    <p className="flex items-center justify-center gap-1 text-[9px] font-bold uppercase text-[#F3C96A]">
-                      <Wind aria-hidden="true" className="size-3" /> Wind
-                    </p>
-                    <p className="mt-0.5 text-xs font-black text-white">
-                      {data.current.windKmh}
-                      <span className="text-[9px] font-semibold text-white/65">km/h</span>
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Bottom strip: Actionable Livestock & Spraying Advisory */}
+              {/* Row 2: Compact Live Telemetry + Dairy THI Advisory + Forecast Sheet Cue */}
               <button
                 type="button"
                 onClick={() => setDetailsOpen(true)}
-                className="mt-3 flex w-full items-center justify-between gap-2.5 rounded-xl border border-[#34D399]/20 bg-[#34D399]/[0.07] px-3 py-2 text-left transition-colors hover:border-[#34D399]/40"
+                className="mt-1.5 flex w-full items-center justify-between gap-1.5 border-t border-white/10 pt-1.5 text-left"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-[#6EE7B7]">
-                    <Sprout aria-hidden="true" className="size-3.5 shrink-0" />
-                    <span>
-                      {data.advisory.heatStressLabel} (THI {data.advisory.thi})
-                    </span>
-                  </p>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-[#D4E3DC]">
-                    {data.advisory.fieldAdvice}
-                  </p>
+                <div className="flex min-w-0 flex-1 items-center gap-2 text-[10px] sm:gap-3">
+                  <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-[#67E8F9]">
+                    <Droplets aria-hidden="true" className="size-3" />
+                    {data.current.rainChance}%
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-[#6EE7B7]">
+                    <Thermometer aria-hidden="true" className="size-3" />
+                    {data.current.humidity}%
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-[#F3C96A]">
+                    <Wind aria-hidden="true" className="size-3" />
+                    {data.current.windKmh}
+                    <span className="hidden min-[380px]:inline">km/h</span>
+                  </span>
+                  <span className="hidden truncate text-[10px] text-[#B7CEC3] lg:inline">
+                    · {data.advisory.fieldAdvice}
+                  </span>
                 </div>
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[#6EE7B7]" />
+
+                <div className="flex shrink-0 items-center gap-1">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none sm:px-2 ${thiTone}`}
+                  >
+                    <Sprout aria-hidden="true" className="size-2.5 shrink-0" />
+                    <span>THI {data.advisory.thi}</span>
+                    <span className="hidden sm:inline">· {data.advisory.heatStressLabel}</span>
+                  </span>
+                  <ChevronRight aria-hidden="true" className="size-3.5 text-[#67E8F9]" />
+                </div>
               </button>
             </>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#22D3EE]/25 bg-[#22D3EE]/12 text-[#67E8F9]">
+            <div className="flex flex-1 items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#22D3EE]/25 bg-[#22D3EE]/12 text-[#67E8F9]">
                   <LocateFixed
                     aria-hidden="true"
-                    className={`size-5 ${status === 'locating' || isRefreshing ? 'animate-spin' : ''}`}
+                    className={`size-4 ${status === 'locating' || isRefreshing ? 'animate-spin' : ''}`}
                   />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#67E8F9]">
-                    {status === 'locating' ? 'Detecting your GPS location…' : 'Live GPS Farm Weather'}
+                  <p className="truncate text-[10px] font-bold uppercase tracking-[0.1em] text-[#67E8F9]">
+                    {status === 'locating' ? 'Locating GPS…' : 'Live GPS Weather'}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#D4E3DC]">
+                  <p className="truncate text-[11px] text-[#D4E3DC]">
                     {status === 'locating'
-                      ? 'Reading your GPS coordinates and local area forecast'
-                      : weather.errorMessage || 'Allow GPS location access to show weather and area details for your farm.'}
+                      ? 'Fetching your area forecast'
+                      : 'Tap to detect your GPS area'}
                   </p>
                 </div>
               </div>
@@ -696,10 +683,10 @@ export default function LiveWeatherWidget({
                 <button
                   type="button"
                   onClick={refreshGps}
-                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#E49B0F] px-3 py-1.5 text-xs font-bold text-[#071913] transition-colors hover:bg-[#F3C96A]"
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-[#E49B0F] px-2.5 text-[11px] font-bold text-[#071913] transition-colors hover:bg-[#F3C96A]"
                 >
-                  <LocateFixed aria-hidden="true" className="size-3.5" />
-                  <span>Detect GPS Location</span>
+                  <LocateFixed aria-hidden="true" className="size-3" />
+                  <span>Detect</span>
                 </button>
               )}
             </div>
