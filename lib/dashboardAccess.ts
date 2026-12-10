@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
+import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 import { getVerifiedClaims } from '@/lib/supabase/session';
+import { resolveDashboardFirstName } from '@/lib/userDisplayNameServer';
 
 export type DashboardRole = 'farmer' | 'veterinarian' | 'agro-chemist';
 
@@ -8,6 +10,13 @@ export type DashboardAccess = {
   allowed: boolean;
   reason: 'paid' | 'grace' | 'free' | 'payment_required' | 'unauthenticated' | 'invalid_role';
   accessUntil?: string;
+};
+
+export type DashboardPageContext = {
+  access: DashboardAccess;
+  email: string;
+  firstName: string;
+  fullName: string;
 };
 
 export async function requireDashboardAccess(role: DashboardRole): Promise<DashboardAccess> {
@@ -24,4 +33,48 @@ export async function requireDashboardAccess(role: DashboardRole): Promise<Dashb
   const access = data as DashboardAccess;
   if (!access.allowed) redirect('/portal?accessRequired=' + role);
   return access;
+}
+
+/**
+ * Loads authenticated claims once, then runs entitlement verification and user
+ * display-name resolution in parallel to eliminate sequential SSR waterfalls.
+ */
+export async function loadDashboardPageContext(role: DashboardRole): Promise<DashboardPageContext> {
+  if (!getSupabasePublicConfig()) redirect('/login?authError=configuration');
+
+  const supabase = await createClient();
+  if (!supabase) redirect('/login?authError=configuration');
+
+  const { claims, error: claimsError } = await getVerifiedClaims(supabase);
+  if (claimsError || !claims) redirect('/login?authError=unauthorized');
+
+  const fallbackEmail =
+    role === 'farmer' ? 'Farmer' : role === 'veterinarian' ? 'Veterinarian' : 'Agro-Vet';
+  const email = typeof claims.email === 'string' && claims.email ? claims.email : fallbackEmail;
+  const userId = typeof claims.sub === 'string' ? claims.sub : null;
+  const userMetadata =
+    claims.user_metadata && typeof claims.user_metadata === 'object'
+      ? (claims.user_metadata as Record<string, unknown>)
+      : null;
+
+  const [accessRes, displayName] = await Promise.all([
+    supabase.rpc('get_dashboard_access', { p_role: role }),
+    resolveDashboardFirstName(supabase, email, role, { userId, userMetadata }),
+  ]);
+
+  if (accessRes.error || !accessRes.data || typeof accessRes.data !== 'object') {
+    redirect('/portal?accessError=entitlement');
+  }
+
+  const access = accessRes.data as DashboardAccess;
+  if (!access.allowed) {
+    redirect('/portal?accessRequired=' + role);
+  }
+
+  return {
+    access,
+    email,
+    firstName: displayName.firstName,
+    fullName: displayName.fullName,
+  };
 }

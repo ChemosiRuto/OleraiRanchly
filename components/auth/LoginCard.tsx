@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Loader2,
   LockKeyhole,
   Mail,
 } from 'lucide-react';
@@ -76,6 +77,7 @@ export default function LoginCard({
   const passwordId = useId();
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -93,6 +95,7 @@ export default function LoginCard({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     if (!isConfigured) {
       setBanner({
         tone: 'error',
@@ -123,15 +126,20 @@ export default function LoginCard({
       return;
     }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
     setBanner(null);
     setNeedsEmailConfirmation(false);
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
 
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
+        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: normalizedEmail,
@@ -139,6 +147,7 @@ export default function LoginCard({
           nextPath,
         }),
       });
+      window.clearTimeout(timeoutId);
 
       const payload = (await response.json().catch(() => null)) as
         | { ok?: boolean; code?: string; redirectTo?: string; error?: string }
@@ -173,6 +182,7 @@ export default function LoginCard({
             text: 'Incorrect email or password. Double-check your details or tap "Forgot password?" to reset access.',
           });
         }
+        submittingRef.current = false;
         setIsSubmitting(false);
         return;
       }
@@ -196,11 +206,16 @@ export default function LoginCard({
       // Full history-replacing navigation guarantees native HTTP Set-Cookie headers
       // from /api/auth/login are sent immediately on the next server render.
       replaceWithSessionReload(destination);
-    } catch {
+    } catch (err) {
+      window.clearTimeout(timeoutId);
+      const isTimeout = err instanceof DOMException && err.name === 'AbortError';
       setBanner({
         tone: 'error',
-        text: 'We could not reach the sign-in service. Check your internet connection and try again.',
+        text: isTimeout
+          ? 'Sign-in timed out on a slow connection. Check your mobile data or Wi-Fi and tap Log in again.'
+          : 'We could not reach the sign-in service. Check your internet connection and try again.',
       });
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -418,9 +433,12 @@ export default function LoginCard({
           <button
             type="submit"
             disabled={isSubmitting || !isConfigured}
-            className="flex h-12 w-full items-center justify-between rounded-lg bg-[#063D2D] px-4 text-sm font-bold text-white transition-colors hover:bg-[#004700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E49B0F] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-12 w-full items-center justify-between rounded-lg bg-[#063D2D] px-4 text-sm font-bold text-white transition-all hover:bg-[#004700] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E49B0F] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span>{isSubmitting ? 'Signing in...' : 'Log in'}</span>
+            <span className="inline-flex items-center gap-2">
+              {isSubmitting && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+              {isSubmitting ? 'Signing in...' : 'Log in'}
+            </span>
             <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
           </button>
 

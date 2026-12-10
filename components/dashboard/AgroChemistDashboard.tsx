@@ -4,8 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { CloudSun } from 'lucide-react';
 import BrandLogo from '@/components/brand/BrandLogo';
-import { createClient } from '@/lib/supabase/client';
-import { navigateWithSessionReload } from '@/lib/authNavigation';
+import { signOutAndRedirect } from '@/lib/authNavigation';
 import {
   AgroChemistDataError,
   DEFAULT_AGRO_SETTINGS,
@@ -5109,9 +5108,7 @@ export default function AgroChemistDashboard({
   }, []);
 
   const handleLogout = async () => {
-    const supabase = createClient();
-    if (supabase) await supabase.auth.signOut().catch(() => {});
-    navigateWithSessionReload('/login?authError=logged_out');
+    await signOutAndRedirect();
   };
 
   const nextReceiptSeq = useCallback((list: Sale[]) => {

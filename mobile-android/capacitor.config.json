@@ -8,8 +8,7 @@
     "androidScheme": "https",
     "allowNavigation": [
       "olerai-ranchly.vercel.app",
-      "*.olerai-ranchly.vercel.app",
-      "localhost"
+      "*.olerai-ranchly.vercel.app"
     ]
   },
   "android": {
@@ -17,6 +16,7 @@
     "allowMixedContent": false,
     "captureInput": true,
     "webContentsDebuggingEnabled": false,
+    "resolveServiceWorkerRequests": false,
     "appendUserAgent": "OleraiRanchlyAndroidApp/1.0"
   },
   "plugins": {

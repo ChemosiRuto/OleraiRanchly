@@ -127,23 +127,30 @@ export async function POST(request: NextRequest) {
 
     if (!safeNext && isAndroidApp) {
       try {
-        const [farmerRes, vetRes, agroRes] = await Promise.all([
+        const rpcLookup = Promise.all([
           supabase.rpc('get_dashboard_access', { p_role: 'farmer' }),
           supabase.rpc('get_dashboard_access', { p_role: 'veterinarian' }),
           supabase.rpc('get_dashboard_access', { p_role: 'agro-chemist' }),
         ]);
+        const softTimeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000));
+        const results = await Promise.race([rpcLookup, softTimeout]);
 
-        const accessByRole: Record<AppDashboardRole, DashboardAccess | null> = {
-          farmer: parseAccess(farmerRes),
-          veterinarian: parseAccess(vetRes),
-          'agro-chemist': parseAccess(agroRes),
-        };
+        if (results) {
+          const [farmerRes, vetRes, agroRes] = results;
+          const accessByRole: Record<AppDashboardRole, DashboardAccess | null> = {
+            farmer: parseAccess(farmerRes),
+            veterinarian: parseAccess(vetRes),
+            'agro-chemist': parseAccess(agroRes),
+          };
 
-        const preferredDashboard = resolvePreferredDashboardPath(
-          accessByRole,
-          request.cookies.get(LAST_ROLE_COOKIE)?.value,
-        );
-        redirectTo = preferredDashboard ?? '/portal';
+          const preferredDashboard = resolvePreferredDashboardPath(
+            accessByRole,
+            request.cookies.get(LAST_ROLE_COOKIE)?.value,
+          );
+          redirectTo = preferredDashboard ?? '/portal';
+        } else {
+          redirectTo = '/portal';
+        }
       } catch {
         redirectTo = '/portal';
       }

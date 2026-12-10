@@ -1,3 +1,5 @@
+import { createClient } from '@/lib/supabase/client';
+
 declare global {
   interface Window {
     OleraiNative?: {
@@ -17,10 +19,6 @@ function flushNativeCookiesIfAvailable(): void {
 /**
  * Performs a full browser navigation to a safe same-origin path after an auth
  * state transition (sign-in, sign-up, password update, or sign-out).
- *
- * Full navigation guarantees freshly written or cleared Supabase SSR cookies
- * are included on the next server render across iOS Safari, Android Chrome,
- * Android Capacitor WebView, and desktop browsers without stale router cache races.
  */
 export function navigateWithSessionReload(path: string): void {
   flushNativeCookiesIfAvailable();
@@ -38,4 +36,33 @@ export function replaceWithSessionReload(path: string): void {
   const safePath = path.startsWith('/') && !path.startsWith('//') ? path : '/portal#workspaces';
   const destination = new URL(safePath, window.location.origin).toString();
   window.location.replace(destination);
+}
+
+/**
+ * Signs out cleanly across both server HTTP cookies (/api/auth/logout) and
+ * browser client storage, flushes native Android WebView cookies, and replaces
+ * history with /login so sign-out never hangs or leaves stale tokens behind.
+ */
+export async function signOutAndRedirect(): Promise<void> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 5000);
+
+  try {
+    const supabase = createClient();
+    await Promise.allSettled([
+      fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: controller.signal,
+      }),
+      supabase ? supabase.auth.signOut({ scope: 'local' }) : Promise.resolve(),
+    ]);
+  } catch {
+    // Proceed cleanly even if the network dropped during sign-out
+  } finally {
+    window.clearTimeout(timeout);
+  }
+
+  replaceWithSessionReload('/login?authError=logged_out');
 }

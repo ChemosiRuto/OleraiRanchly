@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Loader2,
   LockKeyhole,
   Mail,
   MailCheck,
@@ -21,7 +22,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import BrandLogo from '@/components/brand/BrandLogo';
-import { navigateWithSessionReload } from '@/lib/authNavigation';
+import { replaceWithSessionReload } from '@/lib/authNavigation';
 import { createClient } from '@/lib/supabase/client';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
@@ -74,6 +75,7 @@ function SignupDialog({
   const dialogRef = useRef<HTMLDivElement>(null);
   const firstNameInputRef = useRef<HTMLInputElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
 
   const [step, setStep] = useState<'form' | 'verify'>('form');
   const [firstName, setFirstName] = useState('');
@@ -156,6 +158,7 @@ function SignupDialog({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     const cleanFirstName = firstName.trim();
     const cleanLastName = lastName.trim();
     const cleanEmail = email.trim().toLowerCase();
@@ -189,39 +192,50 @@ function SignupDialog({
       return;
     }
 
-    const supabase = createClient();
-    if (!supabase) {
+    if (!isConfigured) {
       setErrorMessage('Authentication setup is required before you can create an account.');
       return;
     }
 
-    const fullName = `${cleanFirstName} ${cleanLastName}`;
+    submittingRef.current = true;
     setIsSubmitting(true);
     setErrorMessage('');
     setResendStatus('');
 
-    try {
-      const emailRedirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/account/verified')}`;
-      const { data, error } = await supabase.auth.signUp({
-        email: cleanEmail,
-        password,
-        options: {
-          emailRedirectTo,
-          data: {
-            first_name: cleanFirstName,
-            last_name: cleanLastName,
-            full_name: fullName,
-          },
-        },
-      });
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
 
-      if (error) {
-        const lower = error.message?.toLowerCase() ?? '';
-        if (error.status === 429 || lower.includes('rate limit') || lower.includes('too many')) {
+    try {
+      const response = await fetch('/api/auth/signup', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          firstName: cleanFirstName,
+          lastName: cleanLastName,
+          email: cleanEmail,
+          password,
+        }),
+      });
+      window.clearTimeout(timeoutId);
+
+      const payload = (await response.json().catch(() => null)) as
+        | { ok?: boolean; code?: string; hasSession?: boolean; redirectTo?: string | null }
+        | null;
+
+      if (!response.ok || !payload?.ok) {
+        const code = payload?.code ?? '';
+        if (code === 'rate_limited' || response.status === 429) {
           setErrorMessage('Too many sign-up attempts. Please wait a moment and try again.');
-        } else if (lower.includes('already registered') || lower.includes('already exists')) {
+        } else if (code === 'already_exists' || response.status === 409) {
           setErrorMessage(
             'An account with this email already exists. Use "Log in" below or reset your password.',
+          );
+        } else if (code === 'network_error' || response.status >= 500) {
+          setErrorMessage(
+            'We could not reach the sign-up service. Check your internet connection and try again.',
           );
         } else {
           setErrorMessage(
@@ -231,8 +245,8 @@ function SignupDialog({
         return;
       }
 
-      if (data.session) {
-        navigateWithSessionReload('/account/verified');
+      if (payload.hasSession) {
+        replaceWithSessionReload(payload.redirectTo ?? '/account/verified');
         return;
       }
 
@@ -243,11 +257,16 @@ function SignupDialog({
       setStep('verify');
       setCooldown(RESEND_COOLDOWN_SECONDS);
       dialogRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch {
+    } catch (err) {
+      window.clearTimeout(timeoutId);
+      const isTimeout = err instanceof DOMException && err.name === 'AbortError';
       setErrorMessage(
-        'We could not reach the sign-up service. Check your internet connection and try again.',
+        isTimeout
+          ? 'Sign-up timed out on a slow connection. Check your mobile data or Wi-Fi and try again.'
+          : 'We could not reach the sign-up service. Check your internet connection and try again.',
       );
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -608,9 +627,10 @@ function SignupDialog({
               <button
                 type="submit"
                 disabled={isSubmitting || !isConfigured}
-                className="relative flex h-12 w-full items-center justify-center rounded-md bg-[#E49B0F] px-4 text-sm font-bold text-zinc-950 transition-colors hover:bg-[#F3C96A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#004700] disabled:cursor-not-allowed disabled:opacity-50"
+                className="relative flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#E49B0F] px-4 text-sm font-bold text-zinc-950 transition-all hover:bg-[#F3C96A] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#004700] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isSubmitting ? 'Creating account & sending link...' : 'Create account'}
+                {isSubmitting && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+                <span>{isSubmitting ? 'Creating account & sending link...' : 'Create account'}</span>
                 <ArrowRight aria-hidden="true" className="absolute right-4 size-4" />
               </button>
 

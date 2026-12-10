@@ -8,6 +8,7 @@ import {
   ArrowRight,
   CheckCircle2,
   KeyRound,
+  Loader2,
   Mail,
   MailCheck,
   RefreshCw,
@@ -36,6 +37,7 @@ export default function PasswordRecoveryModal({
   const emailInputId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const sendingRef = useRef(false);
 
   const [email, setEmail] = useState(() => initialEmail.trim().toLowerCase());
   const [step, setStep] = useState<'request' | 'sent'>('request');
@@ -106,6 +108,7 @@ export default function PasswordRecoveryModal({
   }, [onClose]);
 
   const sendRecoveryLink = async (targetEmail: string, isResend = false) => {
+    if (sendingRef.current) return;
     const normalized = targetEmail.trim().toLowerCase();
     if (!normalized) {
       setErrorMessage('Enter the email address associated with your Olerai Ranchly account.');
@@ -127,15 +130,20 @@ export default function PasswordRecoveryModal({
       return;
     }
 
+    sendingRef.current = true;
     setIsSending(true);
     setErrorMessage('');
     setStatusNote('');
 
     try {
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/account/update-password')}`;
-      const { error } = await supabase.auth.resetPasswordForEmail(normalized, {
-        redirectTo,
-      });
+      const result = await Promise.race([
+        supabase.auth.resetPasswordForEmail(normalized, { redirectTo }),
+        new Promise<never>((_, reject) =>
+          window.setTimeout(() => reject(new Error('timeout')), 15000),
+        ),
+      ]);
+      const { error } = result;
 
       if (error) {
         const lower = error.message?.toLowerCase() ?? '';
@@ -160,11 +168,15 @@ export default function PasswordRecoveryModal({
       if (isResend) {
         setStatusNote('A fresh recovery link has been sent. Please use the most recent email.');
       }
-    } catch {
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.message === 'timeout';
       setErrorMessage(
-        'We could not reach the recovery service. Check your internet connection and try again.',
+        isTimeout
+          ? 'Request timed out on a slow connection. Check your mobile data or Wi-Fi and try again.'
+          : 'We could not reach the recovery service. Check your internet connection and try again.',
       );
     } finally {
+      sendingRef.current = false;
       setIsSending(false);
     }
   };
@@ -283,9 +295,12 @@ export default function PasswordRecoveryModal({
                 <button
                   type="submit"
                   disabled={isSending || !isConfigured}
-                  className="flex h-12 w-full items-center justify-between rounded-sm bg-[#063D2D] px-4 text-sm font-bold text-white transition-colors hover:bg-[#004700] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E49B0F] disabled:cursor-not-allowed disabled:opacity-55"
+                  className="flex h-12 w-full items-center justify-between rounded-lg bg-[#063D2D] px-4 text-sm font-bold text-white transition-all hover:bg-[#004700] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E49B0F] disabled:cursor-not-allowed disabled:opacity-55"
                 >
-                  <span>{isSending ? 'Sending recovery link...' : 'Send recovery link'}</span>
+                  <span className="inline-flex items-center gap-2">
+                    {isSending && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+                    {isSending ? 'Sending recovery link...' : 'Send recovery link'}
+                  </span>
                   <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
                 </button>
               </form>

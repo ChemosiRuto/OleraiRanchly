@@ -11,8 +11,7 @@ import {
   Settings, ShieldCheck, Sparkles, Star, Stethoscope, TrendingUp,
   UserRound, X, type LucideIcon,
 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
-import { navigateWithSessionReload } from '@/lib/authNavigation';
+import { signOutAndRedirect } from '@/lib/authNavigation';
 import { useVetMetrics } from '@/hooks/useVetMetrics';
 import {
   syncPatientToSupabase,
@@ -744,11 +743,7 @@ export default function VeterinarianDashboard({
   };
 
   const handleLogout = async () => {
-    const supabase = createClient();
-    if (supabase) {
-      await supabase.auth.signOut().catch(() => {});
-    }
-    navigateWithSessionReload('/login?authError=logged_out');
+    await signOutAndRedirect();
   };
 
   const selectSection = (section: VetDashboardSection) => {

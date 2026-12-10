@@ -1,6 +1,9 @@
+import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import ServiceWorkerRegister from '@/components/pwa/ServiceWorkerRegister';
+import TopProgressBar from '@/components/ui/TopProgressBar';
 import { getSiteUrl } from '@/lib/siteUrl';
+import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import './globals.css';
 
 export const viewport: Viewport = {
@@ -55,9 +58,22 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
+  const supabaseOrigin = getSupabasePublicConfig()?.url ?? null;
+
   return (
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        {supabaseOrigin && (
+          <>
+            <link rel="dns-prefetch" href={supabaseOrigin} />
+            <link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />
+          </>
+        )}
+      </head>
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        <Suspense fallback={null}>
+          <TopProgressBar />
+        </Suspense>
         {children}
         <ServiceWorkerRegister />
       </body>

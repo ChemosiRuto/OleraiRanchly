@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 export default function ServiceWorkerRegister() {
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    if (navigator.userAgent.includes('OleraiRanchlyAndroidApp')) return;
     if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') return;
 
     const register = async () => {

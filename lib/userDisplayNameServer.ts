@@ -3,6 +3,11 @@ import { extractFirstName, isEmailDerivedName } from './userDisplayName';
 
 export type DashboardRoleKey = 'farmer' | 'veterinarian' | 'agro-chemist';
 
+type KnownUserIdentity = {
+  userId?: string | null;
+  userMetadata?: Record<string, unknown> | null;
+};
+
 function pickRealName(candidates: ReadonlyArray<string | null | undefined>, email: string): string {
   for (const raw of candidates) {
     if (typeof raw !== 'string') continue;
@@ -18,17 +23,28 @@ export async function resolveDashboardFirstName(
   supabase: SupabaseClient,
   email: string,
   role: DashboardRoleKey,
+  knownIdentity?: KnownUserIdentity,
 ): Promise<{ firstName: string; fullName: string }> {
   const fallback =
     role === 'farmer' ? 'Farmer' : role === 'veterinarian' ? 'Doctor' : 'Agro-Vet';
 
-  const { data: userRes } = await supabase.auth.getUser();
-  const user = userRes.user;
-  if (!user) {
-    return { firstName: extractFirstName([], email, fallback), fullName: '' };
+  let userId = typeof knownIdentity?.userId === 'string' && knownIdentity.userId ? knownIdentity.userId : '';
+  let meta: Record<string, unknown> =
+    knownIdentity?.userMetadata && typeof knownIdentity.userMetadata === 'object'
+      ? knownIdentity.userMetadata
+      : {};
+
+  // Avoid an extra auth.getUser() round-trip when verified JWT claims already provided userId.
+  if (!userId) {
+    const { data: userRes } = await supabase.auth.getUser();
+    const user = userRes.user;
+    if (!user) {
+      return { firstName: extractFirstName([], email, fallback), fullName: '' };
+    }
+    userId = user.id;
+    meta = (user.user_metadata ?? {}) as Record<string, unknown>;
   }
 
-  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
   const metaFirst = typeof meta.first_name === 'string' ? meta.first_name.trim() : '';
   const metaLast = typeof meta.last_name === 'string' ? meta.last_name.trim() : '';
   const metaName = typeof meta.name === 'string' ? meta.name.trim() : '';
@@ -41,22 +57,22 @@ export async function resolveDashboardFirstName(
     supabase
       .from('profiles')
       .select('first_name, last_name, full_name')
-      .eq('id', user.id)
+      .eq('id', userId)
       .maybeSingle(),
     supabase
       .from('farmer_profiles')
       .select('full_name')
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .maybeSingle(),
     supabase
       .from('agro_chemist_profiles')
       .select('owner_full_name')
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .maybeSingle(),
     supabase
       .from('veterinarian_profiles')
       .select('full_name')
-      .eq('owner_id', user.id)
+      .eq('owner_id', userId)
       .maybeSingle(),
   ]);
 
