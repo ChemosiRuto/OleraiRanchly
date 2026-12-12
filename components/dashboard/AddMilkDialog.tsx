@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Calculator,
   Check,
+  Cloud,
   HardDrive,
   Milk,
   Sun,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { Animal } from '@/lib/animals';
 import {
+  type LedgerCloudSyncStatus,
   type LocalMilkEntry,
   MILK_BUYER_CHANNELS,
   MILKING_SLOT_META,
@@ -36,11 +38,12 @@ type AddMilkDialogProps = {
   defaultPricePerLitreKsh: number;
   defaultBuyerChannel: MilkBuyerChannel;
   dateToday: string;
+  syncStatus?: LedgerCloudSyncStatus;
   onClose: () => void;
   onSaved: (
     entries: LocalMilkEntry[],
     updatedDefaultPricing?: { pricePerLitreKsh: number; buyerChannel: MilkBuyerChannel },
-  ) => void;
+  ) => Promise<void> | void;
 };
 
 export default function AddMilkDialog({
@@ -50,6 +53,7 @@ export default function AddMilkDialog({
   defaultPricePerLitreKsh,
   defaultBuyerChannel,
   dateToday,
+  syncStatus = 'synced',
   onClose,
   onSaved,
 }: AddMilkDialogProps) {
@@ -71,6 +75,7 @@ export default function AddMilkDialog({
   const [buyerChannel, setBuyerChannel] = useState<MilkBuyerChannel>(defaultBuyerChannel);
   const [saveAsDefaultRate, setSaveAsDefaultRate] = useState(true);
   const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   // Show which of the 3 sessions are already logged for the selected animal + date
@@ -124,8 +129,9 @@ export default function AddMilkDialog({
     };
   }, [eveningLitres, middayLitres, mode, morningLitres, singleLitres, singleSession, validPrice]);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
     setError('');
 
     if (!animalId) {
@@ -171,17 +177,24 @@ export default function AddMilkDialog({
       saveAsDefaultRate &&
       (validPrice !== defaultPricePerLitreKsh || buyerChannel !== defaultBuyerChannel);
 
-    onSaved(
-      entries,
-      shouldUpdateDefault ? { pricePerLitreKsh: validPrice, buyerChannel } : undefined,
-    );
+    setSaving(true);
+    try {
+      await onSaved(
+        entries,
+        shouldUpdateDefault ? { pricePerLitreKsh: validPrice, buyerChannel } : undefined,
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'We could not save this milk record.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div
       className="fixed inset-0 z-[95] grid place-items-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-4"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !saving) onClose();
       }}
     >
       <section
@@ -201,9 +214,15 @@ export default function AddMilkDialog({
                 <p className="text-[10px] font-bold tracking-[0.16em] text-[#22D3EE]">
                   3× DAILY MILK PRODUCTION
                 </p>
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#FBBF24]/25 bg-[#FBBF24]/10 px-1.5 py-0.5 text-[9px] font-bold text-[#FDE68A]">
-                  <HardDrive className="size-2.5" /> Local
-                </span>
+                {syncStatus === 'synced' ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#34D399]/30 bg-[#34D399]/10 px-1.5 py-0.5 text-[9px] font-bold text-[#6EE7B7]">
+                    <Cloud className="size-2.5" /> Supabase
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#FBBF24]/25 bg-[#FBBF24]/10 px-1.5 py-0.5 text-[9px] font-bold text-[#FDE68A]">
+                    <HardDrive className="size-2.5" /> Offline queue
+                  </span>
+                )}
               </div>
               <h2 className="mt-0.5 text-lg font-bold text-[#F0F5F2] sm:text-xl">
                 Log milk &amp; auto-calculate earnings
@@ -545,19 +564,24 @@ export default function AddMilkDialog({
           <div className="flex items-center justify-end gap-2 border-t border-[#24372D] pt-4">
             <button
               type="button"
+              disabled={saving}
               onClick={onClose}
-              className="min-h-10 rounded-md border border-[#2A4033] px-4 text-xs font-semibold text-[#C4D0C9] hover:border-zinc-500"
+              className="min-h-10 rounded-md border border-[#2A4033] px-4 text-xs font-semibold text-[#C4D0C9] hover:border-zinc-500 disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#22D3EE] px-4 text-xs font-extrabold text-[#07151A] transition-colors hover:bg-[#67E8F9]"
+              disabled={saving}
+              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#22D3EE] px-4 text-xs font-extrabold text-[#07151A] transition-colors hover:bg-[#67E8F9] disabled:cursor-wait disabled:opacity-60"
             >
-              Save{' '}
-              {liveCalculation.totalLitres > 0
-                ? `${liveCalculation.totalLitres} L (${formatKsh(liveCalculation.totalValueKsh)})`
-                : 'milk record'}{' '}
+              {saving
+                ? 'Saving to account…'
+                : `Save ${
+                    liveCalculation.totalLitres > 0
+                      ? `${liveCalculation.totalLitres} L (${formatKsh(liveCalculation.totalValueKsh)})`
+                      : 'milk record'
+                  }`}{' '}
               <Check className="size-4" />
             </button>
           </div>

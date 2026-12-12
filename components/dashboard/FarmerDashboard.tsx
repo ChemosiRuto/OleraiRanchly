@@ -88,6 +88,8 @@ import {
   type MilkRecord,
   RecordDataError,
   createMyMedicineRecord,
+  createMyMilkRecordsBatch,
+  deleteMyMilkRecord,
   loadMyMedicineRecords,
   loadMyMilkRecords,
   MEDICINE_CATEGORIES,
@@ -95,18 +97,29 @@ import {
 import {
   type FarmExpenseEntry,
   type FarmerLocalLedgerState,
+  FarmerLedgerError,
+  type LedgerCloudSyncStatus,
   type LocalMilkEntry,
+  type MergedMilkRecord,
   type MilkBuyerChannel,
   type OtherFarmIncomeEntry,
+  deleteFarmExpenseFromSupabase,
+  deleteOtherIncomeFromSupabase,
   formatKsh as formatLedgerKsh,
   getFarmerLocalLedgerSnapshot,
   getLocalIsoDate,
   getServerFarmerLocalLedgerSnapshot,
+  isUuid,
+  loadFarmerLedgerFromSupabase,
   mergeMilkRecordsWithLocal,
   roundLitres,
   roundMoney,
+  saveFarmExpenseToSupabase,
   saveFarmerLocalLedger,
+  saveMilkPricingToSupabase,
+  saveOtherIncomeToSupabase,
   subscribeFarmerLocalLedger,
+  syncPendingLocalLedgerToSupabase,
 } from '@/lib/farmerExpensesAndMilk';
 import AddMilkDialog from './AddMilkDialog';
 import FarmerExpensesSection from './FarmerExpensesSection';
@@ -773,6 +786,7 @@ export default function FarmerDashboard({
     () => getFarmerLocalLedgerSnapshot(email),
     getServerFarmerLocalLedgerSnapshot,
   );
+  const [ledgerSyncStatus, setLedgerSyncStatus] = useState<LedgerCloudSyncStatus>('syncing');
   const [medicineRecords, setMedicineRecords] = useState<MedicineRecord[]>([]);
   const [recordsError, setRecordsError] = useState('');
   const [profileName, setProfileName] = useState(
@@ -979,6 +993,51 @@ export default function FarmerDashboard({
     void loadRecords();
     return () => { isActive = false; };
   }, [animalLoadAttempt]);
+
+  useEffect(() => {
+    let isActive = true;
+    const syncLedgerWithSupabase = async () => {
+      try {
+        const cloud = await loadFarmerLedgerFromSupabase();
+        const uploaded = await syncPendingLocalLedgerToSupabase(email);
+        if (!isActive) return;
+
+        if (uploaded.uploadedMilk.length > 0) {
+          setMilkRecords((current) => {
+            const existingIds = new Set(current.map((item) => item.id));
+            const additions = uploaded.uploadedMilk.filter((item) => !existingIds.has(item.id));
+            return additions.length > 0 ? [...additions, ...current] : current;
+          });
+        }
+
+        const latestLocal = getFarmerLocalLedgerSnapshot(email);
+        const cloudExpenseIds = new Set(cloud.expenses.map((e) => e.id));
+        const extraUploadedExpenses = uploaded.uploadedExpenses.filter((e) => !cloudExpenseIds.has(e.id));
+        const remainingPendingExpenses = latestLocal.expenses.filter((e) => !isUuid(e.id));
+
+        const cloudIncomeIds = new Set(cloud.otherIncomes.map((i) => i.id));
+        const extraUploadedIncomes = uploaded.uploadedIncomes.filter((i) => !cloudIncomeIds.has(i.id));
+        const remainingPendingIncomes = latestLocal.otherIncomes.filter((i) => !isUuid(i.id));
+
+        saveFarmerLocalLedger(email, {
+          ...latestLocal,
+          pricing: cloud.pricing ?? latestLocal.pricing,
+          expenses: [...extraUploadedExpenses, ...cloud.expenses, ...remainingPendingExpenses],
+          otherIncomes: [...extraUploadedIncomes, ...cloud.otherIncomes, ...remainingPendingIncomes],
+        });
+        setLedgerSyncStatus('synced');
+      } catch (cause) {
+        if (!isActive) return;
+        if (cause instanceof FarmerLedgerError && cause.schemaPending) {
+          setLedgerSyncStatus('schema-pending');
+        } else {
+          setLedgerSyncStatus('offline');
+        }
+      }
+    };
+    void syncLedgerWithSupabase();
+    return () => { isActive = false; };
+  }, [email, animalLoadAttempt]);
 
   useEffect(() => {
     let isActive = true;
@@ -1373,44 +1432,107 @@ export default function FarmerDashboard({
     const current = getFarmerLocalLedgerSnapshot(email);
     const next = updater(current);
     saveFarmerLocalLedger(email, next);
+    return next;
   };
 
   const handleUpdateMilkPricing = (patch: Partial<FarmerLocalLedgerState['pricing']>) => {
-    updateLocalLedger((prev) => ({
+    const nextState = updateLocalLedger((prev) => ({
       ...prev,
       pricing: { ...prev.pricing, ...patch },
     }));
+    void saveMilkPricingToSupabase(nextState.pricing)
+      .then((savedPricing) => {
+        updateLocalLedger((prev) => ({ ...prev, pricing: savedPricing }));
+        setLedgerSyncStatus('synced');
+      })
+      .catch((cause) => {
+        if (cause instanceof FarmerLedgerError && cause.schemaPending) {
+          setLedgerSyncStatus('schema-pending');
+        } else {
+          setLedgerSyncStatus('offline');
+        }
+      });
   };
 
-  const handleLocalMilkSaved = (
+  const handleMilkEntriesSaved = async (
     entries: LocalMilkEntry[],
     updatedDefaultPricing?: { pricePerLitreKsh: number; buyerChannel: MilkBuyerChannel },
   ) => {
-    updateLocalLedger((prev) => ({
-      ...prev,
-      pricing: updatedDefaultPricing
-        ? {
-            ...prev.pricing,
-            defaultPricePerLitreKsh: updatedDefaultPricing.pricePerLitreKsh,
-            defaultBuyerChannel: updatedDefaultPricing.buyerChannel,
-          }
-        : prev.pricing,
-      localMilkEntries: [...entries, ...prev.localMilkEntries],
-    }));
+    if (updatedDefaultPricing) {
+      handleUpdateMilkPricing({
+        defaultPricePerLitreKsh: updatedDefaultPricing.pricePerLitreKsh,
+        defaultBuyerChannel: updatedDefaultPricing.buyerChannel,
+      });
+    }
+
     const totalLitres = roundLitres(entries.reduce((sum, item) => sum + item.amountLitres, 0));
     const totalValue = roundMoney(entries.reduce((sum, item) => sum + item.totalRevenueKsh, 0));
     const sessionSummary = entries.map((e) => e.session).join(' + ');
+    const animalId = entries[0]?.animalId;
+
+    if (animalId && isUuid(animalId)) {
+      try {
+        const savedRecords = await createMyMilkRecordsBatch(
+          animalId,
+          entries.map((entry) => ({
+            amount_litres: entry.amountLitres,
+            recorded_on: entry.recordedOn,
+            session: entry.session,
+            notes: entry.notes,
+            price_per_litre_ksh: entry.pricePerLitreKsh,
+            total_revenue_ksh: entry.totalRevenueKsh,
+            buyer_channel: entry.buyerChannel,
+          })),
+        );
+        setMilkRecords((current) => [
+          ...savedRecords,
+          ...current.filter((item) => !savedRecords.some((saved) => saved.id === item.id)),
+        ]);
+        setDialog(null);
+        notify(
+          `Saved ${totalLitres} L (${sessionSummary}) · ${formatLedgerKsh(totalValue)} to Supabase.`,
+        );
+        return;
+      } catch (cause) {
+        if (cause instanceof RecordDataError && cause.schemaPending) {
+          setLedgerSyncStatus('schema-pending');
+        } else {
+          setLedgerSyncStatus('offline');
+        }
+      }
+    }
+
+    // Resilient local fallback if offline or migration 202612120019 not applied yet
+    updateLocalLedger((prev) => ({
+      ...prev,
+      localMilkEntries: [...entries, ...prev.localMilkEntries],
+    }));
     setDialog(null);
     notify(
-      `Saved ${totalLitres} L (${sessionSummary}) · ${formatLedgerKsh(totalValue)} locally.`,
+      `Saved ${totalLitres} L (${sessionSummary}) · ${formatLedgerKsh(totalValue)} locally (will sync to Supabase).`,
     );
   };
 
-  const handleDeleteLocalMilk = (id: string) => {
-    updateLocalLedger((prev) => ({
-      ...prev,
-      localMilkEntries: prev.localMilkEntries.filter((entry) => entry.id !== id),
-    }));
+  const handleDeleteMilkEntry = (record: MergedMilkRecord) => {
+    if (record.storageSource === 'local' || !isUuid(record.id)) {
+      updateLocalLedger((prev) => ({
+        ...prev,
+        localMilkEntries: prev.localMilkEntries.filter((entry) => entry.id !== record.id),
+      }));
+      notify('Milk entry removed.');
+      return;
+    }
+
+    const previous = milkRecords;
+    setMilkRecords((current) => current.filter((item) => item.id !== record.id));
+    void deleteMyMilkRecord(record.id)
+      .then(() => {
+        notify('Milk entry deleted from Supabase.');
+      })
+      .catch(() => {
+        setMilkRecords(previous);
+        notify('Could not delete that milk entry right now. Check connection and try again.');
+      });
   };
 
   const handleSaveExpense = (entry: FarmExpenseEntry) => {
@@ -1423,6 +1545,25 @@ export default function FarmerDashboard({
           : [entry, ...prev.expenses],
       };
     });
+
+    void saveFarmExpenseToSupabase(entry)
+      .then((saved) => {
+        updateLocalLedger((prev) => ({
+          ...prev,
+          expenses: [
+            saved,
+            ...prev.expenses.filter((item) => item.id !== entry.id && item.id !== saved.id),
+          ],
+        }));
+        setLedgerSyncStatus('synced');
+      })
+      .catch((cause) => {
+        if (cause instanceof FarmerLedgerError && cause.schemaPending) {
+          setLedgerSyncStatus('schema-pending');
+        } else {
+          setLedgerSyncStatus('offline');
+        }
+      });
   };
 
   const handleDeleteExpense = (id: string) => {
@@ -1430,6 +1571,11 @@ export default function FarmerDashboard({
       ...prev,
       expenses: prev.expenses.filter((item) => item.id !== id),
     }));
+    if (isUuid(id)) {
+      void deleteFarmExpenseFromSupabase(id).catch(() => {
+        notify('Expense removed locally; reconnect to confirm cloud deletion.');
+      });
+    }
   };
 
   const handleSaveOtherIncome = (entry: OtherFarmIncomeEntry) => {
@@ -1442,6 +1588,25 @@ export default function FarmerDashboard({
           : [entry, ...prev.otherIncomes],
       };
     });
+
+    void saveOtherIncomeToSupabase(entry)
+      .then((saved) => {
+        updateLocalLedger((prev) => ({
+          ...prev,
+          otherIncomes: [
+            saved,
+            ...prev.otherIncomes.filter((item) => item.id !== entry.id && item.id !== saved.id),
+          ],
+        }));
+        setLedgerSyncStatus('synced');
+      })
+      .catch((cause) => {
+        if (cause instanceof FarmerLedgerError && cause.schemaPending) {
+          setLedgerSyncStatus('schema-pending');
+        } else {
+          setLedgerSyncStatus('offline');
+        }
+      });
   };
 
   const handleDeleteOtherIncome = (id: string) => {
@@ -1449,6 +1614,11 @@ export default function FarmerDashboard({
       ...prev,
       otherIncomes: prev.otherIncomes.filter((item) => item.id !== id),
     }));
+    if (isUuid(id)) {
+      void deleteOtherIncomeFromSupabase(id).catch(() => {
+        notify('Income removed locally; reconnect to confirm cloud deletion.');
+      });
+    }
   };
 
   const handleMedicineSaved = (record: MedicineRecord) => {
@@ -2779,13 +2949,14 @@ export default function FarmerDashboard({
       mergedMilkRecords={mergedMilkRecords}
       medicineRecords={medicineRecords}
       ledger={localLedger}
+      syncStatus={ledgerSyncStatus}
       dateToday={dateToday}
       onUpdatePricing={handleUpdateMilkPricing}
       onSaveExpense={handleSaveExpense}
       onDeleteExpense={handleDeleteExpense}
       onSaveOtherIncome={handleSaveOtherIncome}
       onDeleteOtherIncome={handleDeleteOtherIncome}
-      onDeleteLocalMilk={handleDeleteLocalMilk}
+      onDeleteMilkEntry={handleDeleteMilkEntry}
       onOpenAddMilk={handleOpenAddMilk}
       onNotify={notify}
     />
@@ -3802,7 +3973,7 @@ export default function FarmerDashboard({
       );
     }
 
-    // Add milk dialog (3x daily + auto price calculation, stored locally)
+    // Add milk dialog (3x daily + auto price calculation, synced to Supabase with offline fallback)
     if (dialog.kind === 'add-milk') {
       return (
         <AddMilkDialog
@@ -3812,8 +3983,9 @@ export default function FarmerDashboard({
           defaultPricePerLitreKsh={localLedger.pricing.defaultPricePerLitreKsh}
           defaultBuyerChannel={localLedger.pricing.defaultBuyerChannel}
           dateToday={dateToday}
+          syncStatus={ledgerSyncStatus}
           onClose={close}
-          onSaved={handleLocalMilkSaved}
+          onSaved={handleMilkEntriesSaved}
         />
       );
     }

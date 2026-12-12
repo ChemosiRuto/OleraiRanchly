@@ -45,6 +45,9 @@ export type NewMilkRecordInput = {
   recorded_on: string;
   session: MilkSession;
   notes: string | null;
+  price_per_litre_ksh?: number | null;
+  total_revenue_ksh?: number | null;
+  buyer_channel?: string | null;
 };
 
 export type NewMedicineRecordInput = {
@@ -60,9 +63,13 @@ export type NewMedicineRecordInput = {
 };
 
 export class RecordDataError extends Error {
-  constructor(message: string) {
+  code?: string;
+  schemaPending?: boolean;
+  constructor(message: string, options?: { code?: string; schemaPending?: boolean }) {
     super(message);
     this.name = 'RecordDataError';
+    this.code = options?.code;
+    this.schemaPending = options?.schemaPending;
   }
 }
 
@@ -76,9 +83,32 @@ export const MEDICINE_CATEGORIES: MedicineCategory[] = [
   'Other',
 ];
 
-function recordServiceMessage(error: { code?: string } | null | undefined) {
+function isMilkSchemaPending(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  if (
+    error.code === 'PGRST204' ||
+    error.code === 'PGRST205' ||
+    error.code === '42703' ||
+    error.code === '42P01' ||
+    error.code === '23514'
+  ) {
+    return true;
+  }
+  const msg = (error.message ?? '').toLowerCase();
+  return (
+    msg.includes('price_per_litre_ksh') ||
+    msg.includes('total_revenue_ksh') ||
+    msg.includes('buyer_channel') ||
+    msg.includes('milk_records_session')
+  );
+}
+
+function recordServiceMessage(error: { code?: string; message?: string } | null | undefined) {
   if (error?.code === 'PGRST205' || error?.code === '42P01') {
-    return 'Record keeping is not configured yet. Apply the milk and medicine migration in Supabase, then try again.';
+    return 'Record keeping is not configured yet. Apply the latest Supabase migration, then try again.';
+  }
+  if (isMilkSchemaPending(error)) {
+    return 'Apply the latest 3x milk & expenses migration in Supabase SQL Editor to enable cloud sync.';
   }
   if (error?.code === '42501') return 'You do not have permission to save this record.';
   return 'We could not save that record. Check the required fields and try again.';
@@ -99,6 +129,14 @@ type MedicineRow = NewMedicineRecordInput & {
 };
 
 function toMilkRecord(row: MilkRow): MilkRecord {
+  const pricePerLitre =
+    row.price_per_litre_ksh === null || row.price_per_litre_ksh === undefined
+      ? undefined
+      : Number(row.price_per_litre_ksh);
+  const totalRevenue =
+    row.total_revenue_ksh === null || row.total_revenue_ksh === undefined
+      ? undefined
+      : Number(row.total_revenue_ksh);
   return {
     id: row.id,
     animalId: row.animal_id,
@@ -108,6 +146,10 @@ function toMilkRecord(row: MilkRow): MilkRecord {
     notes: row.notes,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    pricePerLitreKsh: Number.isFinite(pricePerLitre) ? pricePerLitre : undefined,
+    totalRevenueKsh: Number.isFinite(totalRevenue) ? totalRevenue : undefined,
+    buyerChannel: row.buyer_channel ?? undefined,
+    storageSource: 'account',
   };
 }
 
@@ -159,8 +201,66 @@ export async function createMyMilkRecord(animalId: string, input: NewMilkRecordI
     .select('*')
     .single();
 
-  if (error) throw new RecordDataError(recordServiceMessage(error));
+  if (error) {
+    throw new RecordDataError(recordServiceMessage(error), {
+      code: error.code,
+      schemaPending: isMilkSchemaPending(error),
+    });
+  }
   return toMilkRecord(data as unknown as MilkRow);
+}
+
+export async function createMyMilkRecordsBatch(
+  animalId: string,
+  inputs: NewMilkRecordInput[],
+): Promise<MilkRecord[]> {
+  if (inputs.length === 0) return [];
+  const supabase = createClient();
+  if (!supabase) throw new RecordDataError('Supabase is not configured.');
+
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) {
+    throw new RecordDataError('Your session expired. Sign in again before logging milk.');
+  }
+
+  const rows = inputs.map((input) => ({
+    ...input,
+    owner_id: user.id,
+    animal_id: animalId,
+  }));
+
+  const { data, error } = await supabase
+    .from('milk_records')
+    .insert(rows)
+    .select('*');
+
+  if (error) {
+    throw new RecordDataError(recordServiceMessage(error), {
+      code: error.code,
+      schemaPending: isMilkSchemaPending(error),
+    });
+  }
+  return (data as unknown as MilkRow[]).map(toMilkRecord);
+}
+
+export async function deleteMyMilkRecord(id: string): Promise<void> {
+  const supabase = createClient();
+  if (!supabase) throw new RecordDataError('Supabase is not configured.');
+
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) {
+    throw new RecordDataError('Your session expired. Sign in again to delete milk records.');
+  }
+
+  const { error } = await supabase
+    .from('milk_records')
+    .delete()
+    .eq('id', id)
+    .eq('owner_id', user.id);
+
+  if (error) {
+    throw new RecordDataError(recordServiceMessage(error), { code: error.code });
+  }
 }
 
 export async function loadMyMedicineRecords(): Promise<MedicineRecord[]> {

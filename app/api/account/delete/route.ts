@@ -67,6 +67,9 @@ export async function POST(request: Request) {
     if (rpcError) {
       // Graceful fallback if migration 0017 has not been run in Supabase yet
       await Promise.allSettled([
+        supabase.from('farmer_expenses').delete().eq('owner_id', user.id),
+        supabase.from('farmer_other_incomes').delete().eq('owner_id', user.id),
+        supabase.from('farmer_milk_pricing_settings').delete().eq('user_id', user.id),
         supabase.from('milk_records').delete().eq('owner_id', user.id),
         supabase.from('medicine_records').delete().eq('owner_id', user.id),
         supabase.from('animals').delete().eq('owner_id', user.id),

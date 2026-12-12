@@ -8,6 +8,8 @@ import {
   BarChart3,
   Calculator,
   Check,
+  Cloud,
+  CloudOff,
   Coins,
   Copy,
   Download,
@@ -44,6 +46,7 @@ import {
   type FarmExpenseEntry,
   type FarmerLocalLedgerState,
   KENYA_EXPENSE_PRESETS,
+  type LedgerCloudSyncStatus,
   type MergedMilkRecord,
   MILK_BUYER_CHANNELS,
   MILKING_SLOT_META,
@@ -86,13 +89,14 @@ type FarmerExpensesSectionProps = {
   mergedMilkRecords: MergedMilkRecord[];
   medicineRecords: MedicineRecord[];
   ledger: FarmerLocalLedgerState;
+  syncStatus: LedgerCloudSyncStatus;
   dateToday: string;
   onUpdatePricing: (patch: Partial<FarmerLocalLedgerState['pricing']>) => void;
   onSaveExpense: (entry: FarmExpenseEntry) => void;
   onDeleteExpense: (id: string) => void;
   onSaveOtherIncome: (entry: OtherFarmIncomeEntry) => void;
   onDeleteOtherIncome: (id: string) => void;
-  onDeleteLocalMilk: (id: string) => void;
+  onDeleteMilkEntry: (record: MergedMilkRecord) => void;
   onOpenAddMilk: (animalId?: string) => void;
   onNotify: (message: string) => void;
 };
@@ -227,13 +231,14 @@ export default function FarmerExpensesSection({
   mergedMilkRecords,
   medicineRecords,
   ledger,
+  syncStatus,
   dateToday,
   onUpdatePricing,
   onSaveExpense,
   onDeleteExpense,
   onSaveOtherIncome,
   onDeleteOtherIncome,
-  onDeleteLocalMilk,
+  onDeleteMilkEntry,
   onOpenAddMilk,
   onNotify,
 }: FarmerExpensesSectionProps) {
@@ -869,9 +874,23 @@ export default function FarmerExpensesSection({
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#34D399]">
               FARM / EXPENSES &amp; PRODUCTION PROFIT
             </p>
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#FBBF24]/30 bg-[#FBBF24]/10 px-2 py-0.5 text-[9px] font-bold text-[#FDE68A]">
-              <HardDrive className="size-2.5" aria-hidden="true" /> Local device ledger · Cloud sync ready
-            </span>
+            {syncStatus === 'synced' ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#34D399]/35 bg-[#34D399]/12 px-2 py-0.5 text-[9px] font-bold text-[#6EE7B7]">
+                <Cloud className="size-2.5" aria-hidden="true" /> Synced to Supabase
+              </span>
+            ) : syncStatus === 'syncing' ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#22D3EE]/35 bg-[#22D3EE]/12 px-2 py-0.5 text-[9px] font-bold text-[#67E8F9]">
+                <Cloud className="size-2.5" aria-hidden="true" /> Syncing cloud ledger…
+              </span>
+            ) : syncStatus === 'schema-pending' ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#FBBF24]/35 bg-[#FBBF24]/12 px-2 py-0.5 text-[9px] font-bold text-[#FDE68A]">
+                <HardDrive className="size-2.5" aria-hidden="true" /> Migration pending · Saving locally
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#FBBF24]/30 bg-[#FBBF24]/10 px-2 py-0.5 text-[9px] font-bold text-[#FDE68A]">
+                <CloudOff className="size-2.5" aria-hidden="true" /> Offline cache · Auto-syncs when online
+              </span>
+            )}
           </div>
           <h1 className="mt-1 text-xl font-black tracking-tight text-[#F0F5F2] sm:text-3xl">
             Expenses &amp; Profit Command
@@ -1859,19 +1878,14 @@ export default function FarmerExpensesSection({
                             {rec.amountLitres} L
                           </p>
                         </div>
-                        {rec.storageSource === 'local' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onDeleteLocalMilk(rec.id);
-                              onNotify('Local milk entry removed.');
-                            }}
-                            title="Delete local milk entry"
-                            className="flex size-8 items-center justify-center rounded-md border border-[#24372D] bg-[#0B1511] text-[#9AA9A0] hover:border-[#FB7185] hover:text-[#FDA4AF]"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => onDeleteMilkEntry(rec)}
+                          title="Delete milk entry"
+                          className="flex size-8 items-center justify-center rounded-md border border-[#24372D] bg-[#0B1511] text-[#9AA9A0] hover:border-[#FB7185] hover:text-[#FDA4AF]"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
                       </div>
                     </div>
                   );
@@ -2116,7 +2130,7 @@ function ExpenseEditorModal({
             </span>
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#FCD34D]">
-                EXPENSE LEDGER · LOCAL
+                EXPENSE LEDGER · CLOUD SYNC
               </p>
               <h2 className="text-lg font-bold text-[#F0F5F2]">
                 {editing ? 'Edit farm expense' : 'Record farm expense'}
