@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/client';
 
-export type MilkSession = 'Morning' | 'Evening' | 'Any';
+export type MilkSession = 'Morning' | 'Midday' | 'Evening' | 'Any';
 export type MedicineCategory =
   | 'Antibiotic'
   | 'Dewormer'
@@ -18,6 +18,10 @@ export type MilkRecord = {
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+  pricePerLitreKsh?: number;
+  totalRevenueKsh?: number;
+  buyerChannel?: string;
+  storageSource?: 'local' | 'account';
 };
 
 export type MedicineRecord = {
@@ -62,7 +66,7 @@ export class RecordDataError extends Error {
   }
 }
 
-export const MILK_SESSIONS: MilkSession[] = ['Morning', 'Evening', 'Any'];
+export const MILK_SESSIONS: MilkSession[] = ['Morning', 'Midday', 'Evening'];
 export const MEDICINE_CATEGORIES: MedicineCategory[] = [
   'Antibiotic',
   'Dewormer',

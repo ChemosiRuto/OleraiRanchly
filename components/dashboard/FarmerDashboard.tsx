@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import BrandLogo from '@/components/brand/BrandLogo';
 import {
@@ -57,6 +57,7 @@ import {
   Truck,
   UserRound,
   Users,
+  Wallet,
   Warehouse,
   Wheat,
   Wrench,
@@ -85,15 +86,30 @@ import {
   type MedicineCategory,
   type MedicineRecord,
   type MilkRecord,
-  type MilkSession,
   RecordDataError,
   createMyMedicineRecord,
-  createMyMilkRecord,
   loadMyMedicineRecords,
   loadMyMilkRecords,
   MEDICINE_CATEGORIES,
-  MILK_SESSIONS,
 } from '@/lib/records';
+import {
+  type FarmExpenseEntry,
+  type FarmerLocalLedgerState,
+  type LocalMilkEntry,
+  type MilkBuyerChannel,
+  type OtherFarmIncomeEntry,
+  formatKsh as formatLedgerKsh,
+  getFarmerLocalLedgerSnapshot,
+  getLocalIsoDate,
+  getServerFarmerLocalLedgerSnapshot,
+  mergeMilkRecordsWithLocal,
+  roundLitres,
+  roundMoney,
+  saveFarmerLocalLedger,
+  subscribeFarmerLocalLedger,
+} from '@/lib/farmerExpensesAndMilk';
+import AddMilkDialog from './AddMilkDialog';
+import FarmerExpensesSection from './FarmerExpensesSection';
 import {
   type ListingCategory,
   type MarketplaceListing,
@@ -177,7 +193,7 @@ import {
 } from '@/lib/vetBookings';
 import RoleSwitcher from './RoleSwitcher';
 
-type DashboardSection = 'overview' | 'livestock' | 'marketplace' | 'vet' | 'finance' | 'analytics' | 'community' | 'profile' | 'settings';
+type DashboardSection = 'overview' | 'livestock' | 'expenses' | 'marketplace' | 'vet' | 'finance' | 'analytics' | 'community' | 'profile' | 'settings';
 type ListingSort = 'random' | 'newest' | 'price-asc' | 'price-desc';
 type DialogState =
   | { kind: 'animal-details'; animalId: string }
@@ -198,6 +214,7 @@ const navigation: { group: string; items: { id: DashboardSection; label: string;
   { group: 'Farm', items: [
     { id: 'overview', label: 'Overview', mobileLabel: 'Overview', icon: Activity },
     { id: 'livestock', label: 'My livestock', mobileLabel: 'Herd', icon: Beef },
+    { id: 'expenses', label: 'Expenses & profit', mobileLabel: 'Expenses', icon: Wallet },
     { id: 'marketplace', label: 'Marketplace', mobileLabel: 'Market', icon: ShoppingBag },
   ] },
   { group: 'Services', items: [
@@ -435,7 +452,7 @@ function MilkAreaChart({ buckets }: { buckets: MilkBucket[] }) {
   );
 }
 
-const dateToday = new Date().toISOString().split('T')[0];
+const dateToday = getLocalIsoDate();
 
 function formatKsh(value: number) {
   return `KSh ${value.toLocaleString('en-KE')}`;
@@ -629,13 +646,18 @@ function recentActivityEvents(
   for (const record of milkRecords) {
     const at = new Date(record.createdAt).getTime();
     const animal = animalNames.get(record.animalId);
+    const sessionTag = record.session && record.session !== 'Any' ? ` (${record.session})` : '';
+    const valueTag =
+      typeof record.totalRevenueKsh === 'number' && record.totalRevenueKsh > 0
+        ? ` · ${formatLedgerKsh(record.totalRevenueKsh)}`
+        : '';
     events.push({
       at,
       event: {
         key: `milk-${record.id}`,
         icon: Milk,
         tone: 'border-[#22D3EE]/25 bg-[#22D3EE]/10 text-[#67E8F9]',
-        title: `Logged ${record.amountLitres} L of milk from ${animal ? animal.name : 'an animal'}`,
+        title: `Logged ${record.amountLitres} L${sessionTag} from ${animal ? animal.name : 'an animal'}${valueTag}`,
         time: formatRelativeTime(at),
       },
     });
@@ -746,6 +768,11 @@ export default function FarmerDashboard({
   const [dialog, setDialog] = useState<DialogState>(null);
   const [toast, setToast] = useState('');
   const [milkRecords, setMilkRecords] = useState<MilkRecord[]>([]);
+  const localLedger = useSyncExternalStore(
+    subscribeFarmerLocalLedger,
+    () => getFarmerLocalLedgerSnapshot(email),
+    getServerFarmerLocalLedgerSnapshot,
+  );
   const [medicineRecords, setMedicineRecords] = useState<MedicineRecord[]>([]);
   const [recordsError, setRecordsError] = useState('');
   const [profileName, setProfileName] = useState(
@@ -798,10 +825,32 @@ export default function FarmerDashboard({
     index: number;
   } | null>(null);
   const [blockedIdentifiers, setBlockedIdentifiers] = useState<string[]>([]);
+  const mergedMilkRecords = useMemo(
+    () =>
+      mergeMilkRecordsWithLocal(
+        milkRecords,
+        localLedger.localMilkEntries,
+        localLedger.pricing.defaultPricePerLitreKsh,
+        localLedger.pricing.defaultBuyerChannel,
+      ),
+    [
+      milkRecords,
+      localLedger.localMilkEntries,
+      localLedger.pricing.defaultPricePerLitreKsh,
+      localLedger.pricing.defaultBuyerChannel,
+    ],
+  );
   const displayName = extractFirstName([profileName, initialFirstName], email, 'Farmer');
-  const milkToday = milkRecords
-    .filter((record) => record.recordedOn === dateToday)
-    .reduce((total, record) => total + record.amountLitres, 0);
+  const milkToday = roundLitres(
+    mergedMilkRecords
+      .filter((record) => record.recordedOn === dateToday)
+      .reduce((total, record) => total + record.amountLitres, 0),
+  );
+  const milkTodayValueKsh = roundMoney(
+    mergedMilkRecords
+      .filter((record) => record.recordedOn === dateToday)
+      .reduce((total, record) => total + record.totalRevenueKsh, 0),
+  );
   const healthyCount = animals.filter(animal => animal.status === 'Healthy').length;
   const attentionCount = animals.filter(animal => animal.status !== 'Healthy').length;
   const healthyPercent = animals.length ? (healthyCount / animals.length) * 100 : 0;
@@ -1320,10 +1369,86 @@ export default function FarmerDashboard({
     setDialog({ kind: 'add-medicine', animalId });
   };
 
-  const handleMilkSaved = (record: MilkRecord) => {
-    setMilkRecords((current) => [record, ...current.filter((item) => item.id !== record.id)]);
+  const updateLocalLedger = (updater: (prev: FarmerLocalLedgerState) => FarmerLocalLedgerState) => {
+    const current = getFarmerLocalLedgerSnapshot(email);
+    const next = updater(current);
+    saveFarmerLocalLedger(email, next);
+  };
+
+  const handleUpdateMilkPricing = (patch: Partial<FarmerLocalLedgerState['pricing']>) => {
+    updateLocalLedger((prev) => ({
+      ...prev,
+      pricing: { ...prev.pricing, ...patch },
+    }));
+  };
+
+  const handleLocalMilkSaved = (
+    entries: LocalMilkEntry[],
+    updatedDefaultPricing?: { pricePerLitreKsh: number; buyerChannel: MilkBuyerChannel },
+  ) => {
+    updateLocalLedger((prev) => ({
+      ...prev,
+      pricing: updatedDefaultPricing
+        ? {
+            ...prev.pricing,
+            defaultPricePerLitreKsh: updatedDefaultPricing.pricePerLitreKsh,
+            defaultBuyerChannel: updatedDefaultPricing.buyerChannel,
+          }
+        : prev.pricing,
+      localMilkEntries: [...entries, ...prev.localMilkEntries],
+    }));
+    const totalLitres = roundLitres(entries.reduce((sum, item) => sum + item.amountLitres, 0));
+    const totalValue = roundMoney(entries.reduce((sum, item) => sum + item.totalRevenueKsh, 0));
+    const sessionSummary = entries.map((e) => e.session).join(' + ');
     setDialog(null);
-    notify(`Milk record saved — ${record.amountLitres} L on ${record.recordedOn}.`);
+    notify(
+      `Saved ${totalLitres} L (${sessionSummary}) · ${formatLedgerKsh(totalValue)} locally.`,
+    );
+  };
+
+  const handleDeleteLocalMilk = (id: string) => {
+    updateLocalLedger((prev) => ({
+      ...prev,
+      localMilkEntries: prev.localMilkEntries.filter((entry) => entry.id !== id),
+    }));
+  };
+
+  const handleSaveExpense = (entry: FarmExpenseEntry) => {
+    updateLocalLedger((prev) => {
+      const exists = prev.expenses.some((item) => item.id === entry.id);
+      return {
+        ...prev,
+        expenses: exists
+          ? prev.expenses.map((item) => (item.id === entry.id ? entry : item))
+          : [entry, ...prev.expenses],
+      };
+    });
+  };
+
+  const handleDeleteExpense = (id: string) => {
+    updateLocalLedger((prev) => ({
+      ...prev,
+      expenses: prev.expenses.filter((item) => item.id !== id),
+    }));
+  };
+
+  const handleSaveOtherIncome = (entry: OtherFarmIncomeEntry) => {
+    updateLocalLedger((prev) => {
+      const exists = prev.otherIncomes.some((item) => item.id === entry.id);
+      return {
+        ...prev,
+        otherIncomes: exists
+          ? prev.otherIncomes.map((item) => (item.id === entry.id ? entry : item))
+          : [entry, ...prev.otherIncomes],
+      };
+    });
+  };
+
+  const handleDeleteOtherIncome = (id: string) => {
+    updateLocalLedger((prev) => ({
+      ...prev,
+      otherIncomes: prev.otherIncomes.filter((item) => item.id !== id),
+    }));
   };
 
   const handleMedicineSaved = (record: MedicineRecord) => {
@@ -1504,10 +1629,33 @@ export default function FarmerDashboard({
               <span className="text-[9px] font-medium text-[#9AA9A0] sm:text-[10px]">animals tracked</span>
             </p>
           </div>
-          <div className="flex items-center gap-1 rounded-lg border border-[#22D3EE]/20 bg-[#22D3EE]/[0.06] px-1.5 py-1.5 sm:gap-2 sm:px-2.5">
-            <Milk aria-hidden="true" className="size-3.5 text-[#67E8F9] sm:size-4" />
-            <span className="text-[8px] font-bold uppercase tracking-wide text-[#9AA9A0] sm:text-[9px]">Milk today</span>
-            <strong className="text-xs font-black text-[#E7EFEA] sm:text-sm">{milkToday ? `${milkToday} L` : '0 L'}</strong>
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => handleOpenAddMilk()}
+              className="flex items-center gap-1.5 rounded-lg border border-[#22D3EE]/25 bg-[#22D3EE]/[0.07] px-2 py-1.5 text-left transition-colors hover:border-[#22D3EE]/60 hover:bg-[#22D3EE]/15 sm:px-2.5"
+              title="Log Morning, Midday, or Evening milk"
+            >
+              <Milk aria-hidden="true" className="size-3.5 text-[#67E8F9] sm:size-4" />
+              <span className="text-[8px] font-bold uppercase tracking-wide text-[#9AA9A0] sm:text-[9px]">Milk today</span>
+              <strong className="text-xs font-black text-[#E7EFEA] sm:text-sm">
+                {milkToday ? `${milkToday} L` : '0 L'}
+              </strong>
+              {milkTodayValueKsh > 0 && (
+                <span className="hidden rounded bg-[#34D399]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#6EE7B7] sm:inline">
+                  {formatLedgerKsh(milkTodayValueKsh)}
+                </span>
+              )}
+              <Plus aria-hidden="true" className="size-3 text-[#67E8F9]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => selectSection('expenses')}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#FBBF24]/25 bg-[#FBBF24]/[0.07] px-2 py-1.5 text-[10px] font-bold text-[#FDE68A] transition-colors hover:border-[#FBBF24]/60 hover:bg-[#FBBF24]/15 sm:px-2.5"
+            >
+              <Wallet aria-hidden="true" className="size-3.5 text-[#FBBF24]" />
+              <span>Expenses</span>
+            </button>
           </div>
         </div>
 
@@ -1623,7 +1771,7 @@ export default function FarmerDashboard({
         className="order-6 mt-10 lg:mt-8"
         action={<span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#829189]">Live · from your herd</span>}
       >
-        <RecentActivity animals={animals} milkRecords={milkRecords} medicineRecords={medicineRecords} />
+        <RecentActivity animals={animals} milkRecords={mergedMilkRecords} medicineRecords={medicineRecords} />
       </Panel>
 
       <div className="order-7 mt-4 flex items-center gap-3 rounded-lg border border-[#F3C96A]/30 bg-[#F3C96A]/[0.06] p-3 sm:mt-5 sm:gap-4 sm:p-6">
@@ -1750,9 +1898,11 @@ export default function FarmerDashboard({
             <AnimalCard
               key={animal.id}
               animal={animal}
-              milkLitres={milkRecords
-                .filter((record) => record.animalId === animal.id)
-                .reduce((sum, record) => sum + record.amountLitres, 0)}
+              milkLitres={roundLitres(
+                mergedMilkRecords
+                  .filter((record) => record.animalId === animal.id)
+                  .reduce((sum, record) => sum + record.amountLitres, 0),
+              )}
               medicineCount={medicineRecords
                 .filter((record) => record.animalId === animal.id).length}
               onDetails={() => setDialog({ kind: 'animal-details', animalId: animal.id })}
@@ -2623,11 +2773,29 @@ export default function FarmerDashboard({
     );
   };
 
+  const renderExpenses = () => (
+    <FarmerExpensesSection
+      animals={animals}
+      mergedMilkRecords={mergedMilkRecords}
+      medicineRecords={medicineRecords}
+      ledger={localLedger}
+      dateToday={dateToday}
+      onUpdatePricing={handleUpdateMilkPricing}
+      onSaveExpense={handleSaveExpense}
+      onDeleteExpense={handleDeleteExpense}
+      onSaveOtherIncome={handleSaveOtherIncome}
+      onDeleteOtherIncome={handleDeleteOtherIncome}
+      onDeleteLocalMilk={handleDeleteLocalMilk}
+      onOpenAddMilk={handleOpenAddMilk}
+      onNotify={notify}
+    />
+  );
+
   const renderFinance = () => (
     <FarmerFinanceSection
       key={`${financeTabRequest.tab}-${financeTabRequest.seq}`}
       animals={animals}
-      milkRecords={milkRecords}
+      milkRecords={mergedMilkRecords}
       medicineRecords={medicineRecords}
       farmName={farmName}
       farmLocation={farmLocation}
@@ -2682,11 +2850,16 @@ export default function FarmerDashboard({
 
   const renderAnalytics = () => {
     const week = lastSevenDays();
-    const weekTotal = milkRecords.reduce((total, record) => (week.some((day) => day.iso === record.recordedOn) ? total + record.amountLitres : total), 0);
-    const weekMilkCount = milkRecords.filter((record) => week.some((day) => day.iso === record.recordedOn)).length;
+    const weekTotal = roundLitres(
+      mergedMilkRecords.reduce(
+        (total, record) => (week.some((day) => day.iso === record.recordedOn) ? total + record.amountLitres : total),
+        0,
+      ),
+    );
+    const weekMilkCount = mergedMilkRecords.filter((record) => week.some((day) => day.iso === record.recordedOn)).length;
 
     const weekStartMs = new Date(`${week[0].iso}T00:00:00`).getTime();
-    const prevWeekTotal = milkRecords.reduce((total, record) => {
+    const prevWeekTotal = mergedMilkRecords.reduce((total, record) => {
       const at = new Date(`${record.recordedOn}T00:00:00`).getTime();
       if (at < weekStartMs && at >= weekStartMs - 7 * 86_400_000) total += record.amountLitres;
       return total;
@@ -2695,7 +2868,7 @@ export default function FarmerDashboard({
 
     const animalById = new Map(animals.map((animal) => [animal.id, animal]));
     const producerTotals = new Map<string, number>();
-    for (const record of milkRecords) {
+    for (const record of mergedMilkRecords) {
       if (week.some((day) => day.iso === record.recordedOn)) {
         producerTotals.set(record.animalId, (producerTotals.get(record.animalId) ?? 0) + record.amountLitres);
       }
@@ -2761,7 +2934,7 @@ export default function FarmerDashboard({
       : 'Add animals and start logging milk and treatments to unlock performance summaries.';
 
     const milkByDate = new Map<string, number>();
-    for (const record of milkRecords) milkByDate.set(record.recordedOn, (milkByDate.get(record.recordedOn) ?? 0) + record.amountLitres);
+    for (const record of mergedMilkRecords) milkByDate.set(record.recordedOn, (milkByDate.get(record.recordedOn) ?? 0) + record.amountLitres);
     const nowDate = new Date();
     const milkBuckets = buildMilkBuckets(milkPeriod, milkByDate, nowDate);
     const periodTotal = milkBuckets.reduce((total, bucket) => total + bucket.value, 0);
@@ -3629,14 +3802,18 @@ export default function FarmerDashboard({
       );
     }
 
-    // Add milk dialog
+    // Add milk dialog (3x daily + auto price calculation, stored locally)
     if (dialog.kind === 'add-milk') {
       return (
         <AddMilkDialog
           animals={animals}
+          existingMilkRecords={mergedMilkRecords}
           defaultAnimalId={dialog.animalId}
+          defaultPricePerLitreKsh={localLedger.pricing.defaultPricePerLitreKsh}
+          defaultBuyerChannel={localLedger.pricing.defaultBuyerChannel}
+          dateToday={dateToday}
           onClose={close}
-          onSaved={handleMilkSaved}
+          onSaved={handleLocalMilkSaved}
         />
       );
     }
@@ -3702,7 +3879,7 @@ export default function FarmerDashboard({
           onAddMilk={() => handleOpenAddMilk(activeAnimal.id)}
           onAddMedicine={() => handleOpenAddMedicine(activeAnimal.id)}
           onChangeStatus={(status) => { void handleAnimalStatusChange(activeAnimal.id, status); }}
-          milkRecords={milkRecords}
+          milkRecords={mergedMilkRecords}
           medicineRecords={medicineRecords}
         />
       );
@@ -3803,6 +3980,7 @@ export default function FarmerDashboard({
           <div className="mb-4 hidden items-center justify-between gap-3 rounded-md border border-[#34D399]/20 bg-[#34D399]/[0.06] px-3 py-2 text-[10px] text-[#C4D0C9] sm:flex"><span className="flex items-center gap-2"><Sparkles className="size-3.5 text-[#34D399]" /> Account dashboard</span><span className="hidden sm:inline">Live herd, health, marketplace, and booking records sync to your account.</span></div>
           {activeSection === 'overview' && renderOverview()}
           {activeSection === 'livestock' && renderLivestock()}
+          {activeSection === 'expenses' && renderExpenses()}
           {activeSection === 'marketplace' && renderMarketplace()}
           {activeSection === 'vet' && renderVet()}
           {activeSection === 'finance' && renderFinance()}
@@ -4414,13 +4592,25 @@ function AnimalDetailsModal({
                     <span className="min-w-0">
                       <span className="block text-xs font-semibold text-[#E7EFEA]">
                         {record.recordedOn} · {record.session}
+                        {typeof record.pricePerLitreKsh === 'number' && record.pricePerLitreKsh > 0 && (
+                          <span className="ml-1.5 text-[10px] font-normal text-[#829189]">
+                            @ {formatLedgerKsh(record.pricePerLitreKsh)}/L
+                          </span>
+                        )}
                       </span>
                       {record.notes && (
                         <span className="mt-0.5 block text-[10px] text-[#829189]">{record.notes}</span>
                       )}
                     </span>
-                    <span className="shrink-0 font-mono text-sm font-bold text-[#6EE7B7]">
-                      {record.amountLitres} L
+                    <span className="shrink-0 text-right">
+                      <span className="block font-mono text-sm font-bold text-[#6EE7B7]">
+                        {record.amountLitres} L
+                      </span>
+                      {typeof record.totalRevenueKsh === 'number' && record.totalRevenueKsh > 0 && (
+                        <span className="block font-mono text-[10px] font-semibold text-[#67E8F9]">
+                          {formatLedgerKsh(record.totalRevenueKsh)}
+                        </span>
+                      )}
                     </span>
                   </div>
                 ))}
@@ -5385,186 +5575,6 @@ function ToggleRow({ title, note, checked, onChange }: { title: string; note: st
 
 function EmptyState({ title, note }: { title: string; note: string }) {
   return <div className="rounded-lg border border-dashed border-[#2A4033] bg-[#111D18]/60 px-5 py-12 text-center"><Search className="mx-auto size-6 text-[#596A60]" /><h2 className="mt-3 text-sm font-bold text-[#D4DED8]">{title}</h2><p className="mt-1 text-xs text-[#829189]">{note}</p></div>;
-}
-
-function AddMilkDialog({ animals, defaultAnimalId, onClose, onSaved }: {
-  animals: Animal[];
-  defaultAnimalId?: string;
-  onClose: () => void;
-  onSaved: (record: MilkRecord) => void;
-}) {
-  const [animalId, setAnimalId] = useState(defaultAnimalId ?? '');
-  const [session, setSession] = useState<MilkSession>('Morning');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError('');
-    const formData = new FormData(event.currentTarget);
-    const amount = Number(formData.get('amount_litres'));
-    const recordedOn = String(formData.get('recorded_on') ?? '');
-    const notes = String(formData.get('notes') ?? '').trim() || null;
-    if (!animalId) {
-      setError('Choose which animal you are logging.');
-      return;
-    }
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setError('Enter a milk amount greater than zero (litres).');
-      return;
-    }
-    if (!recordedOn) {
-      setError('Pick the date the milk was collected.');
-      return;
-    }
-    setSaving(true);
-    try {
-      const record = await createMyMilkRecord(animalId, {
-        amount_litres: amount,
-        recorded_on: recordedOn,
-        session,
-        notes,
-      });
-      onSaved(record);
-    } catch (cause) {
-      setError(cause instanceof RecordDataError ? cause.message : 'We could not save this milk record.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div
-      className="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !saving) onClose();
-      }}
-    >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label="Add milk record"
-        className="my-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border border-[#2A4033] bg-[#111D18] p-4 shadow-2xl sm:p-6"
-      >
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#22D3EE]/15 text-[#67E8F9] sm:size-11">
-              <Milk className="size-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold tracking-[0.16em] text-[#22D3EE]">PRODUCTION LOG</p>
-              <h2 className="mt-0.5 text-lg font-bold text-[#F0F5F2] sm:text-xl">Add milk record</h2>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            type="button"
-            aria-label="Close dialog"
-            className="flex size-9 shrink-0 items-center justify-center rounded-md border border-[#2A4033] text-[#9AA9A0] hover:text-white"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <label className="block text-xs font-semibold text-[#C4D0C9]">
-            Animal
-            <select
-              value={animalId}
-              onChange={(event) => setAnimalId(event.target.value)}
-              required
-              className="mt-2 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none focus:border-[#22D3EE]"
-            >
-              <option value="">Choose an animal…</option>
-              {animals.map((animal) => (
-                <option key={animal.id} value={animal.id}>
-                  {animal.tagNumber} · {animal.name} · {animal.breed}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-xs font-semibold text-[#C4D0C9]">
-              Amount (litres)
-              <input
-                name="amount_litres"
-                type="number"
-                step="0.1"
-                min="0.1"
-                required
-                placeholder="e.g. 18.5"
-                className="mt-2 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none placeholder:text-[#596A60] focus:border-[#22D3EE]"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-[#C4D0C9]">
-              Date
-              <input
-                name="recorded_on"
-                type="date"
-                required
-                defaultValue={dateToday}
-                max={dateToday}
-                className="mt-2 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none focus:border-[#22D3EE]"
-              />
-            </label>
-          </div>
-
-          <div>
-            <span className="text-xs font-semibold text-[#C4D0C9]">Milking session</span>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {MILK_SESSIONS.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setSession(option)}
-                  className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition-colors ${session === option
-                    ? 'border-[#22D3EE]/60 bg-[#22D3EE]/15 text-[#67E8F9]'
-                    : 'border-[#2A4033] bg-[#0B1511] text-[#9AA9A0] hover:text-white'}`}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <label className="block text-xs font-semibold text-[#C4D0C9]">
-            Notes
-            <textarea
-              name="notes"
-              rows={3}
-              className="mt-2 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 py-2 text-sm text-white outline-none focus:border-[#22D3EE]"
-              placeholder="e.g. calf disturbed the morning milking"
-            />
-          </label>
-
-          {error && (
-            <p role="alert" className="rounded-md border border-[#FB7185]/25 bg-[#FB7185]/[0.07] px-3 py-2 text-xs text-[#FDA4AF]">
-              {error}
-            </p>
-          )}
-
-          <div className="flex items-center justify-end gap-2 border-t border-[#24372D] pt-4">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={onClose}
-              className="min-h-10 rounded-md border border-[#2A4033] px-4 text-xs font-semibold text-[#C4D0C9] hover:border-zinc-500 disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#22D3EE] px-4 text-xs font-bold text-[#07151A] transition-colors hover:bg-[#67E8F9] disabled:cursor-wait disabled:opacity-60"
-            >
-              {saving ? 'Saving…' : 'Save milk record'} <Check className="size-4" />
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
-  );
 }
 
 function AddMedicineDialog({ animals, defaultAnimalId, onClose, onSaved }: {
