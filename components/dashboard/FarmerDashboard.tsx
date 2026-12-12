@@ -5214,6 +5214,57 @@ function ListingDetailsModal({ listing, canManage, onClose, onDelete, onBlockSel
   );
 }
 
+const LISTING_CATEGORY_PLACEHOLDERS: Record<
+  ListingCategory,
+  { title: string; description: string; price: string }
+> = {
+  Livestock: {
+    title: 'e.g. Friesian heifer, 18 months',
+    description: 'Breed, age, milk yield or weight, vaccination & deworming status, viewing location…',
+    price: 'e.g. 85000',
+  },
+  Feed: {
+    title: 'e.g. Boma Rhodes hay bales or Dairy Meal 70kg',
+    description: 'Feed type, bag or bale weight, moisture quality, minimum order, pickup or delivery…',
+    price: 'e.g. 3200',
+  },
+  Supplements: {
+    title: 'e.g. Maclik Super mineral lick, 10kg',
+    description: 'Target animals, pack size, mineral/vitamin content, expiry date, bulk discount…',
+    price: 'e.g. 1450',
+  },
+  Equipment: {
+    title: 'e.g. Portable electric milking machine (single bucket)',
+    description: 'Brand, condition (new/used), capacity, power source, warranty, delivery…',
+    price: 'e.g. 48000',
+  },
+  Medicines: {
+    title: 'e.g. Albendazole 10% oral dewormer, 1L',
+    description: 'Active ingredient, target species, pack size, expiry date, storage & usage notes…',
+    price: 'e.g. 1200',
+  },
+  Produce: {
+    title: 'e.g. Fresh raw cow milk (20L) or Kienyeji eggs',
+    description: 'Milking/harvest time, quantity available, packaging, chilling or delivery options…',
+    price: 'e.g. 1300',
+  },
+  Transport: {
+    title: 'e.g. Livestock pickup & Canter transport (Bomet – Nakuru)',
+    description: 'Vehicle type, animal capacity, routes covered, availability, loading ramp…',
+    price: 'e.g. 6500',
+  },
+  Services: {
+    title: 'e.g. Silage chopping & bailing or AI breeding service',
+    description: 'Service scope, experience/certification, counties covered, rate per acre/animal…',
+    price: 'e.g. 2500',
+  },
+  Other: {
+    title: 'e.g. Treated fencing posts or dairy farm lease',
+    description: 'Describe the item, condition, quantity available, location, and terms…',
+    price: 'e.g. 5000',
+  },
+};
+
 function PostListingDialog({
   defaultCounty,
   initialImageFile,
@@ -5565,7 +5616,7 @@ function PostListingDialog({
               maxLength={120}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Friesian heifer, 18 months"
+              placeholder={LISTING_CATEGORY_PLACEHOLDERS[category].title}
               className="mt-2 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none placeholder:text-[#596A60] focus:border-[#F59E0B]"
             />
           </label>
@@ -5618,7 +5669,7 @@ function PostListingDialog({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="mt-2 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 py-2 text-sm text-white outline-none focus:border-[#F59E0B]"
-              placeholder="Age, breed, weight, health status, packaging, delivery…"
+              placeholder={LISTING_CATEGORY_PLACEHOLDERS[category].description}
             />
           </label>
 
@@ -5640,7 +5691,7 @@ function PostListingDialog({
               required
               value={priceKsh}
               onChange={(e) => setPriceKsh(e.target.value)}
-              placeholder="e.g. 85000"
+              placeholder={LISTING_CATEGORY_PLACEHOLDERS[category].price}
               className={`mt-2 h-10 w-full rounded-md border bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none placeholder:text-[#596A60] focus:border-[#F59E0B] ${
                 detectedResult && !detectedResult.rememberedPrice
                   ? 'border-[#F59E0B] ring-2 ring-[#F59E0B]/25'
