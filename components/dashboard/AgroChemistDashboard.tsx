@@ -6,10 +6,38 @@ import BrandLogo from '@/components/brand/BrandLogo';
 import LiveWeatherWidget from '@/components/dashboard/LiveWeatherWidget';
 import { useGpsWeather } from '@/hooks/useGpsWeather';
 import { signOutAndRedirect } from '@/lib/authNavigation';
+import { useNotificationAck } from '@/lib/notificationAck';
+
+const PACK_SIZE_TOKEN_RE = /\b\d+(?:\.\d+)?\s*(?:kgs?|kg|gms?|g|mls?|ml|ltrs?|litres?|l)\b/i;
+
+function syncProductTitleWithPackSize(name: string, packSize?: string): string {
+  const cleanName = name.trim();
+  const cleanPack = (packSize ?? '').trim();
+  if (!cleanName || !cleanPack) return cleanName;
+  const packTokenMatch = cleanPack.match(PACK_SIZE_TOKEN_RE);
+  if (!packTokenMatch) return cleanName;
+  const packToken = packTokenMatch[0].replace(/\s+/g, '');
+  if (PACK_SIZE_TOKEN_RE.test(cleanName)) {
+    return cleanName.replace(PACK_SIZE_TOKEN_RE, packToken);
+  }
+  return cleanName;
+}
+
+function formatProductDisplay(name: string, packSize?: string): { title: string; packBadge: string | null } {
+  const syncedTitle = syncProductTitleWithPackSize(name, packSize);
+  const cleanPack = (packSize ?? '').trim();
+  if (!cleanPack) return { title: syncedTitle, packBadge: null };
+  const packTokenMatch = cleanPack.match(PACK_SIZE_TOKEN_RE);
+  const packToken = packTokenMatch ? packTokenMatch[0].replace(/\s+/g, '').toLowerCase() : cleanPack.toLowerCase();
+  const titleAlreadyHasPack = syncedTitle.replace(/\s+/g, '').toLowerCase().includes(packToken);
+  return {
+    title: syncedTitle,
+    packBadge: titleAlreadyHasPack ? null : cleanPack,
+  };
+}
 import {
   AgroChemistDataError,
   DEFAULT_AGRO_SETTINGS,
-  deleteAgroProductFromMarketplace,
   loadMyAgroChemistAccount,
   loadMyAgroChemistDashboardState,
   saveMyAgroChemistDashboardState,
@@ -66,7 +94,7 @@ import { extractFirstName } from '@/lib/userDisplayName';
 type Page =
   | 'overview' | 'pos' | 'sales' | 'products' | 'stock' | 'suppliers' | 'debts' | 'etims'
   | 'expenses' | 'intelligence' | 'customers' | 'reports'
-  | 'profile' | 'verification' | 'settings' | 'signout';
+  | 'profile' | 'verification' | 'settings';
 
 export type Product = {
   id: string; name: string; category: 'Feed' | 'Drugs' | 'Supplements' | 'Equipment';
@@ -195,7 +223,6 @@ const NAV: { group: string; items: { id: Page; label: string; icon: string }[] }
       { id: 'profile', label: 'Shop Profile', icon: '👤' },
       { id: 'verification', label: 'Verification', icon: '✅' },
       { id: 'settings', label: 'Settings', icon: '⚙️' },
-      { id: 'signout', label: 'Sign out', icon: '🚪' },
     ],
   },
 ];
@@ -216,7 +243,6 @@ const MOBILE_NAV_LABELS: Record<Page, string> = {
   profile: 'Profile',
   verification: 'Verify',
   settings: 'Settings',
-  signout: 'Sign out',
 };
 
 const ROLES = [
@@ -1077,7 +1103,6 @@ function ProductsPage({
   onToggleProductPurchaseTerm,
   onUpdateStorefront,
   onRestockProduct,
-  onRemoveProduct,
   onAdvanceOrder,
   onSmartPhotoUpload,
   ...base
@@ -1093,7 +1118,6 @@ function ProductsPage({
   onToggleProductPurchaseTerm: (product: Product) => void;
   onUpdateStorefront: (id: string, patch: Partial<Product>) => void;
   onRestockProduct: (id: string) => void;
-  onRemoveProduct: (id: string) => void;
   onAdvanceOrder: (orderId: string, status: OnlineOrderStatus) => void;
   onSmartPhotoUpload: (file: File) => void;
 }) {
@@ -1102,10 +1126,10 @@ function ProductsPage({
   const [pricingFilter, setPricingFilter] = useState<'all' | 'negotiable' | 'fixed'>('all');
   const [q, setQ] = useState(initialQuery);
   const [editId, setEditId] = useState<string | null>(null);
-  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [manageId, setManageId] = useState<string | null>(null);
   const editProduct = useMemo(() => products.find(p => p.id === editId) ?? null, [products, editId]);
-  const productToRemove = useMemo(() => products.find(p => p.id === confirmRemoveId) ?? null, [products, confirmRemoveId]);
 
+  const [editName, setEditName] = useState('');
   const [editBuyPrice, setEditBuyPrice] = useState('');
   const [editPrice, setEditPrice] = useState('');
   const [editMinStock, setEditMinStock] = useState('');
@@ -1129,6 +1153,7 @@ function ProductsPage({
   const openEditor = (p: Product) => {
     setEditId(p.id);
     setEditDetectBanner(null);
+    setEditName(syncProductTitleWithPackSize(p.name, p.packSize));
     setEditBuyPrice(String(p.buyPrice));
     setEditPrice(String(p.sellPrice));
     setEditMinStock(String(p.minStock));
@@ -1180,6 +1205,8 @@ function ProductsPage({
   const saveEditor = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editProduct) return;
+    const cleanPackSize = editPackSize.trim() || undefined;
+    const syncedName = syncProductTitleWithPackSize(editName.trim() || editProduct.name, cleanPackSize);
     const nextBuy = Math.max(1, Number(editBuyPrice) || editProduct.buyPrice);
     const nextSell = Math.max(1, Number(editPrice) || editProduct.sellPrice);
     const rawMinNeg = editNegotiable && editMinNegPrice.trim() !== '' ? Number(editMinNegPrice) : undefined;
@@ -1190,11 +1217,11 @@ function ProductsPage({
     const nextMinNeg = rawMinNeg;
 
     rememberSmartProductPrice({
-      name: editProduct.name,
+      name: syncedName,
       agroCategory: editProduct.category,
       farmerCategory: mapAgroCategoryToListingCategory(editProduct.category),
       emoji: editProduct.emoji,
-      packSize: editPackSize.trim() || undefined,
+      packSize: cleanPackSize,
       supplier: editProduct.supplier,
       targetSpecies: editSpecies.trim() || undefined,
       dosageOrUsage: editDosage.trim() || undefined,
@@ -1207,13 +1234,14 @@ function ProductsPage({
     });
 
     onUpdateStorefront(editProduct.id, {
+      name: syncedName,
       buyPrice: nextBuy,
       sellPrice: nextSell,
       minStock: Math.max(0, Number(editMinStock) || 0),
       negotiable: editNegotiable,
       minNegotiablePrice: nextMinNeg,
       publishedOnline: editPublishedOnline,
-      packSize: editPackSize.trim() || undefined,
+      packSize: cleanPackSize,
       targetSpecies: editSpecies.trim() || undefined,
       dosageOrUsage: editDosage.trim() || undefined,
       withdrawalPeriod: editWithdraw.trim() || undefined,
@@ -1442,196 +1470,154 @@ function ProductsPage({
           <div className="product-record-grid">
             {rows.map(p => {
               const status = stockStatus(p);
-              const label = status === 'ok' ? `${p.stock} in stock` : status === 'out' ? 'OUT OF STOCK' : `${p.stock} left`;
+              const label = status === 'ok' ? `${p.stock} left` : status === 'out' ? 'Out' : `${p.stock} low`;
               const isOnline = Boolean(p.publishedOnline);
               const isNeg = Boolean(p.negotiable);
               const wholesale = getProductWholesaleSummary(p, supplierErpState);
+              const { title: displayTitle, packBadge } = formatProductDisplay(p.name, p.packSize);
+              const profitUnit = Math.round((p.sellPrice - p.buyPrice) * 100) / 100;
+              const marginPct = p.buyPrice > 0 ? Math.round((profitUnit / p.buyPrice) * 100) : 0;
               return (
-                <div className="product-row product-record-card" key={p.id} style={{ width: '100%', minWidth: 0, marginBottom: 0 }}>
-                  <div className="pr-icon">
+                <article className="agro-compact-card" key={p.id}>
+                  <div
+                    className="agro-compact-media"
+                    onClick={() => openEditor(p)}
+                    title={`Edit ${displayTitle}`}
+                  >
                     {p.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.imageUrl} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                      <img src={p.imageUrl} alt={displayTitle} />
                     ) : (
-                      p.emoji
+                      <span style={{ fontSize: '2rem' }}>{p.emoji}</span>
                     )}
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: 5,
+                        left: 5,
+                        fontSize: '0.58rem',
+                        padding: '2px 6px',
+                        borderRadius: 999,
+                        fontWeight: 800,
+                        background: isOnline ? 'rgba(6, 78, 59, 0.92)' : 'rgba(15, 23, 42, 0.88)',
+                        color: isOnline ? '#6ee7b7' : '#93c5fd',
+                        border: `1px solid ${isOnline ? 'rgba(52, 211, 153, 0.45)' : 'rgba(96, 165, 250, 0.35)'}`,
+                      }}
+                    >
+                      {isOnline ? (shopOpen ? '🌐 Live' : '🟡 Closed') : '🏪 Shop'}
+                    </span>
+                    <span
+                      className={`pr-stock stock-${status}`}
+                      style={{
+                        position: 'absolute',
+                        top: 5,
+                        right: 5,
+                        fontSize: '0.58rem',
+                        padding: '2px 6px',
+                      }}
+                    >
+                      {label}
+                    </span>
                   </div>
-                  <div className="pr-body">
-                    <div className="pr-name" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span>{p.name}</span>
-                      {p.packSize && (
-                        <span style={{ fontSize: '0.7rem', padding: '1px 7px', borderRadius: 6, background: 'var(--surface-2)', color: 'var(--text-mid)', fontWeight: 700 }}>
-                          {p.packSize}
+
+                  <div className="agro-compact-body">
+                    <div className="agro-compact-title" title={displayTitle}>
+                      {displayTitle}
+                      {packBadge && (
+                        <span
+                          style={{
+                            marginLeft: 4,
+                            fontSize: '0.62rem',
+                            padding: '1px 5px',
+                            borderRadius: 4,
+                            background: 'var(--surface-2)',
+                            color: 'var(--text-mid)',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {packBadge}
                         </span>
                       )}
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 4 }}>
+                      <span className="pr-price" style={{ fontSize: '0.88rem' }}>{formatKsh(p.sellPrice)}</span>
                       <span
                         style={{
-                          fontSize: '0.65rem',
-                          padding: '2px 8px',
-                          borderRadius: 999,
+                          fontSize: '0.6rem',
                           fontWeight: 800,
-                          background: isOnline ? 'rgba(52, 211, 153, 0.15)' : 'rgba(96, 165, 250, 0.14)',
-                          color: isOnline ? '#34d399' : '#93c5fd',
-                          border: `1px solid ${isOnline ? 'rgba(52, 211, 153, 0.35)' : 'rgba(96, 165, 250, 0.32)'}`,
+                          color: profitUnit >= 0 ? '#34d399' : '#f87171',
                         }}
                       >
-                        {isOnline ? '🌐 Authorized on Marketplace' : '🏪 Shop Record Only'}
+                        {profitUnit >= 0 ? `+${marginPct}%` : `${marginPct}%`}
                       </span>
+                    </div>
+
+                    <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      Cost {formatKsh(p.buyPrice)} · {p.supplier}
+                    </div>
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                       <span
                         style={{
-                          fontSize: '0.65rem',
-                          padding: '2px 8px',
+                          fontSize: '0.56rem',
+                          padding: '1px 5px',
                           borderRadius: 999,
                           fontWeight: 800,
-                          background: isNeg ? 'rgba(251, 191, 36, 0.15)' : 'var(--surface-3)',
+                          background: isNeg ? 'rgba(251, 191, 36, 0.14)' : 'var(--surface-3)',
                           color: isNeg ? '#fbbf24' : 'var(--text-muted)',
-                          border: `1px solid ${isNeg ? 'rgba(251, 191, 36, 0.35)' : 'var(--border)'}`,
                         }}
                       >
-                        {isNeg
-                          ? `🤝 Negotiable${p.minNegotiablePrice ? ` (Min ${formatKsh(p.minNegotiablePrice)})` : ''}`
-                          : '🔒 Fixed Price'}
+                        {isNeg ? '🤝 Neg' : '🔒 Fixed'}
                       </span>
                       <span
                         style={{
-                          fontSize: '0.65rem',
-                          padding: '2px 8px',
+                          fontSize: '0.56rem',
+                          padding: '1px 5px',
                           borderRadius: 999,
                           fontWeight: 800,
-                          background:
-                            wholesale.classification === 'Credit'
-                              ? 'rgba(239, 68, 68, 0.15)'
-                              : wholesale.classification === 'Split'
-                                ? 'rgba(251, 191, 36, 0.15)'
-                                : 'rgba(52, 211, 153, 0.15)',
-                          color:
-                            wholesale.classification === 'Credit'
-                              ? '#f87171'
-                              : wholesale.classification === 'Split'
-                                ? '#fbbf24'
-                                : '#34d399',
-                          border: `1px solid ${
-                            wholesale.classification === 'Credit'
-                              ? 'rgba(239, 68, 68, 0.38)'
-                              : wholesale.classification === 'Split'
-                                ? 'rgba(251, 191, 36, 0.38)'
-                                : 'rgba(52, 211, 153, 0.35)'
-                          }`,
+                          background: wholesale.classification === 'Credit' ? 'rgba(239, 68, 68, 0.14)' : 'rgba(52, 211, 153, 0.14)',
+                          color: wholesale.classification === 'Credit' ? '#f87171' : '#34d399',
                         }}
                       >
                         {wholesale.classification === 'Credit'
-                          ? `📝 Supplied on Credit (${wholesale.balanceOwed > 0 ? `Owes ${formatKsh(wholesale.balanceOwed)}` : 'Settled'})`
+                          ? '📝 Credit'
                           : wholesale.classification === 'Split'
-                            ? `⚖️ Split Purchase (${wholesale.balanceOwed > 0 ? `Owes ${formatKsh(wholesale.balanceOwed)}` : 'Settled'})`
-                            : '💵 Bought on Cash (Paid)'}
+                            ? '⚖️ Split'
+                            : '💵 Cash'}
                       </span>
-                      {p.bulkMinQty && p.bulkDiscountPct && (
-                        <span style={{ fontSize: '0.65rem', padding: '2px 8px', borderRadius: 999, background: 'rgba(168, 85, 247, 0.14)', color: '#c084fc', fontWeight: 800 }}>
-                          🏷️ Buy {p.bulkMinQty}+ save {p.bulkDiscountPct}%
-                        </span>
-                      )}
                     </div>
-                    <div className="pr-meta" style={{ marginTop: 3 }}>
-                      <span>🏷️ {p.id}</span>
-                      <span>· Cluster: <strong>{mapAgroCategoryToListingCategory(p.category)}</strong></span>
-                      <span>· Supplier: <strong>{p.supplier}</strong></span>
-                      <span>· Cost: {formatKsh(p.buyPrice)}</span>
-                      {wholesale.invoiceNo !== '—' && <span>· Invoice: {wholesale.invoiceNo}</span>}
-                      <span>
-                        · {isOnline
-                          ? p.stock > 0 && shopOpen
-                            ? `🟢 Available to Online Farmers (${p.stock} units)`
-                            : p.stock === 0
-                              ? '🔴 Out of Stock Online'
-                              : '🟡 Shop Closed'
-                          : '🔒 Internal Shop Record'}
-                      </span>
-                      {p.targetSpecies && <span>· 🐄 {p.targetSpecies}</span>}
-                      {p.dosageOrUsage && <span>· 📋 {p.dosageOrUsage}</span>}
-                    </div>
-                  </div>
-                  <div className="pr-right" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <div style={{ textAlign: 'right', marginRight: 6 }}>
-                      <div className="pr-price">{formatKsh(p.sellPrice)}</div>
-                      <span className={`pr-stock stock-${status}`}>{label}</span>
-                    </div>
-                    {isOnline && (
-                      <Link
-                        href={`/dashboard/farmer?section=marketplace&category=${encodeURIComponent(mapAgroCategoryToListingCategory(p.category))}`}
-                        className="btn btn-outline btn-sm"
-                        style={{ textDecoration: 'none', color: '#34d399', borderColor: 'rgba(52, 211, 153, 0.4)' }}
-                        title="Open this item's cluster directly in the Farmer Marketplace"
-                      >
-                        ↗ View in {mapAgroCategoryToListingCategory(p.category)}
-                      </Link>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => onToggleProductPurchaseTerm(p)}
-                      title="Switch how this stock was bought from the supplier (Cash Paid vs Supplied on Credit)"
-                      style={{
-                        borderColor: wholesale.classification === 'Credit' ? 'rgba(239, 68, 68, 0.5)' : 'rgba(52, 211, 153, 0.45)',
-                        color: wholesale.classification === 'Credit' ? '#f87171' : '#34d399',
-                      }}
-                    >
-                      {wholesale.classification === 'Credit' ? '📝 On Credit (Switch to Cash)' : '💵 Cash Bought (Mark Credit)'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => onToggleNegotiable(p.id)}
-                      title="Toggle whether farmers can negotiate this product's price"
-                      style={{
-                        borderColor: isNeg ? 'rgba(251, 191, 36, 0.5)' : undefined,
-                        color: isNeg ? '#fbbf24' : undefined,
-                      }}
-                    >
-                      {isNeg ? '🤝 Negotiable ✓' : '🔒 Make Negotiable'}
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${isOnline ? 'btn-outline' : 'btn-green'}`}
-                      onClick={() => onTogglePublish(p.id)}
-                      title={isOnline ? 'Revoke Marketplace visibility (keep in shop records only)' : 'Authorize this shop item to appear on the Farmer Marketplace'}
-                    >
-                      {isOnline ? '🏪 Keep Shop-Only' : '🌐 Allow on Marketplace'}
-                    </button>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+
+                    <div className="agro-compact-actions">
                       <button
                         type="button"
-                        className="btn btn-outline btn-sm"
+                        className="agro-compact-btn"
                         onClick={() => openEditor(p)}
+                        title="Edit product title, photo, pack size, price, and details"
                       >
-                        ✏️ Edit Record
+                        ✏️ Edit
                       </button>
                       <button
                         type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={() => setConfirmRemoveId(p.id)}
-                        title={
-                          isOnline
-                            ? 'Remove this product permanently from your shop and Farmer Marketplace'
-                            : 'Remove this product permanently from your shop records'
-                        }
-                        style={{
-                          borderColor: 'rgba(239, 68, 68, 0.5)',
-                          color: '#f87171',
-                          background: 'rgba(239, 68, 68, 0.08)',
-                        }}
+                        className="agro-compact-btn primary"
+                        onClick={() => onRestockProduct(p.id)}
+                        title="Add stock"
                       >
-                        🗑️ Remove
+                        + Stock
+                      </button>
+                      <button
+                        type="button"
+                        className="agro-compact-btn"
+                        onClick={() => setManageId(p.id)}
+                        aria-label={`More options for ${displayTitle}`}
+                        title="Marketplace & credit controls"
+                        style={{ padding: '4px 7px' }}
+                      >
+                        ⋯
                       </button>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => onRestockProduct(p.id)}
-                    >
-                      + Stock
-                    </button>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
@@ -1761,12 +1747,74 @@ function ProductsPage({
         )}
       </div>
 
+      {manageId && (() => {
+        const p = products.find(item => item.id === manageId);
+        if (!p) return null;
+        const isOnline = Boolean(p.publishedOnline);
+        const isNeg = Boolean(p.negotiable);
+        const wholesale = getProductWholesaleSummary(p, supplierErpState);
+        const { title: displayTitle } = formatProductDisplay(p.name, p.packSize);
+        return (
+          <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setManageId(null); }}>
+            <div className="modal" role="dialog" aria-modal="true" aria-label={`Controls for ${displayTitle}`}>
+              <button className="modal-close" type="button" onClick={() => setManageId(null)} aria-label="Close">✕</button>
+              <h2>{displayTitle}</h2>
+              <p>
+                {p.id} · {mapAgroCategoryToListingCategory(p.category)} · Supplier: <strong>{p.supplier}</strong> · Cost {formatKsh(p.buyPrice)} · Sell {formatKsh(p.sellPrice)} ({p.stock} in stock)
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+                <button
+                  type="button"
+                  className={`btn ${isOnline ? 'btn-outline' : 'btn-green'}`}
+                  onClick={() => { onTogglePublish(p.id); setManageId(null); }}
+                >
+                  {isOnline ? '🏪 Keep Shop-Only (Hide from Marketplace)' : '🌐 Allow on Farmer Marketplace'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => { onToggleNegotiable(p.id); setManageId(null); }}
+                >
+                  {isNeg ? '🔒 Switch to Fixed Price' : '🤝 Mark as Negotiable'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => { onToggleProductPurchaseTerm(p); setManageId(null); }}
+                >
+                  {wholesale.classification === 'Credit'
+                    ? `💵 Switch to Cash Bought (${wholesale.balanceOwed > 0 ? `Owes ${formatKsh(wholesale.balanceOwed)}` : 'Settled'})`
+                    : '📝 Mark Supplied on Credit'}
+                </button>
+                {isOnline && (
+                  <Link
+                    href={`/dashboard/farmer?section=marketplace&category=${encodeURIComponent(mapAgroCategoryToListingCategory(p.category))}`}
+                    className="btn btn-outline"
+                    style={{ textDecoration: 'none', color: '#34d399', borderColor: 'rgba(52, 211, 153, 0.4)' }}
+                    onClick={() => setManageId(null)}
+                  >
+                    ↗ View in Farmer {mapAgroCategoryToListingCategory(p.category)}
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => { setManageId(null); openEditor(p); }}
+                >
+                  ✏️ Full Edit (Title, Photo, Pack Size, Price)
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {editProduct && (
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setEditId(null); }}>
           <div className="modal wide" role="dialog" aria-modal="true" aria-label={`Edit shop record for ${editProduct.name}`}>
             <button className="modal-close" type="button" onClick={() => setEditId(null)} aria-label="Close">✕</button>
-            <h2>🏪 Edit Shop Item &amp; Marketplace Authority · {editProduct.name}</h2>
-            <p>Update shop inventory records, pricing negotiability, and control whether this item is authorized on the Farmer Marketplace.</p>
+            <h2>🏪 Edit Shop Item &amp; Marketplace Authority</h2>
+            <p>Update the product title, photo, pack size, pricing negotiability, and Farmer Marketplace visibility.</p>
             {editDetectBanner && (
               <div
                 style={{
@@ -1784,13 +1832,25 @@ function ProductsPage({
               </div>
             )}
             <form onSubmit={saveEditor} noValidate>
+              <div className="form-group" style={{ marginBottom: 12 }}>
+                <label className="form-label" htmlFor="edit-prod-name">Product Title</label>
+                <input
+                  id="edit-prod-name"
+                  className="form-input"
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={e => setEditName(e.target.value)}
+                  placeholder="e.g. High-Yield Dairy Meal 5kg"
+                />
+              </div>
               <div className="form-grid">
                 <div className="form-group">
                   <label className="form-label">Product Photo</label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     {editImage ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={editImage} alt={editProduct.name} style={{ width: 52, height: 52, borderRadius: 10, objectFit: 'cover', border: '1px solid var(--border)' }} />
+                      <img src={editImage} alt={editName || editProduct.name} style={{ width: 52, height: 52, borderRadius: 10, objectFit: 'cover', border: '1px solid var(--border)' }} />
                     ) : (
                       <div style={{ width: 52, height: 52, borderRadius: 10, background: 'var(--surface-2)', display: 'grid', placeItems: 'center', fontSize: '1.6rem', border: '1px solid var(--border)' }}>
                         {editProduct.emoji}
@@ -1809,7 +1869,18 @@ function ProductsPage({
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="edit-pack">Pack Size / Packaging</label>
-                  <input id="edit-pack" className="form-input" type="text" value={editPackSize} onChange={e => setEditPackSize(e.target.value)} placeholder="e.g. 50kg Bag, 100ml Vial" />
+                  <input
+                    id="edit-pack"
+                    className="form-input"
+                    type="text"
+                    value={editPackSize}
+                    onChange={e => {
+                      const nextPack = e.target.value;
+                      setEditPackSize(nextPack);
+                      setEditName(prev => syncProductTitleWithPackSize(prev, nextPack));
+                    }}
+                    placeholder="e.g. 5kg, 50kg Bag, 100ml Vial"
+                  />
                 </div>
               </div>
 
@@ -1981,57 +2052,6 @@ function ProductsPage({
           </div>
         </div>
       )}
-
-      {productToRemove && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setConfirmRemoveId(null); }}>
-          <div className="modal" role="dialog" aria-modal="true" aria-label={`Remove ${productToRemove.name}`}>
-            <button className="modal-close" type="button" onClick={() => setConfirmRemoveId(null)} aria-label="Close">✕</button>
-            <h2>🗑️ Remove Product?</h2>
-            <p style={{ marginTop: 8 }}>
-              Are you sure you want to permanently remove <strong>{productToRemove.name}</strong> ({productToRemove.stock} in stock)?
-            </p>
-            <div
-              style={{
-                marginTop: 12,
-                padding: '10px 12px',
-                borderRadius: 8,
-                background: 'rgba(239, 68, 68, 0.12)',
-                border: '1px solid rgba(239, 68, 68, 0.35)',
-                color: '#fca5a5',
-                fontSize: '0.78rem',
-                lineHeight: 1.45,
-              }}
-            >
-              {productToRemove.publishedOnline
-                ? 'This product will be deleted from your Agro-Vet shop inventory AND immediately removed from the live Farmer Marketplace.'
-                : 'This product will be permanently deleted from your Agro-Vet shop inventory records.'}
-            </div>
-            <div className="dialog-actions" style={{ marginTop: 18 }}>
-              <button className="btn btn-outline" type="button" onClick={() => setConfirmRemoveId(null)}>
-                Cancel
-              </button>
-              <button
-                className="btn"
-                type="button"
-                onClick={() => {
-                  const targetId = productToRemove.id;
-                  if (editId === targetId) setEditId(null);
-                  setConfirmRemoveId(null);
-                  onRemoveProduct(targetId);
-                }}
-                style={{
-                  background: '#dc2626',
-                  borderColor: '#ef4444',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                }}
-              >
-                🗑️ Yes, Remove Product
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }
@@ -2045,7 +2065,6 @@ function StockPage({
   onSwitchInvoiceTerm,
   onPaySupplierInvoice,
   onOpenCreditStock,
-  onRemoveProduct,
   ...base
 }: PageBase & {
   products: Product[];
@@ -2056,11 +2075,8 @@ function StockPage({
   onSwitchInvoiceTerm: (invoiceId: string) => void;
   onPaySupplierInvoice: (invoiceId: string) => void;
   onOpenCreditStock: () => void;
-  onRemoveProduct: (id: string) => void;
 }) {
   const [purchaseTermFilter, setPurchaseTermFilter] = useState<'ALL' | PaymentClassification>('ALL');
-  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
-  const productToRemove = useMemo(() => products.find(p => p.id === confirmRemoveId) ?? null, [products, confirmRemoveId]);
   const totalValue = products.reduce((a, p) => a + p.buyPrice * p.stock, 0);
   const totalRetail = products.reduce((a, p) => a + p.sellPrice * p.stock, 0);
   const lowStock = products.filter(p => p.stock <= p.minStock);
@@ -2162,7 +2178,6 @@ function StockPage({
                   <th>Pricing Terms</th>
                   <th>Visibility Authority</th>
                   <th>Value</th>
-                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -2252,26 +2267,6 @@ function StockPage({
                         </button>
                       </td>
                       <td data-label="Value" className="mono">{formatKsh(p.buyPrice * p.stock)}</td>
-                      <td data-label="Action">
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          onClick={() => setConfirmRemoveId(p.id)}
-                          title={
-                            isOnline
-                              ? 'Remove product from shop and Farmer Marketplace'
-                              : 'Remove product from shop records'
-                          }
-                          style={{
-                            fontSize: '0.68rem',
-                            padding: '3px 8px',
-                            borderColor: 'rgba(239, 68, 68, 0.5)',
-                            color: '#f87171',
-                          }}
-                        >
-                          🗑️ Remove
-                        </button>
-                      </td>
                     </tr>
                   );
                 })}
@@ -2282,54 +2277,6 @@ function StockPage({
           <EmptyState icon="📦" title="No stock records yet" subtitle="Use '+ Buy / Add Stock (Cash or Credit)' to log your first supplier delivery." />
         )}
       </div>
-
-      {productToRemove && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setConfirmRemoveId(null); }}>
-          <div className="modal" role="dialog" aria-modal="true" aria-label={`Remove ${productToRemove.name}`}>
-            <button className="modal-close" type="button" onClick={() => setConfirmRemoveId(null)} aria-label="Close">✕</button>
-            <h2>🗑️ Remove Product?</h2>
-            <p style={{ marginTop: 8 }}>
-              Permanently remove <strong>{productToRemove.name}</strong> ({productToRemove.stock} in stock)?
-            </p>
-            <div
-              style={{
-                marginTop: 12,
-                padding: '10px 12px',
-                borderRadius: 8,
-                background: 'rgba(239, 68, 68, 0.12)',
-                border: '1px solid rgba(239, 68, 68, 0.35)',
-                color: '#fca5a5',
-                fontSize: '0.78rem',
-                lineHeight: 1.45,
-              }}
-            >
-              {productToRemove.publishedOnline
-                ? 'This deletes the item from your shop stock AND removes it from the live Farmer Marketplace.'
-                : 'This permanently deletes the item from your shop stock records.'}
-            </div>
-            <div className="dialog-actions" style={{ marginTop: 18 }}>
-              <button className="btn btn-outline" type="button" onClick={() => setConfirmRemoveId(null)}>Cancel</button>
-              <button
-                className="btn"
-                type="button"
-                onClick={() => {
-                  const targetId = productToRemove.id;
-                  setConfirmRemoveId(null);
-                  onRemoveProduct(targetId);
-                }}
-                style={{
-                  background: '#dc2626',
-                  borderColor: '#ef4444',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                }}
-              >
-                🗑️ Yes, Remove Product
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Supplier Deliveries & Stock Purchase Ledger */}
       <div className="panel" style={{ marginTop: 16 }}>
@@ -5884,42 +5831,6 @@ export default function AgroChemistDashboard({
     setQuickModal('add-stock');
   }, []);
 
-  const handleRemoveProduct = useCallback((id: string) => {
-    const target = products.find(item => item.id === id);
-    if (!target) return;
-
-    const remaining = products.filter(p => p.id !== id);
-    setProducts(remaining);
-    setRestockProductId(prev => (prev === id ? undefined : prev));
-
-    // Immediately update local storefront cache so same-browser Farmer Marketplace tabs sync instantly
-    const remainingPublished = remaining
-      .filter(p => Boolean(p.publishedOnline))
-      .map(p => ({
-        ...p,
-        publishedOnline: true,
-        negotiable: Boolean(p.negotiable),
-        updatedAt: p.updatedAt || new Date().toISOString(),
-      }));
-    saveAgroStorefrontProducts(remainingPublished);
-
-    // Immediately remove any live Farmer Marketplace listing in Supabase too
-    void deleteAgroProductFromMarketplace(id).catch(error => {
-      setDataError(
-        error instanceof Error
-          ? error.message
-          : 'Removed from shop, but could not remove the Marketplace listing right now.',
-      );
-    });
-
-    showToast(
-      target.publishedOnline
-        ? `Removed "${target.name}" from your shop & Farmer Marketplace 🗑️`
-        : `Removed "${target.name}" from your shop records 🗑️`,
-      '🗑️',
-    );
-  }, [products, showToast]);
-
   const handleTogglePublish = useCallback((id: string) => {
     const product = products.find(item => item.id === id);
     if (product && !product.publishedOnline && !shopProfileReady) {
@@ -6165,12 +6076,6 @@ export default function AgroChemistDashboard({
     ).length;
     return pendingApprovals + overdueSup;
   }, [supplierErpState]);
-  const alertCount =
-    (agroSettings.lowStockAlerts ? lowStockCount : 0) +
-    etimsPendingCount +
-    (agroSettings.debtReminders ? overdueDebtsCount : 0) +
-    (agroSettings.newOrderAlerts ? pendingOnlineOrders : 0) +
-    supplierPendingOrOverdueCount;
 
   const realInquiries = useMemo(
     () =>
@@ -6292,6 +6197,17 @@ export default function AgroChemistDashboard({
     return undefined;
   };
 
+  const { ackedIds: ackedNotifIds, acknowledge: acknowledgeNotifs } = useNotificationAck(`agro-notif:${email}`);
+  const { ackedIds: ackedInquiryIds, acknowledge: acknowledgeInquiries } = useNotificationAck(`agro-inq:${email}`);
+  const unreadNotifCount = useMemo(() => {
+    const ackSet = new Set(ackedNotifIds);
+    return realNotifications.filter(n => !ackSet.has(n.id)).length;
+  }, [ackedNotifIds, realNotifications]);
+  const unreadInquiryCount = useMemo(() => {
+    const ackSet = new Set(ackedInquiryIds);
+    return realInquiries.filter(i => !ackSet.has(i.id)).length;
+  }, [ackedInquiryIds, realInquiries]);
+
   const handleGlobalSearch = useCallback((rawTerm: string) => {
     const term = rawTerm.trim();
     if (!term) return;
@@ -6367,7 +6283,6 @@ export default function AgroChemistDashboard({
           onToggleProductPurchaseTerm={handleToggleProductPurchaseTerm}
           onUpdateStorefront={handleUpdateStorefront}
           onRestockProduct={handleRestockProduct}
-          onRemoveProduct={handleRemoveProduct}
           onAdvanceOrder={handleAdvanceOrder}
           onSmartPhotoUpload={handleSmartPhotoUpload}
         />
@@ -6383,7 +6298,6 @@ export default function AgroChemistDashboard({
           onSwitchInvoiceTerm={handleSwitchInvoiceTerm}
           onPaySupplierInvoice={handlePaySupplierInvoice}
           onOpenCreditStock={handleOpenCreditStock}
-          onRemoveProduct={handleRemoveProduct}
         />
       );
       case 'suppliers': return (
@@ -6474,10 +6388,9 @@ export default function AgroChemistDashboard({
           <div key={section.group}>
             <div className="side-section">{section.group}</div>
             {section.items.map(item => {
-              const isSignout = item.id === 'signout';
               const badge = navBadgeFor(item.id);
               return (
-                <button key={item.id} className={`side-link${isSignout ? ' signout' : page === item.id ? ' active' : ''}`} type="button" onClick={isSignout ? handleLogout : () => go(item.id)} aria-label={item.label} aria-current={isSignout ? undefined : page === item.id ? 'page' : undefined} title={item.label} style={isSignout ? { color: '#d97706', borderColor: '#d97706' } : undefined}>
+                <button key={item.id} className={`side-link${page === item.id ? ' active' : ''}`} type="button" onClick={() => go(item.id)} aria-label={item.label} aria-current={page === item.id ? 'page' : undefined} title={item.label}>
                   <span className="sl-icon">{item.icon}</span>
                   <span className="side-link-label">{item.label}</span>
                   <span className="side-link-mobile-label">{MOBILE_NAV_LABELS[item.id]}</span>
@@ -6527,18 +6440,24 @@ export default function AgroChemistDashboard({
               type="button"
               title="Messages & inquiries"
               aria-label="Messages and inquiries"
-              onClick={() => setHeaderPanel(current => (current === 'inquiries' ? null : 'inquiries'))}
+              onClick={() => {
+                acknowledgeInquiries(realInquiries.map(i => i.id));
+                setHeaderPanel(current => (current === 'inquiries' ? null : 'inquiries'));
+              }}
             >
-              💬{realInquiries.length > 0 && <span className="badge-num">{realInquiries.length}</span>}
+              💬{unreadInquiryCount > 0 && <span className="badge-num">{unreadInquiryCount}</span>}
             </button>
             <button
               className="icon-btn"
               type="button"
               title="Notifications"
               aria-label="Notifications"
-              onClick={() => setHeaderPanel(current => (current === 'notifications' ? null : 'notifications'))}
+              onClick={() => {
+                acknowledgeNotifs(realNotifications.map(n => n.id));
+                setHeaderPanel(current => (current === 'notifications' ? null : 'notifications'));
+              }}
             >
-              🔔{alertCount > 0 && <span className="badge-num">{alertCount}</span>}
+              🔔{unreadNotifCount > 0 && <span className="badge-num">{unreadNotifCount}</span>}
             </button>
             <button className="user-avatar-btn" type="button" title="Open settings" onClick={() => go('settings')}>{avatar}</button>
           </div>

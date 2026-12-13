@@ -12,6 +12,7 @@ import {
   UserRound, X, type LucideIcon,
 } from 'lucide-react';
 import { signOutAndRedirect } from '@/lib/authNavigation';
+import { useNotificationAck } from '@/lib/notificationAck';
 import { useGpsWeather } from '@/hooks/useGpsWeather';
 import { useVetMetrics } from '@/hooks/useVetMetrics';
 import LiveWeatherWidget from '@/components/dashboard/LiveWeatherWidget';
@@ -1326,76 +1327,64 @@ export default function VeterinarianDashboard({
           </div>
         </div>
 
-        {/* Mobile card list (full visibility — zero clipped columns) */}
-        <div className="space-y-2.5 md:hidden">
+        {/* Mobile 2-column compact card grid */}
+        <div className="grid grid-cols-2 gap-2 md:hidden">
           {filteredPatients.length ? (
             filteredPatients.map((p) => {
               const meta = getPatientStatusMeta(p.status as PatientStatus);
               return (
                 <article
                   key={p.id}
-                  className="rounded-lg border border-[#1C3A4A] bg-[#062E40] p-3 transition-colors hover:border-[#22D3EE]/40"
+                  className="flex flex-col rounded-lg border border-[#1C3A4A] bg-[#062E40] p-2.5 transition-colors hover:border-[#22D3EE]/40"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                      <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#1C3A4A] bg-[#042230]/80 text-xs font-bold text-[#67E8F9]">
-                        {p.photoDataUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={p.photoDataUrl} alt={p.name} className="size-full object-cover" />
-                        ) : (
-                          (p.tag || p.name || 'P').charAt(0).toUpperCase()
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-[#F0F7FA]">{p.name}</p>
-                        <p className="truncate text-[11px] text-[#93B3C3]">
-                          {p.breed} · {p.species}
-                        </p>
-                      </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#1C3A4A] bg-[#042230]/80 text-[11px] font-bold text-[#67E8F9]">
+                      {p.photoDataUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p.photoDataUrl} alt={p.name} className="size-full object-cover" />
+                      ) : (
+                        (p.tag || p.name || 'P').charAt(0).toUpperCase()
+                      )}
                     </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-[#F0F7FA]">{p.name}</p>
+                      <p className="truncate text-[10px] text-[#93B3C3]">
+                        {p.breed} · {p.species}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-1.5 flex items-center justify-between gap-1">
+                    <span className="truncate font-mono text-[10px] text-[#67E8F9]">{p.tag || '—'}</span>
                     <span
-                      className={`shrink-0 whitespace-nowrap inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold ${meta.badgeClass}`}
+                      className={`shrink-0 whitespace-nowrap inline-flex items-center rounded border px-1.5 py-0.5 text-[9px] font-bold ${meta.badgeClass}`}
                     >
                       {meta.label}
                     </span>
                   </div>
 
-                  <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#1C3A4A]/70 pt-2.5 text-xs">
-                    <div className="min-w-0">
-                      <dt className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#7A95A3]">Owner</dt>
-                      <dd className="mt-0.5 truncate font-medium text-[#F0F7FA]">{p.owner}</dd>
-                      {p.ownerPhone && (
-                        <dd className="truncate text-[10px] text-[#93B3C3]">{p.ownerPhone}</dd>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <dt className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#7A95A3]">Location</dt>
-                      <dd className="mt-0.5 break-words text-[#B8CDD8]">{p.location || 'Not set'}</dd>
-                    </div>
-                    <div className="min-w-0">
-                      <dt className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#7A95A3]">Tag / ID</dt>
-                      <dd className="mt-0.5 truncate font-mono text-[11px] text-[#67E8F9]">{p.tag || '—'}</dd>
-                    </div>
-                    <div className="min-w-0">
-                      <dt className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#7A95A3]">Next due</dt>
-                      <dd className="mt-0.5 font-mono text-[11px] text-[#B8CDD8]">{p.nextDue || '—'}</dd>
-                    </div>
-                  </dl>
+                  <div className="mt-2 space-y-0.5 border-t border-[#1C3A4A]/70 pt-1.5 text-[10px] text-[#B8CDD8]">
+                    <p className="truncate"><span className="text-[#7A95A3]">Owner:</span> {p.owner}</p>
+                    <p className="truncate"><span className="text-[#7A95A3]">Area:</span> {p.location || 'Not set'}</p>
+                    {p.nextDue && (
+                      <p className="truncate font-mono text-[9.5px] text-[#93B3C3]">Due: {p.nextDue}</p>
+                    )}
+                  </div>
 
-                  <div className="mt-3 border-t border-[#1C3A4A]/70 pt-2.5">
+                  <div className="mt-auto pt-2">
                     <button
                       type="button"
                       onClick={() => setDialog({ kind: 'patient-details', patientId: p.id })}
-                      className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-md border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-3 text-xs font-semibold text-[#67E8F9] hover:bg-[#22D3EE]/20 hover:text-white"
+                      className="inline-flex min-h-8 w-full items-center justify-center gap-1 rounded-md border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-2 text-[11px] font-semibold text-[#67E8F9] hover:bg-[#22D3EE]/20 hover:text-white"
                     >
-                      View patient chart <ArrowRight className="size-3.5" />
+                      Chart <ArrowRight className="size-3" />
                     </button>
                   </div>
                 </article>
               );
             })
           ) : (
-            <div className="rounded-lg border border-[#1C3A4A] bg-[#062E40] px-4 py-10 text-center text-xs text-[#7A95A3]">
+            <div className="col-span-2 rounded-lg border border-[#1C3A4A] bg-[#062E40] px-4 py-10 text-center text-xs text-[#7A95A3]">
               {patients.length === 0
                 ? 'No patients registered yet. Click Add patient to record your first patient.'
                 : 'No patients match your filters.'}
@@ -2854,7 +2843,11 @@ export default function VeterinarianDashboard({
 
     return items;
   }, [bookings, patients]);
-  const notificationsCount = vetNotifications.length;
+  const { ackedIds: ackedVetNotifIds, acknowledge: acknowledgeVetNotifs } = useNotificationAck(`vet-notif:${email}`);
+  const notificationsCount = useMemo(() => {
+    const ackSet = new Set(ackedVetNotifIds);
+    return vetNotifications.filter((item) => !ackSet.has(item.id)).length;
+  }, [ackedVetNotifIds, vetNotifications]);
 
   return (
     <div className="min-h-dvh overflow-x-clip bg-[#071018] text-[#F0F7FA]">
@@ -2935,7 +2928,10 @@ export default function VeterinarianDashboard({
           <div className={`${mobileSearchOpen ? 'hidden md:flex' : 'flex'} ml-auto shrink-0 items-center gap-2`}>
             <button
               type="button"
-              onClick={() => setNotificationsOpen((open) => !open)}
+              onClick={() => {
+                acknowledgeVetNotifs(vetNotifications.map((item) => item.id));
+                setNotificationsOpen((open) => !open);
+              }}
               aria-label="Notifications"
               className="relative flex size-9 items-center justify-center rounded-md border border-[#1C3A4A] bg-[#062E40] text-[#93B3C3] hover:text-white"
             >

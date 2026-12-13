@@ -66,6 +66,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { signOutAndRedirect } from '@/lib/authNavigation';
+import { useNotificationAck } from '@/lib/notificationAck';
 import { useGpsWeather } from '@/hooks/useGpsWeather';
 import AddAnimalDialog from '@/components/dashboard/AddAnimalDialog';
 import LiveWeatherWidget from '@/components/dashboard/LiveWeatherWidget';
@@ -133,6 +134,7 @@ import {
   LISTING_CATEGORIES,
   loadMarketplaceListings,
   loadMyMarketplaceListings,
+  updateMarketplaceListing,
 } from '@/lib/marketplace';
 import {
   type AgroShopPresence,
@@ -213,7 +215,7 @@ type DialogState =
   | { kind: 'delete-confirm'; animal: Animal }
   | { kind: 'add-milk'; animalId?: string }
   | { kind: 'add-medicine'; animalId?: string }
-  | { kind: 'post-listing'; initialImageFile?: File }
+  | { kind: 'post-listing'; initialImageFile?: File; listingToEdit?: MarketplaceListing }
   | { kind: 'listing-details'; listingId: string }
   | null;
 
@@ -950,6 +952,10 @@ export default function FarmerDashboard({
     return items;
   })();
 
+  const { ackedIds: ackedFarmerNotifIds, acknowledge: acknowledgeFarmerNotifs } = useNotificationAck(`farmer-notif:${email}`);
+  const ackedFarmerNotifSet = new Set(ackedFarmerNotifIds);
+  const unreadFarmerNotifCount = farmerNotifications.filter((n) => !ackedFarmerNotifSet.has(n.id)).length;
+
   const activeAnimal = dialog?.kind === 'animal-details'
     ? animals.find(animal => animal.id === dialog.animalId)
     : undefined;
@@ -1630,12 +1636,19 @@ export default function FarmerDashboard({
   };
 
   const handleListingCreated = (listing: MarketplaceListing) => {
-    setMarketListings((current) => [listing, ...current]);
-    setMyListings((current) => [listing, ...current]);
+    setMarketListings((current) => [listing, ...current.filter((item) => item.id !== listing.id)]);
+    setMyListings((current) => [listing, ...current.filter((item) => item.id !== listing.id)]);
     if (marketFilter !== 'All' && marketFilter !== listing.category) setMarketFilter(listing.category);
     setActiveSection('marketplace');
     setDialog(null);
     notify('Your listing is now live in the marketplace.');
+  };
+
+  const handleListingUpdated = (listing: MarketplaceListing) => {
+    setMarketListings((current) => [listing, ...current.filter((item) => item.id !== listing.id)]);
+    setMyListings((current) => [listing, ...current.filter((item) => item.id !== listing.id)]);
+    setDialog(null);
+    notify('Your listing has been updated.');
   };
 
   const handleListingDeleted = async (listing: MarketplaceListing) => {
@@ -2064,7 +2077,7 @@ export default function FarmerDashboard({
           : `Showing ${visibleAnimals.length} saved animal${visibleAnimals.length === 1 ? '' : 's'}`}
       </p>
       {visibleAnimals.length ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3">
           {visibleAnimals.map((animal) => (
             <AnimalCard
               key={animal.id}
@@ -4003,7 +4016,7 @@ export default function FarmerDashboard({
       );
     }
 
-    // Post a listing dialog
+    // Post or edit a listing dialog
     if (dialog.kind === 'post-listing') {
       return (
         <PostListingDialog
@@ -4012,9 +4025,11 @@ export default function FarmerDashboard({
             (farmLocation && farmLocation !== 'Location not set' ? farmLocation : '')
           }
           initialImageFile={dialog.initialImageFile}
+          listingToEdit={dialog.listingToEdit}
           existingListings={[...myListings, ...marketListings]}
           onClose={close}
           onCreated={handleListingCreated}
+          onUpdated={handleListingUpdated}
         />
       );
     }
@@ -4028,6 +4043,7 @@ export default function FarmerDashboard({
           listing={activeListing}
           canManage={canManage}
           onClose={close}
+          onEdit={canManage ? () => setDialog({ kind: 'post-listing', listingToEdit: activeListing }) : undefined}
           onDelete={canManage ? () => void handleListingDeleted(activeListing) : undefined}
           onBlockSeller={!canManage ? async (identifier, label) => {
             const next = await blockUserIdentifier(identifier, label);
@@ -4086,14 +4102,17 @@ export default function FarmerDashboard({
           <div className={`${mobileSearchOpen ? 'hidden md:flex' : 'flex'} ml-auto shrink-0 items-center gap-2`}>
             <button
               type="button"
-              onClick={() => setNotificationsOpen((open) => !open)}
+              onClick={() => {
+                acknowledgeFarmerNotifs(farmerNotifications.map((n) => n.id));
+                setNotificationsOpen((open) => !open);
+              }}
               aria-label="Notifications"
               className="relative flex size-9 items-center justify-center rounded-md border border-[#24372D] bg-[#111D18] text-[#9AA9A0] hover:text-white"
             >
               <Bell className="size-4" />
-              {farmerNotifications.length > 0 && (
+              {unreadFarmerNotifCount > 0 && (
                 <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-[#F97362] px-1 text-center text-[9px] font-bold text-white">
-                  {farmerNotifications.length}
+                  {unreadFarmerNotifCount}
                 </span>
               )}
             </button>
@@ -4988,10 +5007,11 @@ function ListingCard({
   );
 }
 
-function ListingDetailsModal({ listing, canManage, onClose, onDelete, onBlockSeller, onNotify }: {
+function ListingDetailsModal({ listing, canManage, onClose, onEdit, onDelete, onBlockSeller, onNotify }: {
   listing: MarketplaceListing;
   canManage: boolean;
   onClose: () => void;
+  onEdit?: () => void;
   onDelete?: () => void;
   onBlockSeller?: (identifier: string, label?: string) => Promise<void>;
   onNotify?: (message: string) => void;
@@ -5160,13 +5180,24 @@ function ListingDetailsModal({ listing, canManage, onClose, onDelete, onBlockSel
 
         <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-[#24372D] bg-[#111D18]/95 px-5 py-3 backdrop-blur sm:px-6">
           {canManage ? (
-            <button
-              type="button"
-              onClick={onDelete}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[#FB7185]/30 px-3 text-xs font-semibold text-[#FDA4AF] transition-colors hover:bg-[#FB7185]/10"
-            >
-              <Trash2 className="size-3.5" /> Remove listing
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {onEdit && (
+                <button
+                  type="button"
+                  onClick={onEdit}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[#F59E0B]/40 bg-[#F59E0B]/12 px-3 text-xs font-bold text-[#FCD34D] transition-colors hover:bg-[#F59E0B]/20"
+                >
+                  <Pencil className="size-3.5" /> Edit listing
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onDelete}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[#FB7185]/30 px-3 text-xs font-semibold text-[#FDA4AF] transition-colors hover:bg-[#FB7185]/10"
+              >
+                <Trash2 className="size-3.5" /> Remove
+              </button>
+            </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -5255,25 +5286,33 @@ const LISTING_CATEGORY_PLACEHOLDERS: Record<
 function PostListingDialog({
   defaultCounty,
   initialImageFile,
+  listingToEdit,
   existingListings,
   onClose,
   onCreated,
+  onUpdated,
 }: {
   defaultCounty: string;
   initialImageFile?: File;
+  listingToEdit?: MarketplaceListing;
   existingListings?: MarketplaceListing[];
   onClose: () => void;
   onCreated: (listing: MarketplaceListing) => void;
+  onUpdated?: (listing: MarketplaceListing) => void;
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [category, setCategory] = useState<ListingCategory>('Livestock');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [priceKsh, setPriceKsh] = useState('');
-  const [negotiable, setNegotiable] = useState(false);
-  const [attributes, setAttributes] = useState<Record<string, string>>({});
-  const [imageUrl, setImageUrl] = useState('');
+  const [category, setCategory] = useState<ListingCategory>(listingToEdit?.category ?? 'Livestock');
+  const [title, setTitle] = useState(listingToEdit?.title ?? '');
+  const [description, setDescription] = useState(listingToEdit?.description ?? '');
+  const [priceKsh, setPriceKsh] = useState(
+    listingToEdit ? String(listingToEdit.priceKsh) : '',
+  );
+  const [negotiable, setNegotiable] = useState(Boolean(listingToEdit?.negotiable));
+  const [attributes, setAttributes] = useState<Record<string, string>>(
+    () => (listingToEdit?.attributes ? { ...listingToEdit.attributes } : {}),
+  );
+  const [imageUrl, setImageUrl] = useState(listingToEdit?.attributes?.image_url ?? '');
   const [detectingImage, setDetectingImage] = useState(Boolean(initialImageFile));
   const [detectedResult, setDetectedResult] = useState<SmartImageDetectionResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -5398,8 +5437,13 @@ function PostListingDialog({
 
     setSaving(true);
     try {
-      const finalAttrs = imageUrl ? { ...attributes, image_url: imageUrl } : attributes;
-      const listing = await createMarketplaceListing({
+      const finalAttrs = { ...attributes };
+      if (imageUrl) {
+        finalAttrs.image_url = imageUrl;
+      } else {
+        delete finalAttrs.image_url;
+      }
+      const payload = {
         category,
         title: cleanTitle,
         description: cleanDesc,
@@ -5409,10 +5453,17 @@ function PostListingDialog({
         location_county: locationCounty,
         contact_name: contactName,
         contact_phone: contactPhone,
-      });
-      onCreated(listing);
+      };
+      if (listingToEdit) {
+        const updated = await updateMarketplaceListing(listingToEdit.id, payload);
+        if (onUpdated) onUpdated(updated);
+        else onCreated(updated);
+      } else {
+        const listing = await createMarketplaceListing(payload);
+        onCreated(listing);
+      }
     } catch (cause) {
-      setError(cause instanceof MarketplaceDataError ? cause.message : 'We could not post your listing. Try again.');
+      setError(cause instanceof MarketplaceDataError ? cause.message : 'We could not save your listing. Try again.');
     } finally {
       setSaving(false);
     }
@@ -5690,7 +5741,7 @@ function PostListingDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-xs font-semibold text-[#C4D0C9]">
               County
-              <select name="location_county" defaultValue={defaultCounty} className="mt-2 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none focus:border-[#F59E0B]">
+              <select name="location_county" defaultValue={listingToEdit?.locationCounty || defaultCounty} className="mt-2 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none focus:border-[#F59E0B]">
                 {KENYA_COUNTIES.map((county) => <option key={county}>{county}</option>)}
               </select>
             </label>
@@ -5700,6 +5751,7 @@ function PostListingDialog({
                 name="contact_name"
                 type="text"
                 maxLength={120}
+                defaultValue={listingToEdit?.contactName ?? ''}
                 placeholder="e.g. John Kamau"
                 className="mt-2 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none placeholder:text-[#596A60] focus:border-[#F59E0B]"
               />
@@ -5712,6 +5764,7 @@ function PostListingDialog({
               name="contact_phone"
               type="tel"
               maxLength={20}
+              defaultValue={listingToEdit?.contactPhone ?? ''}
               placeholder="e.g. 07XX XXX XXX"
               className="mt-2 h-10 w-full rounded-md border border-[#2A4033] bg-[#0B1511] px-3 text-sm font-normal text-[#E7EFEA] outline-none placeholder:text-[#596A60] focus:border-[#F59E0B]"
             />

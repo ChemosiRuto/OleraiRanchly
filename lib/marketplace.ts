@@ -186,6 +186,28 @@ export async function createMarketplaceListing(input: NewListingInput): Promise<
   return toMarketplaceListing(data as unknown as ListingRow);
 }
 
+export async function updateMarketplaceListing(
+  listingId: string,
+  input: NewListingInput,
+): Promise<MarketplaceListing> {
+  const supabase = createClient();
+  if (!supabase) throw new MarketplaceDataError('Supabase is not configured.');
+
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) throw new MarketplaceDataError('Your session expired. Sign in again before updating a listing.');
+
+  const { data, error } = await supabase
+    .from('marketplace_listings')
+    .update({ ...input, updated_at: new Date().toISOString() })
+    .eq('id', listingId)
+    .eq('owner_id', user.id)
+    .select('*')
+    .single();
+
+  if (error) throw new MarketplaceDataError(marketplaceServiceMessage(error));
+  return toMarketplaceListing(data as unknown as ListingRow);
+}
+
 export async function deleteMarketplaceListing(listingId: string): Promise<void> {
   const supabase = createClient();
   if (!supabase) throw new MarketplaceDataError('Supabase is not configured.');
