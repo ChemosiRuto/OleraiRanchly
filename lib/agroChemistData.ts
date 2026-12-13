@@ -134,6 +134,7 @@ async function syncMyMarketplaceProducts(
   }
 
   const listings = existing ?? [];
+  const allShopProductIds = new Set(products.map(p => p.id));
   const publishedIds = new Set<string>();
 
   for (const rawProduct of products) {
@@ -193,12 +194,56 @@ async function syncMyMarketplaceProducts(
   for (const listing of listings) {
     const productId = listing.attributes?.agro_product_id;
     if (typeof productId !== 'string' || publishedIds.has(productId)) continue;
-    const { error } = await supabase
-      .from('marketplace_listings')
-      .update({ status: 'Hidden', updated_at: new Date().toISOString() })
-      .eq('id', listing.id)
-      .eq('owner_id', ownerId);
-    if (error) throw new AgroChemistDataError(marketplaceServiceMessage(error), error.code);
+
+    if (!allShopProductIds.has(productId)) {
+      // Product was removed/deleted from the Agro-Vet shop -> delete from Farmer Marketplace too
+      const { error } = await supabase
+        .from('marketplace_listings')
+        .delete()
+        .eq('id', listing.id)
+        .eq('owner_id', ownerId);
+      if (error) throw new AgroChemistDataError(marketplaceServiceMessage(error), error.code);
+    } else {
+      // Product still exists in shop records, just restricted to Shop-Only
+      const { error } = await supabase
+        .from('marketplace_listings')
+        .update({ status: 'Hidden', updated_at: new Date().toISOString() })
+        .eq('id', listing.id)
+        .eq('owner_id', ownerId);
+      if (error) throw new AgroChemistDataError(marketplaceServiceMessage(error), error.code);
+    }
+  }
+}
+
+export async function deleteAgroProductFromMarketplace(productId: string): Promise<void> {
+  const supabase = createClient();
+  if (!supabase) return;
+
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) return;
+
+  const { data: existing, error: fetchError } = await supabase
+    .from('marketplace_listings')
+    .select('id, attributes')
+    .eq('owner_id', user.id)
+    .contains('attributes', { source: 'agro-chemist' });
+
+  if (fetchError || !existing?.length) return;
+
+  const matchingIds = existing
+    .filter(row => row.attributes?.agro_product_id === productId)
+    .map(row => row.id);
+
+  if (matchingIds.length === 0) return;
+
+  const { error } = await supabase
+    .from('marketplace_listings')
+    .delete()
+    .in('id', matchingIds)
+    .eq('owner_id', user.id);
+
+  if (error) {
+    throw new AgroChemistDataError(marketplaceServiceMessage(error), error.code);
   }
 }
 

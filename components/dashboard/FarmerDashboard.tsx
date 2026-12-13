@@ -206,7 +206,7 @@ import {
 } from '@/lib/vetBookings';
 import RoleSwitcher from './RoleSwitcher';
 
-type DashboardSection = 'overview' | 'livestock' | 'expenses' | 'marketplace' | 'vet' | 'finance' | 'analytics' | 'community' | 'profile' | 'settings';
+type DashboardSection = 'overview' | 'livestock' | 'expenses' | 'marketplace' | 'vet' | 'finance' | 'analytics' | 'community' | 'profile' | 'settings' | 'signout';
 type ListingSort = 'random' | 'newest' | 'price-asc' | 'price-desc';
 type DialogState =
   | { kind: 'animal-details'; animalId: string }
@@ -239,6 +239,7 @@ const navigation: { group: string; items: { id: DashboardSection; label: string;
   { group: 'Account', items: [
     { id: 'profile', label: 'My profile', mobileLabel: 'Profile', icon: UserRound },
     { id: 'settings', label: 'Settings', mobileLabel: 'Settings', icon: Settings },
+    { id: 'signout', label: 'Sign out', mobileLabel: 'Sign out', icon: LogOut },
   ] },
 ];
 
@@ -4067,7 +4068,7 @@ export default function FarmerDashboard({
           <BrandLogo theme="farmer" size={44} subtitle="FARMER WORKSPACE" />
         </Link>
         <RoleSwitcher activeRole="farmer" />
-        <nav aria-label="Farmer dashboard" className="flex-1 px-3 py-4">{navigation.map(group => <div key={group.group} className="mb-4"><p className="px-3 pb-2 text-[9px] font-bold uppercase tracking-[0.18em] text-[#596A60]">{group.group}</p><div className="space-y-1">{group.items.map(item => <button key={item.id} type="button" onClick={() => selectSection(item.id)} aria-current={activeSection === item.id ? 'page' : undefined} className={`group flex min-h-10 w-full items-center gap-3 border-l-2 px-3 text-left text-xs font-semibold transition-colors ${activeSection === item.id ? 'border-[#34D399] bg-[#34D399]/10 text-white' : 'border-transparent text-[#9AA9A0] hover:bg-white/[0.04] hover:text-white'}`}><item.icon aria-hidden="true" className={`size-4 ${activeSection === item.id ? 'text-[#34D399]' : 'text-[#7A8A82] group-hover:text-white'}`} /><span className="flex-1">{item.label}</span>{item.id === 'livestock' && <span className="rounded-full bg-[#34D399]/15 px-2 py-0.5 text-[9px] font-bold text-[#6EE7B7]">{animals.length}</span>}</button>)}</div></div>)}</nav>
+        <nav aria-label="Farmer dashboard" className="flex-1 px-3 py-4">{navigation.map(group => <div key={group.group} className="mb-4"><p className="px-3 pb-2 text-[9px] font-bold uppercase tracking-[0.18em] text-[#596A60]">{group.group}</p><div className="space-y-1">{group.items.map(item => { const isSignout = item.id === 'signout'; return (<button key={item.id} type="button" onClick={isSignout ? () => handleLogout() : () => selectSection(item.id)} aria-current={isSignout ? undefined : activeSection === item.id ? 'page' : undefined} className={`group flex min-h-10 w-full items-center gap-3 border-l-2 px-3 text-left text-xs font-semibold transition-colors ${isSignout ? 'border-transparent text-[#B8CDD8] hover:bg-[#FB7185]/10 hover:text-[#FDA4AF] hover:border-[#FB7185]/30' : activeSection === item.id ? 'border-[#34D399] bg-[#34D399]/10 text-white' : 'border-transparent text-[#9AA9A0] hover:bg-white/[0.04] hover:text-white'}`}><item.icon aria-hidden="true" className={`size-4 ${isSignout ? 'text-[#B8CDD8] group-hover:text-[#FDA4AF]' : activeSection === item.id ? 'text-[#34D399]' : 'text-[#7A8A82] group-hover:text-white'}`} /><span className="flex-1">{item.label}</span>{item.id === 'livestock' && <span className="rounded-full bg-[#34D399]/15 px-2 py-0.5 text-[9px] font-bold text-[#6EE7B7]">{animals.length}</span>}</button>); })}</div></div>)}</nav>
         <div className="border-t border-white/[0.07] p-3"><div className="mb-2 flex items-center gap-2 rounded-md border border-[#34D399]/20 bg-[#34D399]/[0.06] px-3 py-2 text-[10px] font-bold text-[#6EE7B7]"><ShieldCheck className="size-3.5" /> Secure account</div><div className="truncate px-2 pb-2 text-[10px] text-[#829189]">{email}</div><button type="button" onClick={handleLogout} className="flex min-h-10 w-full items-center gap-3 rounded-md border border-[#2A4033] px-3 text-xs font-semibold text-[#C4D0C9] hover:border-[#FB7185]/40 hover:text-[#FDA4AF]"><LogOut className="size-4" /> Sign out</button></div>
       </aside>
 
@@ -4130,21 +4131,7 @@ export default function FarmerDashboard({
               <RoleSwitcher activeRole="farmer" compact />
             </div>
             <div className="flex flex-col gap-1">
-              {navigation.flatMap(group => group.items).map(item => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => selectSection(item.id)}
-                  aria-label={item.label}
-                  aria-current={activeSection === item.id ? 'page' : undefined}
-                  title={item.label}
-                  className={`flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-md border px-0 py-1 text-center text-[8.5px] font-semibold leading-none tracking-tight transition-colors ${activeSection === item.id ? 'border-[#34D399]/35 bg-[#34D399]/10 text-white' : 'border-transparent text-[#9AA9A0] hover:border-[#24372D] hover:bg-white/[0.04] hover:text-white'}`}
-                >
-                  <item.icon aria-hidden="true" className={`size-4 shrink-0 ${activeSection === item.id ? 'text-[#34D399]' : 'text-[#7A8A82]'}`} />
-                  <span className="max-w-full truncate px-0.5">{item.mobileLabel}</span>
-                  {item.id === 'livestock' && <span className="sr-only">{animals.length} animals</span>}
-                </button>
-              ))}
+              {navigation.flatMap(group => group.items).map(item => { const isSignout = item.id === 'signout'; return (<button key={item.id} type="button" onClick={isSignout ? () => handleLogout() : () => selectSection(item.id)} aria-label={item.label} aria-current={isSignout ? undefined : activeSection === item.id ? 'page' : undefined} title={item.label} className={`flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-md border px-0 py-1 text-center text-[8.5px] font-semibold leading-none tracking-tight transition-colors ${isSignout ? 'border-transparent text-[#B8CDD8] hover:bg-[#FB7185]/10 hover:text-[#FDA4AF] hover:border-[#FB7185]/30' : activeSection === item.id ? 'border-[#34D399]/35 bg-[#34D399]/10 text-white' : 'border-transparent text-[#9AA9A0] hover:border-[#24372D] hover:bg-white/[0.04] hover:text-white'}`}><item.icon aria-hidden="true" className={`size-4 shrink-0 ${isSignout ? 'text-[#B8CDD8]' : activeSection === item.id ? 'text-[#34D399]' : 'text-[#7A8A82]'}`} /><span className="max-w-full truncate px-0.5">{item.mobileLabel}</span></button>); })}
             </div>
           </nav>
 

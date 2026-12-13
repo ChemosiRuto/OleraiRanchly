@@ -9,6 +9,7 @@ import { signOutAndRedirect } from '@/lib/authNavigation';
 import {
   AgroChemistDataError,
   DEFAULT_AGRO_SETTINGS,
+  deleteAgroProductFromMarketplace,
   loadMyAgroChemistAccount,
   loadMyAgroChemistDashboardState,
   saveMyAgroChemistDashboardState,
@@ -65,7 +66,7 @@ import { extractFirstName } from '@/lib/userDisplayName';
 type Page =
   | 'overview' | 'pos' | 'sales' | 'products' | 'stock' | 'suppliers' | 'debts' | 'etims'
   | 'expenses' | 'intelligence' | 'customers' | 'reports'
-  | 'profile' | 'verification' | 'settings';
+  | 'profile' | 'verification' | 'settings' | 'signout';
 
 export type Product = {
   id: string; name: string; category: 'Feed' | 'Drugs' | 'Supplements' | 'Equipment';
@@ -194,6 +195,7 @@ const NAV: { group: string; items: { id: Page; label: string; icon: string }[] }
       { id: 'profile', label: 'Shop Profile', icon: '👤' },
       { id: 'verification', label: 'Verification', icon: '✅' },
       { id: 'settings', label: 'Settings', icon: '⚙️' },
+      { id: 'signout', label: 'Sign out', icon: '🚪' },
     ],
   },
 ];
@@ -214,6 +216,7 @@ const MOBILE_NAV_LABELS: Record<Page, string> = {
   profile: 'Profile',
   verification: 'Verify',
   settings: 'Settings',
+  signout: 'Sign out',
 };
 
 const ROLES = [
@@ -1074,6 +1077,7 @@ function ProductsPage({
   onToggleProductPurchaseTerm,
   onUpdateStorefront,
   onRestockProduct,
+  onRemoveProduct,
   onAdvanceOrder,
   onSmartPhotoUpload,
   ...base
@@ -1089,6 +1093,7 @@ function ProductsPage({
   onToggleProductPurchaseTerm: (product: Product) => void;
   onUpdateStorefront: (id: string, patch: Partial<Product>) => void;
   onRestockProduct: (id: string) => void;
+  onRemoveProduct: (id: string) => void;
   onAdvanceOrder: (orderId: string, status: OnlineOrderStatus) => void;
   onSmartPhotoUpload: (file: File) => void;
 }) {
@@ -1097,7 +1102,9 @@ function ProductsPage({
   const [pricingFilter, setPricingFilter] = useState<'all' | 'negotiable' | 'fixed'>('all');
   const [q, setQ] = useState(initialQuery);
   const [editId, setEditId] = useState<string | null>(null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const editProduct = useMemo(() => products.find(p => p.id === editId) ?? null, [products, editId]);
+  const productToRemove = useMemo(() => products.find(p => p.id === confirmRemoveId) ?? null, [products, confirmRemoveId]);
 
   const [editBuyPrice, setEditBuyPrice] = useState('');
   const [editPrice, setEditPrice] = useState('');
@@ -1590,13 +1597,32 @@ function ProductsPage({
                     >
                       {isOnline ? '🏪 Keep Shop-Only' : '🌐 Allow on Marketplace'}
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => openEditor(p)}
-                    >
-                      ✏️ Edit Record
-                    </button>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => openEditor(p)}
+                      >
+                        ✏️ Edit Record
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => setConfirmRemoveId(p.id)}
+                        title={
+                          isOnline
+                            ? 'Remove this product permanently from your shop and Farmer Marketplace'
+                            : 'Remove this product permanently from your shop records'
+                        }
+                        style={{
+                          borderColor: 'rgba(239, 68, 68, 0.5)',
+                          color: '#f87171',
+                          background: 'rgba(239, 68, 68, 0.08)',
+                        }}
+                      >
+                        🗑️ Remove
+                      </button>
+                    </div>
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
@@ -1955,6 +1981,57 @@ function ProductsPage({
           </div>
         </div>
       )}
+
+      {productToRemove && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setConfirmRemoveId(null); }}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label={`Remove ${productToRemove.name}`}>
+            <button className="modal-close" type="button" onClick={() => setConfirmRemoveId(null)} aria-label="Close">✕</button>
+            <h2>🗑️ Remove Product?</h2>
+            <p style={{ marginTop: 8 }}>
+              Are you sure you want to permanently remove <strong>{productToRemove.name}</strong> ({productToRemove.stock} in stock)?
+            </p>
+            <div
+              style={{
+                marginTop: 12,
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: 'rgba(239, 68, 68, 0.12)',
+                border: '1px solid rgba(239, 68, 68, 0.35)',
+                color: '#fca5a5',
+                fontSize: '0.78rem',
+                lineHeight: 1.45,
+              }}
+            >
+              {productToRemove.publishedOnline
+                ? 'This product will be deleted from your Agro-Vet shop inventory AND immediately removed from the live Farmer Marketplace.'
+                : 'This product will be permanently deleted from your Agro-Vet shop inventory records.'}
+            </div>
+            <div className="dialog-actions" style={{ marginTop: 18 }}>
+              <button className="btn btn-outline" type="button" onClick={() => setConfirmRemoveId(null)}>
+                Cancel
+              </button>
+              <button
+                className="btn"
+                type="button"
+                onClick={() => {
+                  const targetId = productToRemove.id;
+                  if (editId === targetId) setEditId(null);
+                  setConfirmRemoveId(null);
+                  onRemoveProduct(targetId);
+                }}
+                style={{
+                  background: '#dc2626',
+                  borderColor: '#ef4444',
+                  color: '#ffffff',
+                  fontWeight: 700,
+                }}
+              >
+                🗑️ Yes, Remove Product
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -1968,6 +2045,7 @@ function StockPage({
   onSwitchInvoiceTerm,
   onPaySupplierInvoice,
   onOpenCreditStock,
+  onRemoveProduct,
   ...base
 }: PageBase & {
   products: Product[];
@@ -1978,8 +2056,11 @@ function StockPage({
   onSwitchInvoiceTerm: (invoiceId: string) => void;
   onPaySupplierInvoice: (invoiceId: string) => void;
   onOpenCreditStock: () => void;
+  onRemoveProduct: (id: string) => void;
 }) {
   const [purchaseTermFilter, setPurchaseTermFilter] = useState<'ALL' | PaymentClassification>('ALL');
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const productToRemove = useMemo(() => products.find(p => p.id === confirmRemoveId) ?? null, [products, confirmRemoveId]);
   const totalValue = products.reduce((a, p) => a + p.buyPrice * p.stock, 0);
   const totalRetail = products.reduce((a, p) => a + p.sellPrice * p.stock, 0);
   const lowStock = products.filter(p => p.stock <= p.minStock);
@@ -2081,6 +2162,7 @@ function StockPage({
                   <th>Pricing Terms</th>
                   <th>Visibility Authority</th>
                   <th>Value</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -2170,6 +2252,26 @@ function StockPage({
                         </button>
                       </td>
                       <td data-label="Value" className="mono">{formatKsh(p.buyPrice * p.stock)}</td>
+                      <td data-label="Action">
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => setConfirmRemoveId(p.id)}
+                          title={
+                            isOnline
+                              ? 'Remove product from shop and Farmer Marketplace'
+                              : 'Remove product from shop records'
+                          }
+                          style={{
+                            fontSize: '0.68rem',
+                            padding: '3px 8px',
+                            borderColor: 'rgba(239, 68, 68, 0.5)',
+                            color: '#f87171',
+                          }}
+                        >
+                          🗑️ Remove
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -2180,6 +2282,54 @@ function StockPage({
           <EmptyState icon="📦" title="No stock records yet" subtitle="Use '+ Buy / Add Stock (Cash or Credit)' to log your first supplier delivery." />
         )}
       </div>
+
+      {productToRemove && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setConfirmRemoveId(null); }}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label={`Remove ${productToRemove.name}`}>
+            <button className="modal-close" type="button" onClick={() => setConfirmRemoveId(null)} aria-label="Close">✕</button>
+            <h2>🗑️ Remove Product?</h2>
+            <p style={{ marginTop: 8 }}>
+              Permanently remove <strong>{productToRemove.name}</strong> ({productToRemove.stock} in stock)?
+            </p>
+            <div
+              style={{
+                marginTop: 12,
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: 'rgba(239, 68, 68, 0.12)',
+                border: '1px solid rgba(239, 68, 68, 0.35)',
+                color: '#fca5a5',
+                fontSize: '0.78rem',
+                lineHeight: 1.45,
+              }}
+            >
+              {productToRemove.publishedOnline
+                ? 'This deletes the item from your shop stock AND removes it from the live Farmer Marketplace.'
+                : 'This permanently deletes the item from your shop stock records.'}
+            </div>
+            <div className="dialog-actions" style={{ marginTop: 18 }}>
+              <button className="btn btn-outline" type="button" onClick={() => setConfirmRemoveId(null)}>Cancel</button>
+              <button
+                className="btn"
+                type="button"
+                onClick={() => {
+                  const targetId = productToRemove.id;
+                  setConfirmRemoveId(null);
+                  onRemoveProduct(targetId);
+                }}
+                style={{
+                  background: '#dc2626',
+                  borderColor: '#ef4444',
+                  color: '#ffffff',
+                  fontWeight: 700,
+                }}
+              >
+                🗑️ Yes, Remove Product
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Supplier Deliveries & Stock Purchase Ledger */}
       <div className="panel" style={{ marginTop: 16 }}>
@@ -5734,6 +5884,42 @@ export default function AgroChemistDashboard({
     setQuickModal('add-stock');
   }, []);
 
+  const handleRemoveProduct = useCallback((id: string) => {
+    const target = products.find(item => item.id === id);
+    if (!target) return;
+
+    const remaining = products.filter(p => p.id !== id);
+    setProducts(remaining);
+    setRestockProductId(prev => (prev === id ? undefined : prev));
+
+    // Immediately update local storefront cache so same-browser Farmer Marketplace tabs sync instantly
+    const remainingPublished = remaining
+      .filter(p => Boolean(p.publishedOnline))
+      .map(p => ({
+        ...p,
+        publishedOnline: true,
+        negotiable: Boolean(p.negotiable),
+        updatedAt: p.updatedAt || new Date().toISOString(),
+      }));
+    saveAgroStorefrontProducts(remainingPublished);
+
+    // Immediately remove any live Farmer Marketplace listing in Supabase too
+    void deleteAgroProductFromMarketplace(id).catch(error => {
+      setDataError(
+        error instanceof Error
+          ? error.message
+          : 'Removed from shop, but could not remove the Marketplace listing right now.',
+      );
+    });
+
+    showToast(
+      target.publishedOnline
+        ? `Removed "${target.name}" from your shop & Farmer Marketplace 🗑️`
+        : `Removed "${target.name}" from your shop records 🗑️`,
+      '🗑️',
+    );
+  }, [products, showToast]);
+
   const handleTogglePublish = useCallback((id: string) => {
     const product = products.find(item => item.id === id);
     if (product && !product.publishedOnline && !shopProfileReady) {
@@ -6181,6 +6367,7 @@ export default function AgroChemistDashboard({
           onToggleProductPurchaseTerm={handleToggleProductPurchaseTerm}
           onUpdateStorefront={handleUpdateStorefront}
           onRestockProduct={handleRestockProduct}
+          onRemoveProduct={handleRemoveProduct}
           onAdvanceOrder={handleAdvanceOrder}
           onSmartPhotoUpload={handleSmartPhotoUpload}
         />
@@ -6196,6 +6383,7 @@ export default function AgroChemistDashboard({
           onSwitchInvoiceTerm={handleSwitchInvoiceTerm}
           onPaySupplierInvoice={handlePaySupplierInvoice}
           onOpenCreditStock={handleOpenCreditStock}
+          onRemoveProduct={handleRemoveProduct}
         />
       );
       case 'suppliers': return (
@@ -6286,9 +6474,10 @@ export default function AgroChemistDashboard({
           <div key={section.group}>
             <div className="side-section">{section.group}</div>
             {section.items.map(item => {
+              const isSignout = item.id === 'signout';
               const badge = navBadgeFor(item.id);
               return (
-                <button key={item.id} className={`side-link${page === item.id ? ' active' : ''}`} type="button" onClick={() => go(item.id)} aria-label={item.label} aria-current={page === item.id ? 'page' : undefined} title={item.label}>
+                <button key={item.id} className={`side-link${isSignout ? ' signout' : page === item.id ? ' active' : ''}`} type="button" onClick={isSignout ? handleLogout : () => go(item.id)} aria-label={item.label} aria-current={isSignout ? undefined : page === item.id ? 'page' : undefined} title={item.label} style={isSignout ? { color: '#d97706', borderColor: '#d97706' } : undefined}>
                   <span className="sl-icon">{item.icon}</span>
                   <span className="side-link-label">{item.label}</span>
                   <span className="side-link-mobile-label">{MOBILE_NAV_LABELS[item.id]}</span>

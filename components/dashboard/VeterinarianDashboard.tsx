@@ -99,9 +99,11 @@ type VetDashboardProps = {
   isPaidActive?: boolean;
 };
 
+type NavItem = { id: string; label: string; mobileLabel: string; icon: LucideIcon };
+
 const navigation: {
   group: string;
-  items: { id: VetDashboardSection; label: string; mobileLabel: string; icon: LucideIcon }[];
+  items: NavItem[];
 }[] = [
   {
     group: 'Practice',
@@ -119,6 +121,7 @@ const navigation: {
     items: [
       { id: 'profile', label: 'My profile', mobileLabel: 'Profile', icon: UserRound },
       { id: 'settings', label: 'Settings', mobileLabel: 'Settings', icon: Settings },
+      { id: 'signout', label: 'Sign out', mobileLabel: 'Sign out', icon: LogOut },
     ],
   },
 ];
@@ -2868,32 +2871,27 @@ export default function VeterinarianDashboard({
             <div key={group.group} className="mb-4">
               <p className="px-3 pb-2 text-[9px] font-bold uppercase tracking-[0.18em] text-[#5F7F90]">{group.group}</p>
               <div className="space-y-1">
-                {group.items.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => selectSection(item.id)}
-                    aria-current={activeSection === item.id ? 'page' : undefined}
-                    className={`group flex min-h-10 w-full items-center gap-3 border-l-2 px-3 text-left text-xs font-semibold transition-colors ${
-                      activeSection === item.id
-                        ? 'border-[#22D3EE] bg-[#22D3EE]/10 text-white'
-                        : 'border-transparent text-[#93B3C3] hover:bg-white/[0.04] hover:text-white'
-                    }`}
-                  >
-                    <item.icon aria-hidden="true" className={`size-4 ${activeSection === item.id ? 'text-[#22D3EE]' : 'text-[#7A95A3] group-hover:text-white'}`} />
-                    <span className="flex-1">{item.label}</span>
-                    {item.id === 'patients' && (
-                      <span className="rounded-full bg-[#22D3EE]/15 px-2 py-0.5 text-[9px] font-bold text-[#67E8F9]">
-                        {patients.length}
-                      </span>
-                    )}
-                    {item.id === 'booking' && pendingBookingsCount > 0 && (
-                      <span className="rounded-full bg-[#FBBF24]/15 px-2 py-0.5 text-[9px] font-bold text-[#FCD34D]">
-                        {pendingBookingsCount}
-                      </span>
-                    )}
-                  </button>
-                ))}
+                {group.items.map((item) => {
+                  const isSignout = item.id === 'signout';
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={isSignout ? handleLogout : () => selectSection(item.id as VetDashboardSection)}
+                      aria-current={isSignout ? undefined : activeSection === item.id ? 'page' : undefined}
+                      className={`group flex min-h-10 w-full items-center gap-3 border-l-2 px-3 text-left text-xs font-semibold transition-colors ${
+                        isSignout
+                          ? 'border-transparent text-[#B8CDD8] hover:bg-[#FB7185]/10 hover:text-[#FDA4AF] hover:border-[#FB7185]/30'
+                          : activeSection === item.id
+                            ? 'border-[#22D3EE] bg-[#22D3EE]/10 text-white'
+                            : 'border-transparent text-[#93B3C3] hover:bg-white/[0.04] hover:text-white'
+                      }`}
+                    >
+                      <item.icon aria-hidden="true" className={`size-4 ${isSignout ? 'text-[#B8CDD8] group-hover:text-[#FDA4AF]' : activeSection === item.id ? 'text-[#22D3EE]' : 'text-[#7A95A3] group-hover:text-white'}`} />
+                      <span className="flex-1">{item.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -2969,28 +2967,32 @@ export default function VeterinarianDashboard({
               <RoleSwitcher activeRole="veterinarian" compact />
             </div>
             <div className="flex flex-col gap-1">
-              {navigation.flatMap((group) => group.items).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => selectSection(item.id)}
-                  aria-label={item.label}
-                  aria-current={activeSection === item.id ? 'page' : undefined}
-                  title={item.label}
-                  className={`flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-md border px-0 py-1 text-center text-[8.5px] font-semibold leading-none tracking-tight transition-colors ${
-                    activeSection === item.id
-                      ? 'border-[#22D3EE]/35 bg-[#22D3EE]/10 text-white'
-                      : 'border-transparent text-[#93B3C3] hover:border-[#1C3A4A] hover:bg-white/[0.04] hover:text-white'
-                  }`}
-                >
-                  <item.icon
-                    aria-hidden="true"
-                    className={`size-4 shrink-0 ${activeSection === item.id ? 'text-[#22D3EE]' : 'text-[#7A95A3]'}`}
-                  />
-                  <span className="max-w-full truncate px-0.5">{item.mobileLabel}</span>
-                  {item.id === 'patients' && <span className="sr-only">{patients.length} patients</span>}
-                </button>
-              ))}
+              {navigation.flatMap((group) => group.items).map((item) => {
+                const isSignout = item.id === 'signout';
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={isSignout ? handleLogout : () => selectSection(item.id as VetDashboardSection)}
+                    aria-label={item.label}
+                    aria-current={isSignout ? undefined : activeSection === item.id ? 'page' : undefined}
+                    title={item.label}
+                    className={`flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-md border px-0 py-1 text-center text-[8.5px] font-semibold leading-none tracking-tight transition-colors ${
+                      isSignout
+                        ? 'border-transparent text-[#B8CDD8] hover:bg-[#FB7185]/10 hover:text-[#FDA4AF] hover:border-[#FB7185]/30'
+                        : activeSection === item.id
+                          ? 'border-[#22D3EE]/35 bg-[#22D3EE]/10 text-white'
+                          : 'border-transparent text-[#93B3C3] hover:border-[#1C3A4A] hover:bg-white/[0.04] hover:text-white'
+                    }`}
+                  >
+                    <item.icon
+                      aria-hidden="true"
+                      className={`size-4 shrink-0 ${isSignout ? 'text-[#B8CDD8]' : activeSection === item.id ? 'text-[#22D3EE]' : 'text-[#7A95A3]'}`}
+                    />
+                    <span className="max-w-full truncate px-0.5">{item.mobileLabel}</span>
+                  </button>
+                );
+              })}
             </div>
           </nav>
 
