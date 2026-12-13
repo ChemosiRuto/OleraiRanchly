@@ -1102,6 +1102,7 @@ function ProductsPage({
   onToggleNegotiable,
   onToggleProductPurchaseTerm,
   onUpdateStorefront,
+  onDeleteProduct,
   onRestockProduct,
   onAdvanceOrder,
   onSmartPhotoUpload,
@@ -1117,6 +1118,7 @@ function ProductsPage({
   onToggleNegotiable: (id: string) => void;
   onToggleProductPurchaseTerm: (product: Product) => void;
   onUpdateStorefront: (id: string, patch: Partial<Product>) => void;
+  onDeleteProduct: (id: string) => void;
   onRestockProduct: (id: string) => void;
   onAdvanceOrder: (orderId: string, status: OnlineOrderStatus) => void;
   onSmartPhotoUpload: (file: File) => void;
@@ -1127,6 +1129,7 @@ function ProductsPage({
   const [q, setQ] = useState(initialQuery);
   const [editId, setEditId] = useState<string | null>(null);
   const [manageId, setManageId] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const editProduct = useMemo(() => products.find(p => p.id === editId) ?? null, [products, editId]);
 
   const [editName, setEditName] = useState('');
@@ -1300,99 +1303,109 @@ function ProductsPage({
       <PageHeader
         name={base.name}
         greeting={base.greeting}
-        subtitle="Shop Inventory Records & Marketplace Authority · Control shop items, negotiability & online visibility"
+        subtitle="Shop Inventory, Marketplace Authority & Live Clusters"
       />
 
-      <div className="stat-grid">
-        <StatCard label="Total Shop Records" icon="🏪" value={products.length} sub={`${products.reduce((a, p) => a + p.stock, 0)} total units in shop`} />
-        <StatCard label="Shop-Only Records" icon="🔒" iconClass="blue" value={shopOnlyCount} sub="Private internal shop & POS records" />
-        <StatCard label="Authorized on Marketplace" icon="🌐" iconClass="green" value={publishedCount} sub={`${negotiableCount} marked negotiable`} tone="success" />
-        <StatCard label="Online Store Revenue" icon="💰" iconClass="purple" value={formatKsh(onlineRevenue)} sub={`${onlineOrders.length} online farmer orders`} tone="success" />
-      </div>
-
-      {/* Live Farmer Online Availability & Systematic Marketplace Cluster Tallies */}
-      <div className="panel" style={{ marginBottom: 16 }}>
-        <div className="panel-head" style={{ flexWrap: 'wrap', gap: 10 }}>
-          <div>
-            <div className="panel-title">📡 Live Farmer Online Availability &amp; Systematic Marketplace Clusters</div>
-            <div className="panel-sub">
-              Verified items authorized for Marketplace are systematically tallied into their specific Farmer Marketplace cluster (`Feed`, `Medicines`, `Supplements`, `Equipment`).
+      {/* Unified Horizontal Overview: Shop Authority KPIs + Live Farmer Online Status + 4 Marketplace Clusters */}
+      <section className="agro-unified-overview" aria-label="Shop inventory and marketplace clusters overview">
+        <div className="agro-unified-top">
+          <div style={{ minWidth: 0 }}>
+            <div className="agro-unified-title">🏪 Shop Authority &amp; 📡 Marketplace Clusters</div>
+            <div className="agro-unified-sub">
+              Control shop items, negotiability &amp; online visibility across Feed, Medicines, Supplements &amp; Equipment.
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span
               style={{
-                fontSize: '0.72rem',
-                padding: '5px 11px',
+                fontSize: '0.64rem',
+                padding: '3px 8px',
                 borderRadius: 999,
                 fontWeight: 800,
-                background: activeOnlineFarmers.length > 0 ? 'rgba(52, 211, 153, 0.16)' : 'var(--surface-2)',
+                background: activeOnlineFarmers.length > 0 ? 'rgba(52, 211, 153, 0.16)' : 'var(--surface-3)',
                 color: activeOnlineFarmers.length > 0 ? '#34d399' : 'var(--text-muted)',
                 border: `1px solid ${activeOnlineFarmers.length > 0 ? 'rgba(52, 211, 153, 0.4)' : 'var(--border)'}`,
               }}
             >
               {activeOnlineFarmers.length > 0
-                ? `🟢 ${activeOnlineFarmers.length} Farmer${activeOnlineFarmers.length === 1 ? '' : 's'} Online (${activeOnlineFarmers.map(f => `${f.name} · ${f.activeSection === 'marketplace' ? 'In Marketplace' : f.activeSection}`).join(', ')})`
-                : '⚪ 0 Farmers Currently Online · Storefront Ready 24/7'}
+                ? `🟢 ${activeOnlineFarmers.length} Online`
+                : '⚪ 0 Online · 24/7'}
             </span>
             <Link
               href={marketplaceHref}
               className="btn btn-primary btn-sm"
-              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 9px', fontSize: '0.68rem' }}
             >
-              🛒 View Farmer Marketplace {category ? `(${mapAgroCategoryToListingCategory(category as Product['category'])} Cluster)` : ''} →
+              🛒 Marketplace →
             </Link>
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+        {/* Row 1: Single Horizontal 4-Metric Authority Strip */}
+        <div className="agro-kpi-strip">
+          <div className="agro-kpi-pill">
+            <div className="agro-kpi-pill-label">🏪 Shop</div>
+            <div className="agro-kpi-pill-val">{products.length}</div>
+            <div className="agro-kpi-pill-sub">{products.reduce((a, p) => a + p.stock, 0)} units</div>
+          </div>
+          <div className="agro-kpi-pill blue">
+            <div className="agro-kpi-pill-label">🔒 Private</div>
+            <div className="agro-kpi-pill-val">{shopOnlyCount}</div>
+            <div className="agro-kpi-pill-sub">Shop only</div>
+          </div>
+          <div className="agro-kpi-pill success">
+            <div className="agro-kpi-pill-label">🌐 Live</div>
+            <div className="agro-kpi-pill-val">{publishedCount}</div>
+            <div className="agro-kpi-pill-sub">{negotiableCount} neg.</div>
+          </div>
+          <div className="agro-kpi-pill success">
+            <div className="agro-kpi-pill-label">💰 Online</div>
+            <div className="agro-kpi-pill-val">{formatKsh(onlineRevenue)}</div>
+            <div className="agro-kpi-pill-sub">{onlineOrders.length} orders</div>
+          </div>
+        </div>
+
+        {/* Row 2: Compact Horizontal Cluster Strip (2x2 mobile / 4-across desktop) */}
+        <div className="agro-cluster-strip">
           {clusterSummaries.map(cl => (
             <div
               key={cl.agroCat}
-              style={{
-                padding: '12px 14px',
-                borderRadius: 10,
-                border: category === cl.agroCat ? '1.5px solid #34d399' : '1px solid var(--border)',
-                background: 'var(--surface-2)',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: 8,
+              className={`agro-cluster-tile${category === cl.agroCat ? ' active' : ''}`}
+              onClick={() => setCategory(category === cl.agroCat ? '' : cl.agroCat)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setCategory(category === cl.agroCat ? '' : cl.agroCat);
+                }
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 900, fontSize: '0.84rem', color: 'var(--text)' }}>
-                  {cl.emoji} {cl.clusterName} Cluster
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                <span style={{ fontWeight: 900, fontSize: '0.72rem', color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {cl.emoji} {cl.clusterName}
                 </span>
-                <span style={{ fontSize: '0.68rem', padding: '2px 7px', borderRadius: 999, background: cl.publishedCount > 0 ? 'rgba(52, 211, 153, 0.16)' : 'var(--surface-3)', color: cl.publishedCount > 0 ? '#34d399' : 'var(--text-muted)', fontWeight: 800 }}>
-                  {cl.publishedCount} Live / {cl.totalInShop} Shop
+                <span style={{ fontSize: '0.58rem', padding: '1px 5px', borderRadius: 999, background: cl.publishedCount > 0 ? 'rgba(52, 211, 153, 0.16)' : 'var(--surface-3)', color: cl.publishedCount > 0 ? '#34d399' : 'var(--text-muted)', fontWeight: 800, flexShrink: 0 }}>
+                  {cl.publishedCount}/{cl.totalInShop}
                 </span>
               </div>
-              <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-                {cl.publishedCount > 0
-                  ? `${cl.availableUnits} verified units available online`
-                  : 'No shop items authorized in this cluster yet'}
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  style={{ fontSize: '0.68rem', padding: '3px 8px' }}
-                  onClick={() => setCategory(category === cl.agroCat ? '' : cl.agroCat)}
-                >
-                  {category === cl.agroCat ? 'Showing Cluster ✓' : `Filter ${cl.agroCat}`}
-                </button>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {cl.publishedCount > 0 ? `${cl.availableUnits} units live` : 'Tap to filter'}
+                </span>
                 <Link
                   href={`/dashboard/farmer?section=marketplace&category=${encodeURIComponent(cl.clusterName)}`}
-                  style={{ fontSize: '0.7rem', fontWeight: 800, color: '#34d399', textDecoration: 'none' }}
+                  onClick={e => e.stopPropagation()}
+                  style={{ fontSize: '0.62rem', fontWeight: 800, color: '#34d399', textDecoration: 'none', flexShrink: 0 }}
+                  title={`Open ${cl.clusterName} in Farmer Marketplace`}
                 >
-                  Open Cluster ↗
+                  Open ↗
                 </Link>
               </div>
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
       <div className="filter-bar">
         <select value={category} onChange={e => setCategory(e.target.value)} aria-label="Filter by category">
@@ -1599,6 +1612,16 @@ function ProductsPage({
                       </button>
                       <button
                         type="button"
+                        className="agro-compact-btn danger"
+                        onClick={() => setDeleteConfirmId(p.id)}
+                        aria-label={`Delete ${displayTitle}`}
+                        title="Delete product"
+                        style={{ padding: '4px 6px' }}
+                      >
+                        🗑️
+                      </button>
+                      <button
+                        type="button"
                         className="agro-compact-btn primary"
                         onClick={() => onRestockProduct(p.id)}
                         title="Add stock"
@@ -1611,7 +1634,7 @@ function ProductsPage({
                         onClick={() => setManageId(p.id)}
                         aria-label={`More options for ${displayTitle}`}
                         title="Marketplace & credit controls"
-                        style={{ padding: '4px 7px' }}
+                        style={{ padding: '4px 6px' }}
                       >
                         ⋯
                       </button>
@@ -1802,6 +1825,46 @@ function ProductsPage({
                   onClick={() => { setManageId(null); openEditor(p); }}
                 >
                   ✏️ Full Edit (Title, Photo, Pack Size, Price)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ borderColor: 'rgba(239, 68, 68, 0.45)', color: '#fca5a5' }}
+                  onClick={() => { setManageId(null); setDeleteConfirmId(p.id); }}
+                >
+                  🗑️ Delete Product
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {deleteConfirmId && (() => {
+        const target = products.find(item => item.id === deleteConfirmId);
+        if (!target) return null;
+        const { title: displayTitle } = formatProductDisplay(target.name, target.packSize);
+        return (
+          <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setDeleteConfirmId(null); }}>
+            <div className="modal" role="dialog" aria-modal="true" aria-label={`Delete ${displayTitle}`}>
+              <button className="modal-close" type="button" onClick={() => setDeleteConfirmId(null)} aria-label="Close">✕</button>
+              <h2>🗑️ Delete Product?</h2>
+              <p>
+                Remove <strong>{displayTitle}</strong> ({target.id}) from your shop inventory and remove it from the Farmer Marketplace? This action cannot be undone.
+              </p>
+              <div className="dialog-actions" style={{ marginTop: 16 }}>
+                <button className="btn btn-outline" type="button" onClick={() => setDeleteConfirmId(null)}>Cancel</button>
+                <button
+                  className="btn"
+                  type="button"
+                  style={{ background: '#dc2626', color: '#fff', border: '1px solid #ef4444' }}
+                  onClick={() => {
+                    onDeleteProduct(target.id);
+                    setDeleteConfirmId(null);
+                    if (editId === target.id) setEditId(null);
+                  }}
+                >
+                  🗑️ Delete Product
                 </button>
               </div>
             </div>
@@ -2042,11 +2105,21 @@ function ProductsPage({
                 </div>
               </div>
 
-              <div className="dialog-actions">
-                <button className="btn btn-outline" type="button" onClick={() => setEditId(null)}>Cancel</button>
-                <button className="btn btn-primary" type="submit">
-                  {editPublishedOnline ? 'Save & Authorize on Marketplace' : 'Save to Shop Records Only'}
+              <div className="dialog-actions" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  className="btn btn-outline"
+                  type="button"
+                  style={{ borderColor: 'rgba(239, 68, 68, 0.45)', color: '#fca5a5' }}
+                  onClick={() => setDeleteConfirmId(editProduct.id)}
+                >
+                  🗑️ Delete Product
                 </button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button className="btn btn-outline" type="button" onClick={() => setEditId(null)}>Cancel</button>
+                  <button className="btn btn-primary" type="submit">
+                    {editPublishedOnline ? 'Save & Authorize on Marketplace' : 'Save to Shop Records Only'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -5878,6 +5951,15 @@ export default function AgroChemistDashboard({
     );
   }, [shopProfileReady, showToast]);
 
+  const handleDeleteProduct = useCallback((id: string) => {
+    const target = products.find(p => p.id === id);
+    setProducts(prev => prev.filter(p => p.id !== id));
+    showToast(
+      target ? `Deleted "${target.name}" from shop & marketplace 🗑️` : 'Product deleted 🗑️',
+      '🗑️',
+    );
+  }, [products, showToast]);
+
   const handleAdvanceOrder = useCallback(async (orderId: string, status: OnlineOrderStatus) => {
     try {
       const next = await updateOnlineAgroOrderStatus(orderId, status);
@@ -6054,10 +6136,6 @@ export default function AgroChemistDashboard({
 
   const lowStockCount = useMemo(() => products.filter(p => p.stock <= p.minStock).length, [products]);
   const etimsPendingCount = useMemo(() => sales.filter(s => s.etims === 'pending').length, [sales]);
-  const overdueDebtsCount = useMemo(
-    () => debts.filter(d => daysSince(d.since) > agroSettings.debtOverdueDays).length,
-    [debts, agroSettings.debtOverdueDays],
-  );
   const pendingOnlineOrders = useMemo(() => onlineOrders.filter(o => o.status !== 'Delivered').length, [onlineOrders]);
   const supplierPendingOrOverdueCount = useMemo(() => {
     const todayIso = todayLocal();
@@ -6282,6 +6360,7 @@ export default function AgroChemistDashboard({
           onToggleNegotiable={handleToggleNegotiable}
           onToggleProductPurchaseTerm={handleToggleProductPurchaseTerm}
           onUpdateStorefront={handleUpdateStorefront}
+          onDeleteProduct={handleDeleteProduct}
           onRestockProduct={handleRestockProduct}
           onAdvanceOrder={handleAdvanceOrder}
           onSmartPhotoUpload={handleSmartPhotoUpload}

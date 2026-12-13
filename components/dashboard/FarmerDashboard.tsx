@@ -2430,14 +2430,19 @@ export default function FarmerDashboard({
                 onInspect={() => openLightboxAt(`agro-${product.id}`)}
               />
             ))}
-            {filteredCommunityListings.map((listing) => (
-              <ListingCard
-                key={listing.id}
-                listing={listing}
-                onView={() => setDialog({ kind: 'listing-details', listingId: listing.id })}
-                onInspectImage={() => openLightboxAt(listing.id)}
-              />
-            ))}
+            {filteredCommunityListings.map((listing) => {
+              const isOwnListing = myListingIds.has(listing.id);
+              return (
+                <ListingCard
+                  key={listing.id}
+                  listing={listing}
+                  onView={() => setDialog({ kind: 'listing-details', listingId: listing.id })}
+                  onInspectImage={() => openLightboxAt(listing.id)}
+                  onEdit={isOwnListing ? () => setDialog({ kind: 'post-listing', listingToEdit: listing }) : undefined}
+                  onDelete={isOwnListing ? () => void handleListingDeleted(listing) : undefined}
+                />
+              );
+            })}
           </div>
         ) : (
           <div className="rounded-xl border border-[#24372D] bg-[#111D18] p-8 text-center">
@@ -2593,10 +2598,19 @@ export default function FarmerDashboard({
                         <p className="mt-0.5 text-[10px] text-[#829189]">{listing.category} · {listing.locationCounty} · {formatKsh(listing.priceKsh)}{listing.negotiable ? ' · negotiable' : ''}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <span className={`rounded-full border px-2 py-1 text-[9px] font-bold ${listing.status === 'Active' ? 'border-[#34D399]/25 bg-[#34D399]/10 text-[#6EE7B7]' : 'border-[#FBBF24]/25 bg-[#FBBF24]/10 text-[#FCD34D]'}`}>{listing.status}</span>
                       <button type="button" onClick={() => setDialog({ kind: 'listing-details', listingId: listing.id })} className="rounded-md border border-[#2A4033] px-2.5 py-1.5 text-[9px] font-semibold text-[#D4DED8] hover:border-[#34D399]">View</button>
-                      <button type="button" onClick={() => void handleListingDeleted(listing)} aria-label={`Remove ${listing.title}`} className="flex size-8 items-center justify-center rounded-md border border-[#2A4033] text-[#9AA9A0] hover:border-[#FB7185]/40 hover:text-[#FDA4AF]">
+                      <button
+                        type="button"
+                        onClick={() => setDialog({ kind: 'post-listing', listingToEdit: listing })}
+                        aria-label={`Edit ${listing.title}`}
+                        title="Edit your listing"
+                        className="flex size-8 items-center justify-center rounded-md border border-[#F59E0B]/35 bg-[#F59E0B]/10 text-[#FCD34D] hover:bg-[#F59E0B]/20"
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
+                      <button type="button" onClick={() => void handleListingDeleted(listing)} aria-label={`Remove ${listing.title}`} title="Delete your listing" className="flex size-8 items-center justify-center rounded-md border border-[#2A4033] text-[#9AA9A0] hover:border-[#FB7185]/40 hover:text-[#FDA4AF]">
                         <Trash2 className="size-3.5" />
                       </button>
                     </div>
@@ -4413,27 +4427,27 @@ function AnimalCard({
   onStatusChange?: (status: AnimalStatus) => void;
 }) {
   return (
-    <article className="overflow-hidden rounded-lg border border-[#24372D] bg-[#111D18]">
-      <div className="flex items-start justify-between gap-3 border-b border-[#24372D] bg-gradient-to-br from-[#10261B] to-[#111D18] p-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#34D399]/20 bg-[#34D399]/[0.07] text-2xl">
+    <article className="flex flex-col overflow-hidden rounded-lg border border-[#24372D] bg-[#111D18]">
+      <div className="flex items-start justify-between gap-2 border-b border-[#24372D] bg-gradient-to-br from-[#10261B] to-[#111D18] p-2.5 sm:gap-3 sm:p-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#34D399]/20 bg-[#34D399]/[0.07] text-lg sm:size-12 sm:text-2xl">
             <AnimalPhotoThumb photoPath={animal.photoPath} species={animal.species} />
           </span>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold text-[#E7EFEA]">{animal.name}</h2>
-            <p className="mt-1 truncate text-[10px] text-[#829189]">
+            <h2 className="truncate text-xs font-bold text-[#E7EFEA] sm:text-sm">{animal.name}</h2>
+            <p className="mt-0.5 truncate text-[9.5px] text-[#829189] sm:mt-1 sm:text-[10px]">
               <span className="font-mono text-[#6EE7B7]">{animal.tagNumber}</span> · {animal.breed}
             </p>
           </div>
         </div>
-        <span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-bold ${getStatusStyle(animal.status)}`}>
+        <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[8px] font-bold sm:px-2 sm:py-1 sm:text-[9px] ${getStatusStyle(animal.status)}`}>
           {animal.status}
         </span>
       </div>
 
       {onStatusChange && (
-        <div className="flex items-center justify-between gap-2 border-b border-[#24372D] bg-[#0B1511]/50 px-4 py-2.5">
-          <p className="text-[8px] font-bold uppercase tracking-wide text-[#718178]">Quick status</p>
+        <div className="flex items-center justify-between gap-1.5 border-b border-[#24372D] bg-[#0B1511]/50 px-2.5 py-1.5 sm:px-4 sm:py-2.5">
+          <p className="text-[7.5px] font-bold uppercase tracking-wide text-[#718178] sm:text-[8px]">Status</p>
           <div className="flex gap-1">
             {[
               { value: 'Healthy' as AnimalStatus, label: 'Healthy', icon: Check },
@@ -4458,62 +4472,64 @@ function AnimalCard({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 p-4">
+      <div className="grid grid-cols-2 gap-1.5 p-2 sm:gap-2 sm:p-4">
         {[
-          ['Tag', animal.tagNumber],
-          ['Age', animal.age],
-          ['Weight', animal.weight],
-          ['Milk', milkLitres ? `${milkLitres.toLocaleString('en-KE')} L` : '—'],
-          ['Purpose', animal.purpose || 'Not set'],
-          ['Medicine', medicineCount ? `${medicineCount} record${medicineCount === 1 ? '' : 's'}` : 'None'],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-md bg-[#0B1511] p-2">
-            <p className="text-[8px] font-bold uppercase tracking-wide text-[#718178]">{label}</p>
-            <p className="mt-1 truncate text-[11px] font-semibold text-[#D4DED8]">{value}</p>
+          { label: 'Tag', value: animal.tagNumber, mobileHide: false },
+          { label: 'Milk', value: milkLitres ? `${milkLitres.toLocaleString('en-KE')} L` : '—', mobileHide: false },
+          { label: 'Age', value: animal.age, mobileHide: false },
+          { label: 'Meds', value: medicineCount ? `${medicineCount}` : '0', mobileHide: false },
+          { label: 'Weight', value: animal.weight, mobileHide: true },
+          { label: 'Purpose', value: animal.purpose || 'Not set', mobileHide: true },
+        ].map(({ label, value, mobileHide }) => (
+          <div key={label} className={`${mobileHide ? 'hidden sm:block' : ''} rounded-md bg-[#0B1511] p-1.5 sm:p-2`}>
+            <p className="text-[7.5px] font-bold uppercase tracking-wide text-[#718178] sm:text-[8px]">{label}</p>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-[#D4DED8] sm:mt-1 sm:text-[11px]">{value}</p>
           </div>
         ))}
       </div>
 
-      <div className="flex items-center gap-1.5 border-t border-[#24372D] p-3">
+      <div className="mt-auto flex flex-col gap-1.5 border-t border-[#24372D] p-2 sm:flex-row sm:items-center sm:p-3">
         <button
           type="button"
           onClick={onDetails}
-          className="min-h-9 flex-1 rounded-md bg-[#34D399] px-3 text-[10px] font-bold text-[#07150F] transition-colors hover:bg-[#6EE7B7]"
+          className="min-h-8 w-full rounded-md bg-[#34D399] px-2.5 text-[10px] font-bold text-[#07150F] transition-colors hover:bg-[#6EE7B7] sm:min-h-9 sm:flex-1 sm:px-3"
         >
           Details
         </button>
-        <button
-          type="button"
-          onClick={onEdit}
-          className="flex size-9 items-center justify-center rounded-md border border-[#2A4033] text-[#C4D0C9] transition-colors hover:border-[#34D399] hover:text-[#6EE7B7]"
-          title="Edit animal"
-        >
-          <Pencil className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={onDelete}
-          className="flex size-9 items-center justify-center rounded-md border border-[#2A4033] text-[#C4D0C9] transition-colors hover:border-[#FB7185]/40 hover:text-[#FDA4AF]"
-          title="Delete animal"
-        >
-          <Trash2 className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={onAddMilk}
-          className="flex size-9 items-center justify-center rounded-md border border-[#22D3EE]/25 text-[#67E8F9] transition-colors hover:border-[#22D3EE]/60 hover:bg-[#22D3EE]/10"
-          title="Add milk record"
-        >
-          <Milk className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={onAddMedicine}
-          className="flex size-9 items-center justify-center rounded-md border border-[#FB7185]/25 text-[#FDA4AF] transition-colors hover:border-[#FB7185]/60 hover:bg-[#FB7185]/10"
-          title="Add medicine record"
-        >
-          <Pill className="size-3.5" />
-        </button>
+        <div className="grid grid-cols-4 gap-1 sm:flex sm:items-center sm:gap-1.5">
+          <button
+            type="button"
+            onClick={onEdit}
+            className="flex h-8 w-full items-center justify-center rounded-md border border-[#2A4033] text-[#C4D0C9] transition-colors hover:border-[#34D399] hover:text-[#6EE7B7] sm:size-9"
+            title="Edit animal"
+          >
+            <Pencil className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            className="flex h-8 w-full items-center justify-center rounded-md border border-[#2A4033] text-[#C4D0C9] transition-colors hover:border-[#FB7185]/40 hover:text-[#FDA4AF] sm:size-9"
+            title="Delete animal"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onAddMilk}
+            className="flex h-8 w-full items-center justify-center rounded-md border border-[#22D3EE]/25 text-[#67E8F9] transition-colors hover:border-[#22D3EE]/60 hover:bg-[#22D3EE]/10 sm:size-9"
+            title="Add milk record"
+          >
+            <Milk className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onAddMedicine}
+            className="flex h-8 w-full items-center justify-center rounded-md border border-[#FB7185]/25 text-[#FDA4AF] transition-colors hover:border-[#FB7185]/60 hover:bg-[#FB7185]/10 sm:size-9"
+            title="Add medicine record"
+          >
+            <Pill className="size-3.5" />
+          </button>
+        </div>
       </div>
     </article>
   );
@@ -4910,10 +4926,14 @@ function ListingCard({
   listing,
   onView,
   onInspectImage,
+  onEdit,
+  onDelete,
 }: {
   listing: MarketplaceListing;
   onView: () => void;
   onInspectImage: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }) {
   const imageUrl = listing.attributes?.image_url;
   return (
@@ -4983,15 +5003,37 @@ function ListingCard({
           {formatKsh(listing.priceKsh)}
         </p>
 
-        <div className="mt-auto flex items-center gap-1.5 pt-2">
+        <div className="mt-auto flex items-center gap-1 pt-2">
           <button
             type="button"
             onClick={onView}
             className="flex min-h-8 flex-1 items-center justify-center rounded-md bg-[#34D399] px-2 py-1 text-[10px] font-bold text-[#07150F] transition-colors hover:bg-[#6EE7B7] sm:text-[11px]"
           >
-            View listing
+            View
           </button>
-          {imageUrl && (
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label={`Edit ${listing.title}`}
+              title="Edit your listing"
+              className="flex size-8 shrink-0 items-center justify-center rounded-md border border-[#F59E0B]/40 bg-[#F59E0B]/12 text-[#FCD34D] transition-colors hover:bg-[#F59E0B]/20"
+            >
+              <Pencil aria-hidden="true" className="size-3.5" />
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label={`Delete ${listing.title}`}
+              title="Delete your listing"
+              className="flex size-8 shrink-0 items-center justify-center rounded-md border border-[#FB7185]/35 bg-[#FB7185]/10 text-[#FDA4AF] transition-colors hover:bg-[#FB7185]/20"
+            >
+              <Trash2 aria-hidden="true" className="size-3.5" />
+            </button>
+          )}
+          {imageUrl && !onEdit && (
             <button
               type="button"
               onClick={onInspectImage}
