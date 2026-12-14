@@ -1054,13 +1054,24 @@ export default function FarmerDashboard({
       try {
         const [active, mine] = await Promise.all([loadMarketplaceListings(), loadMyMarketplaceListings()]);
         if (isActive) {
-          setMarketListings(active);
-          setMyListings(mine);
-          setAgroProducts(
-            shuffleItems(active
-              .map(toAgroStoreProductFromListing)
-              .filter((product): product is AgroStoreProduct => product !== null)),
+          const communityOnlyActive = active.filter(
+            (listing) => listing.attributes?.source !== 'agro-chemist',
           );
+          const communityOnlyMine = mine.filter(
+            (listing) => listing.attributes?.source !== 'agro-chemist',
+          );
+          const dedupedAgroMap = new Map<string, AgroStoreProduct>();
+          for (const listing of active) {
+            const product = toAgroStoreProductFromListing(listing);
+            if (!product) continue;
+            const key = `${product.shopOwnerId ?? 'shop'}::${product.id}`;
+            if (!dedupedAgroMap.has(key)) {
+              dedupedAgroMap.set(key, product);
+            }
+          }
+          setMarketListings(communityOnlyActive);
+          setMyListings(communityOnlyMine);
+          setAgroProducts(shuffleItems(Array.from(dedupedAgroMap.values())));
         }
       } catch (cause) {
         if (isActive) {
@@ -2125,6 +2136,7 @@ export default function FarmerDashboard({
     const myListingIds = new Set(myListings.map((l) => l.id));
 
     const countyAndSearchMatchedCommunity = marketListings.filter((listing) => {
+      if (listing.attributes?.source === 'agro-chemist') return false;
       if (!myListingIds.has(listing.id)) {
         const keys = [listing.ownerId, listing.contactPhone, listing.contactName]
           .filter((v): v is string => Boolean(v && v.trim()))
@@ -2174,16 +2186,24 @@ export default function FarmerDashboard({
     );
 
     const visibleAgroProducts = showAgroStore
-      ? countyAndSearchMatchedAgro
-          .filter((product) => marketFilter === 'All' || mapAgroCategoryToListingCategory(product.category) === marketFilter)
-          .sort((a, b) => {
-            if (listingSort === 'price-asc') return a.sellPrice - b.sellPrice;
-            if (listingSort === 'price-desc') return b.sellPrice - a.sellPrice;
-            if (listingSort === 'newest') return new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime();
-            return 0;
-          })
+      ? Array.from(
+          new Map(
+            countyAndSearchMatchedAgro
+              .filter((product) => marketFilter === 'All' || mapAgroCategoryToListingCategory(product.category) === marketFilter)
+              .map((product) => [`${product.shopOwnerId ?? 'shop'}::${product.id}`, product] as const),
+          ).values(),
+        ).sort((a, b) => {
+          if (listingSort === 'price-asc') return a.sellPrice - b.sellPrice;
+          if (listingSort === 'price-desc') return b.sellPrice - a.sellPrice;
+          if (listingSort === 'newest') return new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime();
+          return 0;
+        })
       : [];
-    const filteredCommunityListings = visibleClusters.flatMap((c) => c.communityItems);
+    const filteredCommunityListings = Array.from(
+      new Map(
+        visibleClusters.flatMap((c) => c.communityItems).map((item) => [item.id, item] as const),
+      ).values(),
+    );
 
     const totalVisibleCount = visibleAgroProducts.length + filteredCommunityListings.length;
     const totalAllClustersCount = clusterTallies.reduce((sum, c) => sum + c.totalCount, 0);
