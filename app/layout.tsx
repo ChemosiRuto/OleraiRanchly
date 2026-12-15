@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
+import AuthErrorRedirect from '@/components/auth/AuthErrorRedirect';
 import ServiceWorkerRegister from '@/components/pwa/ServiceWorkerRegister';
 import TopProgressBar from '@/components/ui/TopProgressBar';
 import { getSiteUrl } from '@/lib/siteUrl';
@@ -73,6 +74,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <Suspense fallback={null}>
           <TopProgressBar />
+          <AuthErrorRedirect />
         </Suspense>
         {children}
         <ServiceWorkerRegister />
