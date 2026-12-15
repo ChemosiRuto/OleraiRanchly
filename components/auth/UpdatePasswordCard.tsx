@@ -60,7 +60,12 @@ export default function UpdatePasswordCard() {
         return;
       }
 
-      navigateWithSessionReload('/portal#workspaces');
+      // Invalidate the current session for security after a password change,
+      // then send the user to the login page so they can sign in with their
+      // new credentials. The login page shows a success banner confirming
+      // the password was updated.
+      await supabase.auth.signOut({ scope: 'local' });
+      navigateWithSessionReload('/login?authError=password_updated');
     } catch {
       setMessage('We could not reach the password service. Check your connection and try again.');
     } finally {
