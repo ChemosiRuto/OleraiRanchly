@@ -59,7 +59,19 @@ export async function POST(request: Request) {
       // Continue deletion even if storage bucket is empty or unconfigured
     }
 
-    // 2. Purge application data via SECURITY DEFINER RPC (if migration 0017 is applied)
+    // Service-role admin client when configured. Used both to log the
+    // deletion tombstone in the fallback purge path and to permanently
+    // remove the auth.users record so the outcome is deterministic.
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    const publicConfig = getSupabasePublicConfig();
+    const admin =
+      serviceRoleKey && publicConfig
+        ? createAdminClient(publicConfig.url, serviceRoleKey, {
+            auth: { autoRefreshToken: false, persistSession: false },
+          })
+        : null;
+
+    // 2. Purge application data via SECURITY DEFINER RPC (if migration 0017+ is applied)
     const { error: rpcError } = await supabase.rpc('delete_my_account_data', {
       p_reason: reason || null,
     });
@@ -84,20 +96,31 @@ export async function POST(request: Request) {
         supabase.from('agro_chemist_price_memory').delete().eq('owner_id', user.id),
         supabase.from('agro_chemist_presence').delete().eq('seller_id', user.id),
         supabase.from('veterinarian_profiles').delete().eq('owner_id', user.id),
+        supabase.from('dashboard_entitlements').delete().eq('owner_id', user.id),
         supabase.from('profiles').delete().eq('id', user.id),
       ]);
+
+      // The RPC normally writes this tombstone; in the fallback path write it
+      // via the admin client (when configured) so re-entry after deletion is
+      // recognised consistently by the login flow.
+      if (admin && user.email) {
+        await admin.from('account_deletion_requests').insert({
+          user_id: user.id,
+          email: user.email,
+          reason: reason || null,
+          source: 'in_app',
+          status: 'data_purged',
+        });
+      }
     }
 
-    // 3. Permanently remove auth.users record if SUPABASE_SERVICE_ROLE_KEY is configured
+    // 3. Permanently remove auth.users record if SUPABASE_SERVICE_ROLE_KEY is configured.
+    //    When it is not, the auth record survives as a tombstoned shell whose
+    //    data is already purged; the login flow restores it to a fresh
+    //    workspace on the user's next sign-in (see /api/auth/login).
     let authDeleted = false;
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-    const publicConfig = getSupabasePublicConfig();
 
-    if (serviceRoleKey && publicConfig) {
-      const admin = createAdminClient(publicConfig.url, serviceRoleKey, {
-        auth: { autoRefreshToken: false, persistSession: false },
-      });
-
+    if (admin) {
       const { error: deleteAuthError } = await admin.auth.admin.deleteUser(user.id);
       if (!deleteAuthError) {
         authDeleted = true;
@@ -115,8 +138,8 @@ export async function POST(request: Request) {
       ok: true,
       authDeleted,
       message: authDeleted
-        ? 'Your Olerai Ranchly account and associated workspace data have been permanently deleted.'
-        : 'All your Olerai Ranchly workspace data has been purged and your account deletion request has been logged. You have been signed out.',
+        ? 'Your Olerai Ranchly account and associated workspace data have been permanently deleted. You may register again with the same email address at any time to start fresh.'
+        : 'All your Olerai Ranchly workspace data has been purged and your account deletion request has been logged. You have been signed out — you can sign in again at any time to return to a fresh workspace.',
     });
   } catch {
     return NextResponse.json(

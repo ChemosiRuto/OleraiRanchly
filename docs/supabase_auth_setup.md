@@ -39,6 +39,7 @@ The app uses Supabase email/password authentication with cookie-backed sessions.
 - Sign up: email confirmation returns through `/auth/confirm` and, after verification, redirects to `/portal#pricing`.
 - Sign in: a valid email/password session redirects to `/portal#pricing`.
 - Forgot password: the recovery email returns through `/auth/confirm`, opens `/account/update-password`, then redirects to `/portal#pricing` after the password changes.
+- Account deletion & re-entry: deletion (`/api/account/delete`) permanently purges workspace data and membership entitlements, logs a tombstone in `account_deletion_requests`, and — when `SUPABASE_SERVICE_ROLE_KEY` is configured — permanently removes the `auth.users` record. Signing in again afterwards is seamless in both cases: if the auth record was removed, login returns an `account_deleted` notice guiding the user to re-register with the same email (fresh profile + trial via the new-user trigger); if the auth shell survived, `/api/auth/login` calls `restore_deleted_account()` to recreate the profile shell to a fresh workspace. Apply `supabase/migrations/202612150020_account_deletion_and_restoration.sql` for the entitlement purge and restoration RPC (login falls back to recreating the profile directly until it is applied).
 - `/portal` verifies Supabase claims server-side; the Next.js 16 `proxy.ts` refreshes the Supabase session cookies.
 
 Without the two local environment variables, signup and sign-in stay disabled with a setup notice, and `/portal` redirects to `/login`.

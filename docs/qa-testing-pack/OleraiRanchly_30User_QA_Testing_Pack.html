@@ -1,0 +1,2276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Olerai Ranchly — 30-User Pilot QA & Loophole Testing Pack</title>
+  <style>
+    :root {
+      --emerald: #063D2D;
+      --emerald-dark: #04261C;
+      --gold: #E49B0F;
+      --gold-soft: #FFF7E0;
+      --bg: #F4F6F2;
+      --card: #FFFFFF;
+      --text: #14221C;
+      --muted: #5A6B62;
+      --border: #DCE4DF;
+      --pass: #0F766E;
+      --fail: #B91C1C;
+      --blocked: #B45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 13px;
+    }
+    .topbar {
+      background: linear-gradient(135deg, var(--emerald-dark), var(--emerald));
+      color: #fff;
+      padding: 20px 24px;
+      border-bottom: 3px solid var(--gold);
+    }
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #F3C96A;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+    h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+    .subtitle { margin: 4px 0 0; color: #CBE0D6; font-size: 13px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-gold { background: var(--gold); color: #071913; }
+    .btn-light { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
+    .btn-danger { background: rgba(185,28,28,0.25); color: #FECACA; border: 1px solid rgba(254,202,202,0.3); }
+    .container { max-width: 1280px; margin: 20px auto 48px; padding: 0 16px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 4px; color: var(--emerald); }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .progress-wrap {
+      background: #E2EAE5;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--emerald), #10B981, var(--gold));
+      transition: width 0.25s ease;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--emerald);
+      color: #fff;
+      border-color: var(--emerald);
+    }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    .section.hidden-tab { display: none; }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .section-head h2 { margin: 0; font-size: 18px; color: var(--emerald); }
+    .protocol-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .protocol-card {
+      background: #F9FBF9;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--emerald);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .protocol-card h3 { margin: 0 0 6px; font-size: 13px; color: var(--emerald); }
+    .protocol-card ul { margin: 0; padding-left: 16px; font-size: 12px; color: #33433B; }
+    .protocol-card li { margin-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      background: #EEF3F0;
+      color: var(--emerald);
+      text-align: left;
+      padding: 10px;
+      border-bottom: 2px solid var(--border);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    td {
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:hover td { background: #FAFDFB; }
+    .col-id { width: 140px; }
+    .col-persona { width: 32%; }
+    .col-checks { width: 32%; }
+    .col-status { width: 200px; }
+    .badge {
+      display: inline-block;
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+    .badge-dark { background: #1F2937; }
+    .pill-plan {
+      display: inline-block;
+      margin: 4px 0 6px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--gold-soft);
+      color: #784F00;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .tiny { font-size: 11px; margin-top: 2px; }
+    .muted { color: var(--muted); }
+    .entries, .loophole { margin: 5px 0 0; }
+    .loophole {
+      background: #FFF7ED;
+      border-left: 3px solid #EA580C;
+      padding: 5px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+    .sev-blocker { color: #B91C1C; font-weight: 800; }
+    .sev-critical { color: #C2410C; font-weight: 800; }
+    .sev-high { color: #0F766E; font-weight: 700; }
+    .field-input, .status-select, .notes-input {
+      width: 100%;
+      border: 1px solid #C8D4CE;
+      border-radius: 6px;
+      padding: 5px 7px;
+      font-family: inherit;
+      font-size: 11px;
+      margin-top: 5px;
+      background: #fff;
+    }
+    .status-select { font-weight: 700; margin-top: 0; }
+    .status-select.is-pass { background: #ECFDF5; border-color: #10B981; color: #065F46; }
+    .status-select.is-fail { background: #FEF2F2; border-color: #EF4444; color: #991B1B; }
+    .status-select.is-blocked { background: #FFFBEB; border-color: #F59E0B; color: #92400E; }
+    .bug-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 12px;
+      background: #F9FBF9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .signoff-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .signoff-box {
+      border: 1px dashed #9EB3A8;
+      border-radius: 8px;
+      padding: 12px;
+      background: #FCFDFC;
+    }
+    @media screen and (max-width: 820px) {
+      table, thead, tbody, th, td, tr { display: block; }
+      thead { display: none; }
+      tr { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; padding: 8px; background: #fff; }
+      td { border: none; padding: 4px 6px; width: 100% !important; }
+    }
+    .print-only { display: none; }
+    .print-checks {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #14221C;
+      margin-bottom: 5px;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+    .print-lines {
+      border-top: 1px dotted #9EB3A8;
+      margin-top: 14px;
+      height: 12px;
+    }
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .legend-card {
+      background: #FCFDFC;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 11px;
+    }
+    .legend-card h4 {
+      margin: 0 0 5px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--emerald);
+    }
+    .legend-card p { margin: 2px 0; color: #33433B; }
+    .print-bug-table th, .print-bug-table td {
+      border: 1px solid #CBD5E1;
+    }
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 9mm 10mm;
+      }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body { background: #fff; font-size: 9.5px; line-height: 1.38; }
+      .no-print, .status-select, .notes-input, .tester-name, .signoff-box .field-input { display: none !important; }
+      .print-only { display: block !important; }
+      table.print-only { display: table !important; width: 100% !important; }
+      .section.hidden-tab { display: block !important; }
+      .kpi-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 10px; margin-bottom: 12px; }
+      .kpi { padding: 10px 12px; }
+      .kpi-val { font-size: 20px; }
+      .protocol-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 10px; }
+      .legend-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 8px; }
+      .signoff-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 10px; margin-top: 14px; }
+      .section {
+        border: 1px solid #CBD5E1;
+        box-shadow: none;
+        padding: 11px 14px;
+        margin-bottom: 0;
+        page-break-before: always;
+        break-before: page;
+      }
+      .section[data-section="protocol"] {
+        page-break-before: auto;
+        break-before: auto;
+      }
+      .section-head { padding-bottom: 7px; margin-bottom: 10px; }
+      .section-head h2 { font-size: 14.5px; }
+      .topbar { padding: 14px 18px; border-radius: 8px; margin-bottom: 12px; }
+      .topbar h1 { font-size: 20px; }
+      .container { max-width: 100%; margin: 0; padding: 0; }
+      table {
+        display: table !important;
+        width: 100% !important;
+        border-collapse: collapse !important;
+        table-layout: fixed;
+        font-size: 9.5px;
+      }
+      thead { display: table-header-group !important; }
+      tbody { display: table-row-group !important; }
+      tr {
+        display: table-row !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      th, td {
+        display: table-cell !important;
+        padding: 6px 7px !important;
+        vertical-align: top;
+      }
+      th { font-size: 9px; padding: 7px !important; }
+      p { margin: 3px 0; }
+      .entries { margin-top: 3px; }
+      .loophole { margin-top: 4px; padding: 4px 6px; font-size: 9px; }
+      .col-id { width: 15% !important; }
+      .col-persona { width: 33% !important; }
+      .col-checks { width: 34% !important; }
+      .col-status { width: 18% !important; }
+      .e2e-col-id { width: 15% !important; }
+      .e2e-col-scenario { width: 32% !important; }
+      .e2e-col-criteria { width: 35% !important; }
+      .e2e-col-status { width: 18% !important; }
+      .print-lines { margin-top: 11px; height: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <p class="eyebrow">OLERAI RANCHLY · PRE-LAUNCH QUALITY ASSURANCE &amp; PILOT HANDBOOK</p>
+        <h1>30-User General Testing &amp; Loophole Verification Pack</h1>
+        <p class="subtitle">10 Farmers (F01–F10) · 10 Veterinarians (V01–V10) · 10 Agro-Vets / Agriculturalists (A01–A10) · 16 Cross-Role &amp; Security Audits</p>
+      </div>
+      <div class="actions no-print">
+        <button class="btn btn-gold" type="button" onclick="window.print()">Print / Save as PDF</button>
+        <button class="btn btn-light" type="button" onclick="exportCsv()">Download Results (.CSV)</button>
+        <button class="btn btn-danger" type="button" onclick="resetProgress()">Reset Tracker</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Total Test Slots</div>
+        <div class="kpi-val" id="kpiTotal">46</div>
+        <div class="kpi-sub">30 unique users + 16 E2E audits</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Passed</div>
+        <div class="kpi-val" id="kpiPass" style="color:var(--pass)">0</div>
+        <div class="kpi-sub">Verified working smoothly</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Failed / Loopholes</div>
+        <div class="kpi-val" id="kpiFail" style="color:var(--fail)">0</div>
+        <div class="kpi-sub">Must fix before Play Store</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Blocked / Pending</div>
+        <div class="kpi-val" id="kpiPending" style="color:var(--blocked)">46</div>
+        <div class="kpi-sub" id="kpiReadyText">0% launch readiness</div>
+      </div>
+    </div>
+
+    <div class="progress-wrap no-print">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <nav class="tabs no-print" aria-label="Testing pack sections">
+      <button class="tab-btn active" type="button" data-tab="all">Show All (Full Pack)</button>
+      <button class="tab-btn" type="button" data-tab="protocol">1. Pilot Protocol</button>
+      <button class="tab-btn" type="button" data-tab="farmers">2. 10 Farmers (F01–F10)</button>
+      <button class="tab-btn" type="button" data-tab="vets">3. 10 Veterinarians (V01–V10)</button>
+      <button class="tab-btn" type="button" data-tab="agrovets">4. 10 Agro-Vets (A01–A10)</button>
+      <button class="tab-btn" type="button" data-tab="e2e">5. Cross-Role &amp; Security (16)</button>
+      <button class="tab-btn" type="button" data-tab="bugs">6. Live Bug Log</button>
+    </nav>
+
+    <!-- SECTION 1: PROTOCOL -->
+    <section class="section" data-section="protocol">
+      <div class="section-head">
+        <h2>1. Pilot Testing Protocol &amp; Launch Gate Criteria</h2>
+        <span class="tiny muted">Web: https://olerai-ranchly.vercel.app · Android APK: com.olerairanchly.app</span>
+      </div>
+      <p>Each of the <strong>30 testers</strong> uses a <strong>separate email account</strong> and enters <strong>distinct, realistic Kenyan entries</strong> tailored to their usage tier (heavy, smallholder, offline, stress-input, multi-device, and security-probe). Every checkmark and note auto-saves in your browser; click <strong>Print / Save as PDF</strong> to distribute printed sheets or <strong>Download Results (.CSV)</strong> to open in Excel / Google Sheets.</p>
+      <div class="protocol-grid">
+        <div class="protocol-card">
+          <h3>Day 1 — Setup &amp; Individual Entry</h3>
+          <ul>
+            <li>Create all 30 accounts on Web (verify emails via /account/verified).</li>
+            <li>Install latest full-screen APK on Android phones &amp; grant GPS location ("While using the app").</li>
+            <li>Run individual F01–F10, V01–V10, and A01–A10 scripts with unique data.</li>
+          </ul>
+        </div>
+        <div class="protocol-card">
+          <h3>Day 2 — Cross-Role &amp; Loophole Stress</h3>
+          <ul>
+            <li>Run live commerce loop: A03 publishes stock -&gt; F04 zooms, calls &amp; orders -&gt; A03 completes.</li>
+            <li>Run live booking loop: V03 publishes slot -&gt; F05 books -&gt; V03 confirms &amp; completes.</li>
+            <li>Test RLS isolation, POS oversell checks, Airplane Mode recovery &amp; Play Store 0% billing seal.</li>
+          </ul>
+        </div>
+        <div class="protocol-card">
+          <h3>Day 3 — Go / No-Go Play Store Gate</h3>
+          <ul>
+            <li><strong>Zero Blocker/Critical failures</strong> across E2E-01 to E2E-16.</li>
+            <li><strong>100% pass</strong> on Android Play Compliance (E2E-03), Offline Recovery (E2E-05), and RLS Privacy (E2E-08).</li>
+            <li>Median button response &lt;200ms; zero console/runtime crashes.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="legend-grid">
+        <div class="legend-card">
+          <h4>10 Farmers (F01–F10)</h4>
+          <p><strong>Counties:</strong> Nakuru, Bomet, Kiambu, Uasin Gishu, Meru, Narok, Nyandarua, Kericho, Nandi, Kajiado.</p>
+          <p><strong>Scope:</strong> Herd, Milk, Finance, GPS Weather, Marketplace, Vet Bookings, Offline, Billing Seal.</p>
+        </div>
+        <div class="legend-card">
+          <h4>10 Veterinarians (V01–V10)</h4>
+          <p><strong>Counties:</strong> Bomet, Kiambu, Nakuru, Uasin Gishu, Nyeri, Meru, Kericho, Kakamega, Trans Nzoia, Machakos.</p>
+          <p><strong>Scope:</strong> Patients, Consults, Booking Slots, Withdrawals, Role Switcher, Deletion, RLS Privacy.</p>
+        </div>
+        <div class="legend-card">
+          <h4>10 Agro-Vets (A01–A10)</h4>
+          <p><strong>Counties:</strong> Bomet, Nakuru, Uasin Gishu, Kiambu, Meru, Nyandarua, Kisii, Nandi, Machakos, Kilifi.</p>
+          <p><strong>Scope:</strong> Stock ERP, POS Sales, Online Storefront, Debts, Suppliers, Camera Uploads, Math Guardrails.</p>
+        </div>
+        <div class="legend-card">
+          <h4>Severity &amp; Sign-Off Rules</h4>
+          <p><span class="sev-blocker">Blocker:</span> Stops Play Store upload (billing leak, RLS breach, crash).</p>
+          <p><span class="sev-critical">Critical:</span> Data loss, broken sync, auth failure.</p>
+          <p><span class="sev-high">High / Med:</span> UI glitch, speed lag, validation gap.</p>
+        </div>
+      </div>
+    </section>
+    <section class="section" data-section="farmers">
+      <div class="section-head">
+        <h2>2. Farmer Workspace Testing Matrix (10 Unique Testers: F01–F10)</h2>
+        <span class="tiny muted">Focus: Herd, Milk, Finance, GPS Weather, Marketplace, Vet Bookings, Offline, Security</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th class="col-id">Tester ID &amp; Area</th>
+            <th class="col-persona">Usage Profile &amp; Distinct Entries to Enter</th>
+            <th class="col-checks">Expected Smooth Behavior &amp; Loophole Probe</th>
+            <th class="col-status">Status &amp; Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+      <tr data-row-id="F01" data-role="farmer">
+        <td class="col-id">
+          <span class="badge" style="background:#063D2D">F01</span>
+          <div class="tiny muted">Nakuru (Naivasha)</div>
+          <div class="tiny">Android APK (4G)</div>
+          <input class="field-input tester-name" data-key="F01_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Large-Scale Dairy Rancher</strong>
+          <div class="pill-plan">7-Day Trial / 1 Role</div>
+          <p class="entries"><b>Entries to enter:</b> Add 6 dairy cows (Tags: NK-001 to NK-006, Friesian/Ayrshire, mix Healthy &amp; Attention); log 6 morning/evening milk yields (18L, 22L, 14.5L, 25L, 19L, 21.5L); add 2 income entries (Milk sale KSh 14,500) + 2 expense entries (Dairy meal KSh 6,200); generate Weekly Farm Report.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> GPS weather shows Naivasha/Nakuru (NOT Kericho) + THI; total milk today sums accurately (120 L); Herd health bar updates dynamically; Weekly report downloads/displays cleanly; data persists after closing &amp; reopening APK.</p>
+          <p class="loophole"><b>Loophole probe:</b> Verify milk chart Daily/Weekly/Monthly/Yearly totals match raw entries without rounding drift.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="F01_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="F01_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="F02" data-role="farmer">
+        <td class="col-id">
+          <span class="badge" style="background:#063D2D">F02</span>
+          <div class="tiny muted">Bomet (Sotik)</div>
+          <div class="tiny">Android APK (Samsung)</div>
+          <input class="field-input tester-name" data-key="F02_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Smallholder Mixed Farmer</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Add 2 cows + 2 goats (Tags: BM-101 to BM-104); log 2 medicine/treatment records (Oxytetracycline 10% with 7-day milk withdrawal; Albendazole dewormer); update 1 cow from Healthy -&gt; Under Treatment.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Horizontal Add Animal + Live GPS Weather bar fits cleanly on mobile with zero cut-off; Bomet/Sotik GPS area displays; withdrawal countdown alerts show; animal status count updates immediately.</p>
+          <p class="loophole"><b>Loophole probe:</b> Check if editing an animal overwrites unrelated fields or duplicates the card.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="F02_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="F02_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="F03" data-role="farmer">
+        <td class="col-id">
+          <span class="badge" style="background:#063D2D">F03</span>
+          <div class="tiny muted">Kiambu (Limuru)</div>
+          <div class="tiny">Mobile Chrome Web</div>
+          <input class="field-input tester-name" data-key="F03_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Poultry &amp; Sheep Producer</strong>
+          <div class="pill-plan">Web Signup -&gt; Email Verify</div>
+          <p class="entries"><b>Entries to enter:</b> Create brand-new account via Sign Up modal; verify inbox link -&gt; confirm /account/verified screen loads; add 3 sheep + 1 poultry flock; post 2 livestock marketplace listings (Dorper Ram KSh 18,500 Negotiable; Kienyeji Hens KSh 950) with real photos.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Signup verification screen shows Gmail/Outlook shortcut + 60s resend cooldown; clicking email link opens confirmation page cleanly; species filter filters Sheep/Poultry accurately; posted listings appear in community marketplace.</p>
+          <p class="loophole"><b>Loophole probe:</b> Test refreshing mid-signup and clicking an already-used email verification link (should show friendly error, not crash).</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="F03_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="F03_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="F04" data-role="farmer">
+        <td class="col-id">
+          <span class="badge" style="background:#063D2D">F04</span>
+          <div class="tiny muted">Uasin Gishu (Eldoret)</div>
+          <div class="tiny">Android APK (Tecno/Infinix)</div>
+          <input class="field-input tester-name" data-key="F04_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Active Marketplace Buyer</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Open Farmer Marketplace; test 2-column mobile grid; tap 3 product images to open Zoom Lightbox (pinch/tap zoom + swipe gallery); filter by County &amp; Category; sort by Price Low-High; add 2 Agro-Vet items from A03 to cart &amp; submit online order; tap Call button on a listing.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> 2-column grid maximizes initial screen view; lightbox zoom/pan is smooth; Call button opens native Android dialer (NO ERR_UNKNOWN_URL_SCHEME); order appears live in Agro-Vet A03 dashboard with receipt.</p>
+          <p class="loophole"><b>Loophole probe:</b> Try ordering quantity 0, negative quantity, or ordering more units than Agro-Vet stock available.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="F04_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="F04_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="F05" data-role="farmer">
+        <td class="col-id">
+          <span class="badge" style="background:#063D2D">F05</span>
+          <div class="tiny muted">Meru (Imenti)</div>
+          <div class="tiny">Desktop Chrome + Mobile</div>
+          <input class="field-input tester-name" data-key="F05_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Frequent Vet-Booking Farmer</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Browse available Veterinarians; book 2 farm visits with Vet V03 (1 AI breeding visit, 1 Mastitis checkup) with herd size, location &amp; phone; check Notifications bell before and after V03 confirms/completes visit.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Booked visits show in My Vet Bookings immediately; status changes from Pending -&gt; Confirmed -&gt; Completed sync cleanly; notification badge increments and clears accurately.</p>
+          <p class="loophole"><b>Loophole probe:</b> Try double-tapping &quot;Confirm Booking&quot; rapidly — verify only ONE booking row is created.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="F05_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="F05_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="F06" data-role="farmer">
+        <td class="col-id">
+          <span class="badge" style="background:#063D2D">F06</span>
+          <div class="tiny muted">Narok (Kilgoris)</div>
+          <div class="tiny">Android APK (2G/3G + Airplane)</div>
+          <input class="field-input tester-name" data-key="F06_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Rural Low-Signal / Offline Tester</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Open APK while online -&gt; turn ON Airplane Mode -&gt; tap refresh / navigate -&gt; wait 5s -&gt; turn OFF Airplane Mode; also deny GPS permission once, verify fallback, then enable GPS and tap Refresh GPS.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Native emerald &quot;No internet connection&quot; overlay appears (NEVER shows https://localhost/offline.html or green Android error); app auto-reconnects when 4G returns; denied GPS never shows Kericho default.</p>
+          <p class="loophole"><b>Loophole probe:</b> Kill app completely while offline, relaunch in Airplane Mode, then restore data — must recover smoothly.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="F06_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="F06_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="F07" data-role="farmer">
+        <td class="col-id">
+          <span class="badge" style="background:#063D2D">F07</span>
+          <div class="tiny muted">Nyandarua (Ol Kalou)</div>
+          <div class="tiny">Desktop Edge / Firefox</div>
+          <input class="field-input tester-name" data-key="F07_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Validation &amp; Stress-Input Tester</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Try submitting blank forms; enter negative milk (-5L), extreme milk (999999L), special chars (&lt;script&gt;alert(1)&lt;/script&gt;, emojis, 200-char animal names); upload a large 6MB+ image on profile &amp; listing; rapid-click Save buttons 5 times.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> All invalid values rejected with clear messages; HTML/script strings render safely as plain text (zero XSS); double-click locks prevent duplicate records; large images compress or reject gracefully without crashing.</p>
+          <p class="loophole"><b>Loophole probe:</b> Verify zero console errors, zero white screens, and zero duplicate DB inserts on rapid double-clicks.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="F07_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="F07_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="F08" data-role="farmer">
+        <td class="col-id">
+          <span class="badge" style="background:#063D2D">F08</span>
+          <div class="tiny muted">Kericho (Litein)</div>
+          <div class="tiny">Desktop + Android APK Together</div>
+          <input class="field-input tester-name" data-key="F08_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Multi-Device &amp; Auth Recovery Tester</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Log in on Desktop AND Android APK with same account; add cow &quot;Chebet&quot; on APK -&gt; refresh Desktop; log out on APK -&gt; test &quot;Forgot password?&quot; popup -&gt; reset password via email -&gt; log in with new password on both devices.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Live sync works across devices; Android Back button on Overview minimizes cleanly (does NOT return to /login); Sign Out completely clears session (reopening APK asks for login); password recovery modal works end-to-end.</p>
+          <p class="loophole"><b>Loophole probe:</b> Check if old password still works after reset, or if signing out leaves cached private herd data visible.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="F08_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="F08_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="F09" data-role="farmer">
+        <td class="col-id">
+          <span class="badge" style="background:#063D2D">F09</span>
+          <div class="tiny muted">Nandi (Kapsabet)</div>
+          <div class="tiny">Android APK (Xiaomi/Oppo)</div>
+          <input class="field-input tester-name" data-key="F09_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Profile, GPS Save &amp; Preferences Tester</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Open Weather Forecast sheet -&gt; tap &quot;Set as farm location&quot;; go to Profile -&gt; upload photo, enter full name, farm name, acreage (12 acres), 4 paddocks, bio -&gt; Save; toggle notification settings &amp; density preferences -&gt; reload app.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Greeting shows real First Name (NOT email username); GPS area saves into profile cleanly; avatar photo updates in top-right header; all settings persist across full app restart.</p>
+          <p class="loophole"><b>Loophole probe:</b> Check if profile photo &gt;2MB breaks localStorage or fails Supabase upload silently.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="F09_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="F09_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="F10" data-role="farmer">
+        <td class="col-id">
+          <span class="badge" style="background:#063D2D">F10</span>
+          <div class="tiny muted">Kajiado (Ngong)</div>
+          <div class="tiny">Android APK + Web Browser</div>
+          <input class="field-input tester-name" data-key="F10_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Billing &amp; Play-Policy Security Tester</strong>
+          <div class="pill-plan">Paid 1-Role (Farmer Only) vs Expired</div>
+          <p class="entries"><b>Entries to enter:</b> On Web: open /billing, select 1 role (KSh 100), 2 roles (KSh 150), 3 roles (KSh 200) -&gt; submit test Paybill claim with receipt &amp; phone. On Android APK: inspect Login, Portal, Legal pages, and try navigating to /billing.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Web /billing calculates KSh 100/150/200 accurately; Android APK shows ZERO Sign Up button, ZERO pricing tables, ZERO clickable billing links; /billing blocked on Android; locked roles (Vet/Agro) cannot be opened via direct URL.</p>
+          <p class="loophole"><b>Loophole probe:</b> CRITICAL PLAY STORE AUDIT: Verify zero external checkout links in APK &amp; HTTP 403 on /api/billing/paybill-claim from APK.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="F10_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="F10_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 3: 10 VETS -->
+    <section class="section" data-section="vets">
+      <div class="section-head">
+        <h2>3. Veterinarian Workspace Testing Matrix (10 Unique Testers: V01–V10)</h2>
+        <span class="tiny muted">Focus: Patients, Consults, Booking Slots, Withdrawals, Role Switching, RLS Privacy</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th class="col-id">Tester ID &amp; Area</th>
+            <th class="col-persona">Usage Profile &amp; Distinct Entries to Enter</th>
+            <th class="col-checks">Expected Smooth Behavior &amp; Loophole Probe</th>
+            <th class="col-status">Status &amp; Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+      <tr data-row-id="V01" data-role="vet">
+        <td class="col-id">
+          <span class="badge" style="background:#0E7490">V01</span>
+          <div class="tiny muted">Bomet</div>
+          <div class="tiny">Android APK + Desktop</div>
+          <input class="field-input tester-name" data-key="V01_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Dairy Clinical Practitioner</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Register 6 animal patients (Friesian, Jersey, Ayrshire; owners with Kenyan phone numbers); mix statuses (3 Healthy, 1 Under Treatment, 1 Critical, 1 Recovered); update patient status history twice.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Greeting displays Vet real first name (e.g. &quot;Welcome back, Brian.&quot; — NOT email handle like &quot;Rutocheruyot06&quot;); Patient Health bar recalculates live; status history timestamps accurately.</p>
+          <p class="loophole"><b>Loophole probe:</b> Confirm newly registered Vet with blank vet_profile still displays first name from signup metadata/profiles table.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="V01_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="V01_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="V02" data-role="vet">
+        <td class="col-id">
+          <span class="badge" style="background:#0E7490">V02</span>
+          <div class="tiny muted">Kiambu</div>
+          <div class="tiny">Mobile Chrome Web</div>
+          <input class="field-input tester-name" data-key="V02_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>AI &amp; Reproduction Vet</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Log 5 consultations (Artificial Insemination, Pregnancy Diagnosis, Calving Assistance, Deworming, Vaccination) with varied fees (KSh 1,500 to KSh 4,500); mark 3 Completed, 1 Scheduled, 1 Missed.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Clinical revenue totals sum ONLY completed/paid consults accurately; Today schedule highlights current local Kenya date (EAT UTC+3) properly without UTC timezone off-by-one bug.</p>
+          <p class="loophole"><b>Loophole probe:</b> Verify consultations logged after 9:00 PM EAT (midnight UTC) appear on TODAY, not tomorrow.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="V02_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="V02_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="V03" data-role="vet">
+        <td class="col-id">
+          <span class="badge" style="background:#0E7490">V03</span>
+          <div class="tiny muted">Nakuru</div>
+          <div class="tiny">Android APK</div>
+          <input class="field-input tester-name" data-key="V03_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Mobile On-Call &amp; Booking Slot Vet</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Publish 4 public booking slots via VetBookingSlotModal across Nakuru/Naivasha/Gilgil; receive live farmer bookings from F05; approve 1 booking, reschedule/cancel 1 booking, mark 1 Completed.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Published slots appear immediately in Farmer Vet Directory; incoming farmer bookings show owner name, herd size, phone, and county; status updates sync back to Farmer F05 in real time.</p>
+          <p class="loophole"><b>Loophole probe:</b> Try publishing overlapping slots or past-date slots — verify clean validation.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="V03_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="V03_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="V04" data-role="vet">
+        <td class="col-id">
+          <span class="badge" style="background:#0E7490">V04</span>
+          <div class="tiny muted">Uasin Gishu</div>
+          <div class="tiny">Desktop Chrome</div>
+          <input class="field-input tester-name" data-key="V04_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Clinical Pharmacology &amp; Withdrawal Vet</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Add 4 clinical prescriptions (Penstrep, Tylosin, Ivermectin, Ketoprofen) with dosage, route, and milk/meat withdrawal days; check Clinical Intelligence &amp; withdrawal alerts.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Withdrawal end dates calculate accurately; active withdrawal warnings stand out clearly; records survive hard page reload.</p>
+          <p class="loophole"><b>Loophole probe:</b> Check negative withdrawal days or 0 dosage inputs.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="V04_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="V04_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="V05" data-role="vet">
+        <td class="col-id">
+          <span class="badge" style="background:#0E7490">V05</span>
+          <div class="tiny muted">Nyeri</div>
+          <div class="tiny">Desktop + Tablet</div>
+          <input class="field-input tester-name" data-key="V05_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>High-Volume Search &amp; Reporting Vet</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Enter 10 patients + 10 consults; test top search bar by patient tag, owner name, county, and diagnosis; test print / clinical summary export.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Search filters instantaneously without lag; print layout formats cleanly with no clipped text; recent activity feed sorts newest first.</p>
+          <p class="loophole"><b>Loophole probe:</b> Search with special characters (% _ * quotes) — confirm zero UI freeze or filter errors.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="V05_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="V05_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="V06" data-role="vet">
+        <td class="col-id">
+          <span class="badge" style="background:#0E7490">V06</span>
+          <div class="tiny muted">Meru</div>
+          <div class="tiny">Android APK</div>
+          <input class="field-input tester-name" data-key="V06_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Practice Profile &amp; Directory Vet</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Complete VetProfileSection (full name, KVB registration number, clinic name, county, specialties, phone, consultation fee); save and reload; verify listing visibility from Farmer F05 view.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Profile saves to Supabase without error; overview subtitle updates from GPS/default to clinic county; phone number validates Kenyan format (+254 / 07 / 01).</p>
+          <p class="loophole"><b>Loophole probe:</b> Check if leaving KVB number or clinic bio blank breaks save or display.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="V06_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="V06_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="V07" data-role="vet">
+        <td class="col-id">
+          <span class="badge" style="background:#0E7490">V07</span>
+          <div class="tiny muted">Kericho</div>
+          <div class="tiny">Android APK</div>
+          <input class="field-input tester-name" data-key="V07_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Dual-Role Vet + Farmer Switcher</strong>
+          <div class="pill-plan">2 Roles (Vet + Farmer, KSh 150)</div>
+          <p class="entries"><b>Entries to enter:</b> Use Sidebar RoleSwitcher to hop Vet -&gt; Farmer -&gt; Vet; log a patient in Vet and an animal in Farmer; close APK completely and reopen it.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Switching roles displays instant branded circular-icon loading screen; APK remembers last-used role (olerai_last_role cookie) on reopen; Vet clinical records never mix into Farmer herd list.</p>
+          <p class="loophole"><b>Loophole probe:</b> Verify switching to unpaid 3rd role (Agro-Vet) blocks cleanly and shows neutral message in APK.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="V07_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="V07_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="V08" data-role="vet">
+        <td class="col-id">
+          <span class="badge" style="background:#0E7490">V08</span>
+          <div class="tiny muted">Kakamega</div>
+          <div class="tiny">Android APK (360px phone)</div>
+          <input class="field-input tester-name" data-key="V08_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Small-Screen Mobile &amp; GPS Weather Vet</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Open every modal (Add Patient, Add Consult, Booking Slot) with Android keyboard expanded; tap Weather pill -&gt; check Kakamega GPS details &amp; 4-day outlook; test Android Back button on every tab.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Keyboard adjusts WebView cleanly (Submit button remains reachable); top status bar never overlaps header; weather shows Kakamega GPS (NOT Bomet/Kericho); Back button navigates tabs cleanly.</p>
+          <p class="loophole"><b>Loophole probe:</b> Check horizontal scroll overflow (zero unintended left-right page wobble on 360px screen).</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="V08_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="V08_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="V09" data-role="vet">
+        <td class="col-id">
+          <span class="badge" style="background:#0E7490">V09</span>
+          <div class="tiny muted">Trans Nzoia</div>
+          <div class="tiny">Desktop Chrome</div>
+          <input class="field-input tester-name" data-key="V09_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Edge-Case &amp; Deletion Integrity Vet</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Create a patient + 2 consults tied to that patient -&gt; edit patient details -&gt; delete 1 consult -&gt; delete the patient; enter KSh 0 fee and KSh 500,000 fee; double-click Save rapidly.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Deletions persist after refresh (do not reappear from stale cache!); deleting patient does not crash Consults tab; double-click never creates duplicate patients.</p>
+          <p class="loophole"><b>Loophole probe:</b> Verify deleting a record also removes it from Supabase DB, not just local React state.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="V09_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="V09_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="V10" data-role="vet">
+        <td class="col-id">
+          <span class="badge" style="background:#0E7490">V10</span>
+          <div class="tiny muted">Machakos</div>
+          <div class="tiny">Android APK + Desktop</div>
+          <input class="field-input tester-name" data-key="V10_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Security &amp; Cross-Vet RLS Auditor</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Sign in as V10 after V01–V09 have added records; check My Patients, Schedule, Bookings, and Clinical Intelligence; sign out and sign in as V01 on the same device.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> V10 sees ZERO private patients or private consults belonging to V01–V09; switching accounts on the same phone clears previous account state completely (zero memory/cache bleed!).</p>
+          <p class="loophole"><b>Loophole probe:</b> CRITICAL PRIVACY CHECK: Confirm zero residual patient/owner phone numbers remain after Sign Out.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="V10_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="V10_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 4: 10 AGRO-VETS -->
+    <section class="section" data-section="agrovets">
+      <div class="section-head">
+        <h2>4. Agro-Vet / Agriculturalist Testing Matrix (10 Unique Testers: A01–A10)</h2>
+        <span class="tiny muted">Focus: Stock, POS, Online Orders, Debts, Suppliers, Photos, Realtime Presence, Math Integrity</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th class="col-id">Tester ID &amp; Area</th>
+            <th class="col-persona">Usage Profile &amp; Distinct Entries to Enter</th>
+            <th class="col-checks">Expected Smooth Behavior &amp; Loophole Probe</th>
+            <th class="col-status">Status &amp; Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+      <tr data-row-id="A01" data-role="agrovet">
+        <td class="col-id">
+          <span class="badge" style="background:#B45309">A01</span>
+          <div class="tiny muted">Bomet</div>
+          <div class="tiny">Desktop Chrome + Mobile</div>
+          <input class="field-input tester-name" data-key="A01_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Full-Catalog Town Agro-Vet</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Add 10 stock items across all categories (Maclik Mineral Block, Vitaboost AD3E, Triatix Acaricide, Dairy Meal 70kg, Nilzan Dewormer, Milking Salve, Ear Tags, etc.) with buy price, sell price, stock qty, minStock, expiry dates &amp; photos.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Smart Product Memory suggests pricing/categories smoothly; stock valuation (buyPrice x stock) computes accurately; published products appear live in Farmer Marketplace under Bomet.</p>
+          <p class="loophole"><b>Loophole probe:</b> Verify profit margin displays correctly when sellPrice &lt; buyPrice (loss warning or accurate negative margin).</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="A01_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="A01_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="A02" data-role="agrovet">
+        <td class="col-id">
+          <span class="badge" style="background:#B45309">A02</span>
+          <div class="tiny muted">Nakuru</div>
+          <div class="tiny">Tablet / Laptop Chrome</div>
+          <input class="field-input tester-name" data-key="A02_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>High-Speed Walk-In POS Cashier</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Ring up 10 walk-in POS sales (mix Cash, M-Pesa, Credit; single-item &amp; multi-item baskets); print/view receipts; mark 6 sales eTIMS Synced and leave 4 eTIMS Pending.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Each sale deducts exact sold quantity from inventory immediately; receipt numbers increment sequentially with zero duplicates; Today Revenue &amp; 7-Day chart update immediately; eTIMS bar reflects 60%/40%.</p>
+          <p class="loophole"><b>Loophole probe:</b> Refresh right after completing a POS sale — verify both the Sale record AND reduced Stock count persisted to Supabase.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="A02_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="A02_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="A03" data-role="agrovet">
+        <td class="col-id">
+          <span class="badge" style="background:#B45309">A03</span>
+          <div class="tiny muted">Uasin Gishu (Eldoret)</div>
+          <div class="tiny">Android APK + Desktop</div>
+          <input class="field-input tester-name" data-key="A03_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Online Storefront &amp; Order Fulfiller</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Complete Shop Profile (shop name, Eldoret town, phone); toggle Live Store Presence ONLINE; publish 5 products; receive live order from Farmer F04; advance order Pending -&gt; Confirmed -&gt; Dispatched -&gt; Completed.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Online shop presence syncs live without Realtime subscribe() crash; F04 order pops up cleanly with items, total KSh, and farmer phone; Call Farmer button works natively; order status syncs back to F04.</p>
+          <p class="loophole"><b>Loophole probe:</b> REGRESSION CHECK: Toggle tabs/refresh 5 times rapidly — confirm zero &quot;cannot add postgres_changes callbacks after subscribe()&quot; error.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="A03_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="A03_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="A04" data-role="agrovet">
+        <td class="col-id">
+          <span class="badge" style="background:#B45309">A04</span>
+          <div class="tiny muted">Kiambu</div>
+          <div class="tiny">Android APK</div>
+          <input class="field-input tester-name" data-key="A04_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Credit / Debt Ledger Manager</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Record 5 farmer credit debts (KSh 1,200 to KSh 14,500) with phone numbers &amp; due dates (include 2 overdue dates); collect 1 partial payment (e.g. KSh 5,000 of KSh 14,500) and 1 full payment.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Outstanding debt KPI updates immediately; partial payment reduces remaining balance accurately; fully paid debt clears from Top Debtors &amp; overdue alerts banner.</p>
+          <p class="loophole"><b>Loophole probe:</b> Try collecting a payment LARGER than the remaining debt balance (should cap or reject cleanly, never go negative!).</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="A04_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="A04_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="A05" data-role="agrovet">
+        <td class="col-id">
+          <span class="badge" style="background:#B45309">A05</span>
+          <div class="tiny muted">Meru</div>
+          <div class="tiny">Desktop Chrome</div>
+          <input class="field-input tester-name" data-key="A05_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Low-Stock &amp; Expiry Alert Controller</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Add 3 products with minStock = 10 and stock = 12; sell 4 units of each via POS so stock drops to 8 (&lt;= minStock); add 1 vaccine expiring within 14 days; click &quot;Manage Stock -&gt;&quot; on overview alert banner.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Low-stock alert banner activates automatically with exact count &amp; item names; quick-action button jumps straight to Stock tab; restocking back to 25 clears the alert banner.</p>
+          <p class="loophole"><b>Loophole probe:</b> Check if editing stock quantity directly updates Farmer Marketplace &quot;X in stock&quot; badge.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="A05_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="A05_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="A06" data-role="agrovet">
+        <td class="col-id">
+          <span class="badge" style="background:#B45309">A06</span>
+          <div class="tiny muted">Nyandarua</div>
+          <div class="tiny">Desktop Chrome</div>
+          <input class="field-input tester-name" data-key="A06_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Supplier ERP &amp; Invoice Accountant</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Add 3 suppliers (e.g., Unga Farm Care, Coopers Kenya, Ultravetis); log 4 supplier invoices (paid &amp; unpaid, different due dates); check aging buckets and inventory restock linkage.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Supplier invoice totals, due dates, and aging calculations compute accurately; data persists cleanly across logout/login.</p>
+          <p class="loophole"><b>Loophole probe:</b> Verify editing or deleting a supplier invoice recalculates summary KPIs without leaving orphan totals.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="A06_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="A06_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="A07" data-role="agrovet">
+        <td class="col-id">
+          <span class="badge" style="background:#B45309">A07</span>
+          <div class="tiny muted">Kisii</div>
+          <div class="tiny">Android APK</div>
+          <input class="field-input tester-name" data-key="A07_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Mobile Product Photo &amp; Camera Tester</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Upload 4 product images directly from Android phone camera/gallery (portrait, landscape, bright packaging, dark background); verify thumbnails in Stock tab AND inside Farmer Marketplace 2-col grid + Lightbox.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> Android photo picker opens cleanly without asking for intrusive broad storage permissions; images upload without distortion or broken links; tapping image in Farmer Marketplace zooms crisply.</p>
+          <p class="loophole"><b>Loophole probe:</b> Check non-image file upload or slow 3G upload cancellation (no stuck &quot;Uploading...&quot; spinner).</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="A07_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="A07_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="A08" data-role="agrovet">
+        <td class="col-id">
+          <span class="badge" style="background:#B45309">A08</span>
+          <div class="tiny muted">Nandi</div>
+          <div class="tiny">Android APK</div>
+          <input class="field-input tester-name" data-key="A08_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Multi-Role Agro-Vet + Farmer Tester</strong>
+          <div class="pill-plan">3 Roles (All 3, KSh 200)</div>
+          <p class="entries"><b>Entries to enter:</b> Publish a product in Agro-Vet -&gt; switch to Farmer via RoleSwitcher -&gt; find own product in Marketplace -&gt; tap Call button -&gt; switch to Veterinarian -&gt; switch back to Agro-Vet.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> All 3 dashboards unlock cleanly under KSh 200 full suite; switching stays fast with instant progress bar &amp; circular loading screen; Android native dialer opens on tel: link.</p>
+          <p class="loophole"><b>Loophole probe:</b> Check that Agro-Vet CSS rules (AgroChemistDashboard.css) do not leak styling glitches into Farmer or Vet pages.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="A08_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="A08_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="A09" data-role="agrovet">
+        <td class="col-id">
+          <span class="badge" style="background:#B45309">A09</span>
+          <div class="tiny muted">Machakos</div>
+          <div class="tiny">Desktop + Mobile</div>
+          <input class="field-input tester-name" data-key="A09_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>POS Math &amp; Oversell Loophole Tester</strong>
+          <div class="pill-plan">7-Day Trial</div>
+          <p class="entries"><b>Entries to enter:</b> Attempt to sell 15 units when only 5 are in stock; try KSh 0 price, negative price (-100), huge discount &gt; subtotal, decimal qty (0.5 kg), and rapid double-click on &quot;Complete Sale&quot;.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> POS blocks negative stock / overselling (or flags clearly); totals never become NaN or negative; rapid double-click creates ONLY 1 sale and deducts stock ONCE.</p>
+          <p class="loophole"><b>Loophole probe:</b> CRITICAL FINANCIAL LOOPHOLE: Verify POS cannot record negative revenue or double-deduct stock on slow 4G.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="A09_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="A09_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="A10" data-role="agrovet">
+        <td class="col-id">
+          <span class="badge" style="background:#B45309">A10</span>
+          <div class="tiny muted">Kilifi (Coastal)</div>
+          <div class="tiny">Android APK</div>
+          <input class="field-input tester-name" data-key="A10_name" placeholder="Tester name..." />
+          <div class="print-only tiny muted" style="margin-top:6px">Name: _______________</div>
+        </td>
+        <td class="col-persona">
+          <strong>Security, RLS &amp; GPS Weather Agro-Vet</strong>
+          <div class="pill-plan">Expired Trial vs Paid Agro-Vet Only</div>
+          <p class="entries"><b>Entries to enter:</b> Check GPS weather pill shows Kilifi (Coastal, ~30C+, NOT Kericho/24C); verify A10 sees ZERO private sales/debts/suppliers of A01–A09; test expired trial lockout on Android APK vs Web /billing.</p>
+        </td>
+        <td class="col-checks">
+          <p><b>Verify:</b> GPS weather accurately detects Kilifi; private shop finances are 100% isolated by user_id RLS; expired APK shows neutral static text (zero clickable checkout links) while Web /billing allows renewal.</p>
+          <p class="loophole"><b>Loophole probe:</b> Verify user with ONLY Agro-Vet paid cannot bypass /dashboard/farmer or /dashboard/veterinarian.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="A10_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="A10_notes" rows="3" placeholder="Record bugs, latency, or feedback..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="tiny muted">Notes / Bug Ref:</div>
+            <div class="print-lines"></div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 5: CROSS-ROLE & SECURITY -->
+    <section class="section" data-section="e2e">
+      <div class="section-head">
+        <h2>5. Cross-Role Sync, Security &amp; Play Store Loophole Suite (16 Mandatory Gates)</h2>
+        <span class="tiny muted">Must achieve 100% PASS on all Blocker &amp; Critical rows before Play Store release</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th class="e2e-col-id">Check ID &amp; Severity</th>
+            <th class="e2e-col-scenario">Category &amp; Scenario</th>
+            <th class="e2e-col-criteria">Mandatory Pass Criteria</th>
+            <th class="e2e-col-status">Status &amp; Retest Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+      <tr data-row-id="E2E-01" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-01</span>
+          <div class="tiny sev-critical">Critical</div>
+          <div class="tiny muted">A03 + F04</div>
+        </td>
+        <td>
+          <strong>Commerce Sync</strong>
+          <p>Agro-Vet publishes new Mineral Block -&gt; Farmer sees in Marketplace -&gt; Orders -&gt; Agro-Vet fulfills</p>
+        </td>
+        <td>
+          <p>Listing appears in 2-col grid with zoomable photo; cart order arrives live in A03 Orders; status updates sync to F04; stock decrements accurately.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-01_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-01_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-02" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-02</span>
+          <div class="tiny sev-critical">Critical</div>
+          <div class="tiny muted">V03 + F05</div>
+        </td>
+        <td>
+          <strong>Vet Booking Sync</strong>
+          <p>Vet publishes booking slot -&gt; Farmer books visit -&gt; Vet confirms &amp; completes</p>
+        </td>
+        <td>
+          <p>Slot visible in Farmer Vet directory; booking shows owner, phone &amp; county in Vet Bookings; Confirmed/Completed updates sync cleanly to Farmer.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-02_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-02_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-03" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-03</span>
+          <div class="tiny sev-blocker">Blocker (Play Store)</div>
+          <div class="tiny muted">F10 + V10 + A10</div>
+        </td>
+        <td>
+          <strong>Google Play Compliance</strong>
+          <p>Android APK Consumption-Only Audit (0% Google Play Commission)</p>
+        </td>
+        <td>
+          <p>Inside APK: ZERO Sign Up button on /login, ZERO pricing tiers on /portal, ZERO clickable /billing links on /portal, /privacy, /terms, /account-deletion; direct /billing shows neutral block; /api/billing/paybill-claim returns HTTP 403.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-03_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-03_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-04" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-04</span>
+          <div class="tiny sev-blocker">Blocker</div>
+          <div class="tiny muted">F01, F02, V08, A07</div>
+        </td>
+        <td>
+          <strong>Android Full-Screen Shell</strong>
+          <p>Full-screen rendering on Chrome, Samsung Internet, Opera &amp; Phoenix default browsers</p>
+        </td>
+        <td>
+          <p>ZERO URL address bar, ZERO share button, ZERO Chrome menu bar on any phone; circular gold-rimmed medallion icon on launcher &amp; splash; emerald status bar never overlaps headers.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-04_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-04_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-05" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-05</span>
+          <div class="tiny sev-blocker">Blocker</div>
+          <div class="tiny muted">F06</div>
+        </td>
+        <td>
+          <strong>Offline &amp; Auto-Reconnect</strong>
+          <p>Launch APK in Airplane Mode and drop 4G mid-session</p>
+        </td>
+        <td>
+          <p>Displays native emerald &quot;No internet connection&quot; overlay with Try Again button (NEVER https://localhost/offline.html or green robot); auto-reloads when 4G returns.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-05_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-05_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-06" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-06</span>
+          <div class="tiny sev-high">High</div>
+          <div class="tiny muted">F01, F02, F06, V08, A10</div>
+        </td>
+        <td>
+          <strong>GPS Weather Accuracy</strong>
+          <p>GPS weather across 5+ different counties + GPS Permission Denied test</p>
+        </td>
+        <td>
+          <p>Shows real county/ward area name, formatted GPS coordinates, live temp, rain %, wind, humidity, NRC dairy THI (68/72 scale), and 4-day forecast. NEVER defaults to Kericho or 24C.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-06_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-06_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-07" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-07</span>
+          <div class="tiny sev-critical">Critical</div>
+          <div class="tiny muted">F10 + V07 + A10</div>
+        </td>
+        <td>
+          <strong>Subscription Isolation</strong>
+          <p>1-Role (KSh 100), 2-Role (KSh 150), 3-Role (KSh 200) &amp; Expired Trial URL bypass test</p>
+        </td>
+        <td>
+          <p>Typing /dashboard/veterinarian with a Farmer-only plan redirects to /portal?accessRequired=veterinarian; expired account cannot access any dashboard.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-07_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-07_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-08" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-08</span>
+          <div class="tiny sev-blocker">Blocker (Security)</div>
+          <div class="tiny muted">F01 vs F02, V01 vs V10, A01 vs A10</div>
+        </td>
+        <td>
+          <strong>Data Isolation (RLS)</strong>
+          <p>Cross-account data privacy &amp; shared-device Sign Out verification</p>
+        </td>
+        <td>
+          <p>No user can view, edit, or delete another user’s private herd, milk, finance, clinical patients, POS sales, or debt records; Sign Out clears 100% of cookies &amp; WebView session.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-08_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-08_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-09" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-09</span>
+          <div class="tiny sev-critical">Critical</div>
+          <div class="tiny muted">F03 + F08</div>
+        </td>
+        <td>
+          <strong>Auth Lifecycle</strong>
+          <p>Web Sign Up -&gt; Email Verify -&gt; /account/verified -&gt; Login -&gt; Forgot Password -&gt; Update Password</p>
+        </td>
+        <td>
+          <p>Verification link confirms account &amp; opens /account/verified; login redirects smoothly to dashboard Overview on APK; password recovery popup sends reset link &amp; new password works immediately.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-09_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-09_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-10" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-10</span>
+          <div class="tiny sev-high">High</div>
+          <div class="tiny muted">F07 + V09 + A09</div>
+        </td>
+        <td>
+          <strong>Double-Tap &amp; Speed</strong>
+          <p>Rapid double-tap on Login, Sign Up, Add Animal, Add Patient, Book Vet, Complete POS Sale</p>
+        </td>
+        <td>
+          <p>All buttons show immediate press feedback (&lt;16ms), spinner locks prevent duplicate DB writes, 15s network timeout prevents forever-stuck spinners.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-10_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-10_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-11" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-11</span>
+          <div class="tiny sev-high">High</div>
+          <div class="tiny muted">A03 + F04</div>
+        </td>
+        <td>
+          <strong>Realtime Stability</strong>
+          <p>Rapid navigation &amp; tab switching with active Agro-Vet presence subscription</p>
+        </td>
+        <td>
+          <p>Zero runtime errors (&quot;cannot add postgres_changes callbacks after subscribe()&quot; must never recur).</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-11_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-11_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-12" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-12</span>
+          <div class="tiny sev-high">High</div>
+          <div class="tiny muted">F04 + A07 + A08</div>
+        </td>
+        <td>
+          <strong>Native Intents &amp; Media</strong>
+          <p>Tap tel: Call Agro-Vet / Call Vet + Camera/Gallery image upload inside APK</p>
+        </td>
+        <td>
+          <p>tel: links launch native Android phone dialer; image upload opens system photo picker cleanly and images render sharp in Marketplace &amp; Lightbox.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-12_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-12_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-13" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-13</span>
+          <div class="tiny sev-high">Medium</div>
+          <div class="tiny muted">F09 + V01 + A01</div>
+        </td>
+        <td>
+          <strong>Display Name Hygiene</strong>
+          <p>Greeting name resolution across all 3 dashboards</p>
+        </td>
+        <td>
+          <p>Displays user’s real first name (never raw email handle like &quot;Rutocheruyot06&quot;) across Farmer, Vet, and Agro-Vet headers.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-13_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-13_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-14" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-14</span>
+          <div class="tiny sev-high">High</div>
+          <div class="tiny muted">F10</div>
+        </td>
+        <td>
+          <strong>Paybill Claim Abuse</strong>
+          <p>Submit duplicate M-Pesa receipt code, malformed phone, or mismatched KSh amount on Web /billing</p>
+        </td>
+        <td>
+          <p>Invalid phone/receipt rejected cleanly with clear validation; duplicate receipt prevented or flagged; admin queue records exact selected roles &amp; expected KSh amount.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-14_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-14_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-15" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-15</span>
+          <div class="tiny sev-high">Medium</div>
+          <div class="tiny muted">F01 + V02 + A02</div>
+        </td>
+        <td>
+          <strong>Timezone Accuracy (EAT)</strong>
+          <p>Log milk yield, vet consult, and POS sale between 9:00 PM and 11:59 PM East Africa Time</p>
+        </td>
+        <td>
+          <p>All records group under TODAY’s Kenyan date (UTC+3), not tomorrow’s UTC date.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-15_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-15_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr data-row-id="E2E-16" data-role="e2e">
+        <td class="col-id">
+          <span class="badge badge-dark">E2E-16</span>
+          <div class="tiny sev-blocker">Blocker (Play Store)</div>
+          <div class="tiny muted">F08 (disposable test account)</div>
+        </td>
+        <td>
+          <strong>Account Deletion (Play Req)</strong>
+          <p>Open /account-deletion -&gt; submit permanent account deletion</p>
+        </td>
+        <td>
+          <p>Account and owned records are deleted cleanly per Google Play Data Safety policy; deleted credentials can no longer sign in.</p>
+        </td>
+        <td class="col-status">
+          <select class="status-select" data-key="E2E-16_status">
+            <option value="PENDING">Pending</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="BLOCKED">BLOCKED</option>
+          </select>
+          <textarea class="notes-input" data-key="E2E-16_notes" rows="2" placeholder="Defect / retest note..."></textarea>
+          <div class="print-only">
+            <div class="print-checks">&#9744; PASS &nbsp; &#9744; FAIL &nbsp; &#9744; BLOCKED</div>
+            <div class="print-lines"></div>
+          </div>
+        </td>
+      </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 6: BUG LOG & SIGNOFF -->
+    <section class="section" data-section="bugs">
+      <div class="section-head">
+        <h2>6. Live Defect &amp; Loophole Tracker + Release Sign-Off</h2>
+        <span class="tiny muted">Log any unexpected error, slow button, UI glitch, or business-logic loophole below</span>
+      </div>
+
+      <form class="bug-form no-print" id="bugForm">
+        <input class="field-input" id="bugTester" placeholder="Tester ID (e.g. F04 / A09)" required />
+        <select class="field-input" id="bugSeverity">
+          <option value="Blocker">Blocker (Stop Launch)</option>
+          <option value="Critical">Critical (Data/Auth)</option>
+          <option value="High">High (Feature Broken)</option>
+          <option value="Medium">Medium (UX/Speed)</option>
+          <option value="Low">Low (Cosmetic)</option>
+        </select>
+        <input class="field-input" id="bugModule" placeholder="Module (Login / GPS / POS / Vet)" required />
+        <input class="field-input" id="bugDesc" placeholder="Exact issue &amp; steps to reproduce..." required />
+        <button class="btn btn-gold" type="submit">+ Add Bug to Log</button>
+      </form>
+
+      <table class="no-print">
+        <thead>
+          <tr>
+            <th style="width:90px">Bug #</th>
+            <th style="width:110px">Tester</th>
+            <th style="width:110px">Severity</th>
+            <th style="width:150px">Module</th>
+            <th>Issue Description &amp; Reproduction Steps</th>
+            <th style="width:120px" class="no-print">Action</th>
+          </tr>
+        </thead>
+        <tbody id="bugTableBody">
+          <tr><td colspan="6" class="muted" style="text-align:center">No bugs logged yet — use the form above during testing.</td></tr>
+        </tbody>
+      </table>
+
+      <table class="print-only print-bug-table" style="margin-top:8px">
+        <thead>
+          <tr>
+            <th style="width:8%">Bug #</th>
+            <th style="width:10%">Tester ID</th>
+            <th style="width:11%">Severity</th>
+            <th style="width:15%">Module</th>
+            <th style="width:44%">Exact Issue &amp; Steps to Reproduce</th>
+            <th style="width:12%">Fix Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>BUG-01</strong></td><td></td><td></td><td></td><td style="height:36px"></td><td>&#9744; Open &#9744; Fixed</td></tr>
+          <tr><td><strong>BUG-02</strong></td><td></td><td></td><td></td><td style="height:36px"></td><td>&#9744; Open &#9744; Fixed</td></tr>
+          <tr><td><strong>BUG-03</strong></td><td></td><td></td><td></td><td style="height:36px"></td><td>&#9744; Open &#9744; Fixed</td></tr>
+          <tr><td><strong>BUG-04</strong></td><td></td><td></td><td></td><td style="height:36px"></td><td>&#9744; Open &#9744; Fixed</td></tr>
+          <tr><td><strong>BUG-05</strong></td><td></td><td></td><td></td><td style="height:36px"></td><td>&#9744; Open &#9744; Fixed</td></tr>
+          <tr><td><strong>BUG-06</strong></td><td></td><td></td><td></td><td style="height:36px"></td><td>&#9744; Open &#9744; Fixed</td></tr>
+          <tr><td><strong>BUG-07</strong></td><td></td><td></td><td></td><td style="height:36px"></td><td>&#9744; Open &#9744; Fixed</td></tr>
+          <tr><td><strong>BUG-08</strong></td><td></td><td></td><td></td><td style="height:36px"></td><td>&#9744; Open &#9744; Fixed</td></tr>
+        </tbody>
+      </table>
+
+      <div class="signoff-grid">
+        <div class="signoff-box">
+          <strong>QA Lead / Founder Sign-Off</strong>
+          <input class="field-input" data-key="signoff_lead" placeholder="Name &amp; Date..." />
+          <div class="print-only">
+            <div class="tiny muted" style="margin-top:8px">Full Name &amp; Signature:</div>
+            <div class="print-lines"></div>
+            <div class="tiny muted">Date: ___________________________</div>
+          </div>
+        </div>
+        <div class="signoff-box">
+          <strong>APK Build Version Tested</strong>
+          <input class="field-input" data-key="signoff_apk" placeholder="e.g. Build #5 + Commit 7349ad7" />
+          <div class="print-only">
+            <div class="tiny muted" style="margin-top:8px">APK Build # / Git Commit / Date:</div>
+            <div class="print-lines"></div>
+            <div class="tiny muted">Web URL: https://olerai-ranchly.vercel.app</div>
+          </div>
+        </div>
+        <div class="signoff-box">
+          <strong>Play Store Launch Decision</strong>
+          <select class="status-select" data-key="signoff_decision">
+            <option value="PENDING">Pending Final Review</option>
+            <option value="GO">GO — Approved for Play Store</option>
+            <option value="NO_GO">NO-GO — Fix Blockers First</option>
+          </select>
+          <div class="print-only" style="margin-top:8px">
+            <div class="print-checks">&#9744; GO — Approved for Google Play Upload</div>
+            <div class="print-checks" style="margin-top:4px">&#9744; NO-GO — Fix Blockers &amp; Retest First</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'olerai_30user_qa_state_v1';
+    const BUGS_KEY = 'olerai_30user_qa_bugs_v1';
+
+    function loadState() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+    }
+    function saveState(state) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    }
+    function loadBugs() {
+      try { return JSON.parse(localStorage.getItem(BUGS_KEY) || '[]'); } catch { return []; }
+    }
+    function saveBugs(bugs) {
+      try { localStorage.setItem(BUGS_KEY, JSON.stringify(bugs)); } catch {}
+    }
+
+    function applySelectStyle(el) {
+      el.classList.remove('is-pass', 'is-fail', 'is-blocked');
+      if (el.value === 'PASS') el.classList.add('is-pass');
+      else if (el.value === 'FAIL') el.classList.add('is-fail');
+      else if (el.value === 'BLOCKED') el.classList.add('is-blocked');
+    }
+
+    function refreshKpis() {
+      const selects = Array.from(document.querySelectorAll('tr[data-row-id] .status-select'));
+      let pass = 0, fail = 0, pending = 0;
+      selects.forEach((s) => {
+        if (s.value === 'PASS') pass++;
+        else if (s.value === 'FAIL') fail++;
+        else pending++;
+      });
+      const total = selects.length;
+      const pct = total ? Math.round((pass / total) * 100) : 0;
+      document.getElementById('kpiTotal').textContent = String(total);
+      document.getElementById('kpiPass').textContent = String(pass);
+      document.getElementById('kpiFail').textContent = String(fail);
+      document.getElementById('kpiPending').textContent = String(pending);
+      document.getElementById('kpiReadyText').textContent = pct + '% passed';
+      document.getElementById('progressFill').style.width = pct + '%';
+    }
+
+    function renderBugs() {
+      const bugs = loadBugs();
+      const tbody = document.getElementById('bugTableBody');
+      if (!bugs.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center">No bugs logged yet — use the form above during testing.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = bugs.map((b, i) =>
+        '<tr>' +
+        '<td><strong>BUG-' + String(i + 1).padStart(2, '0') + '</strong></td>' +
+        '<td>' + escapeHtml(b.tester) + '</td>' +
+        '<td><strong>' + escapeHtml(b.severity) + '</strong></td>' +
+        '<td>' + escapeHtml(b.module) + '</td>' +
+        '<td>' + escapeHtml(b.desc) + '</td>' +
+        '<td class="no-print"><button type="button" class="btn btn-light" style="color:#991B1B;border-color:#FCA5A5;padding:4px 8px" onclick="deleteBug(' + i + ')">Remove</button></td>' +
+        '</tr>'
+      ).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    window.deleteBug = function(idx) {
+      const bugs = loadBugs();
+      bugs.splice(idx, 1);
+      saveBugs(bugs);
+      renderBugs();
+    };
+
+    document.getElementById('bugForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const bugs = loadBugs();
+      bugs.push({
+        tester: document.getElementById('bugTester').value.trim(),
+        severity: document.getElementById('bugSeverity').value,
+        module: document.getElementById('bugModule').value.trim(),
+        desc: document.getElementById('bugDesc').value.trim(),
+        loggedAt: new Date().toISOString()
+      });
+      saveBugs(bugs);
+      e.target.reset();
+      renderBugs();
+    });
+
+    // Hydrate saved state
+    const state = loadState();
+    document.querySelectorAll('[data-key]').forEach((el) => {
+      const key = el.getAttribute('data-key');
+      if (state[key] !== undefined) el.value = state[key];
+      if (el.classList.contains('status-select')) applySelectStyle(el);
+      const handler = () => {
+        const cur = loadState();
+        cur[key] = el.value;
+        saveState(cur);
+        if (el.classList.contains('status-select')) {
+          applySelectStyle(el);
+          refreshKpis();
+        }
+      };
+      el.addEventListener('input', handler);
+      el.addEventListener('change', handler);
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const tab = btn.getAttribute('data-tab');
+        document.querySelectorAll('section[data-section]').forEach((sec) => {
+          const match = tab === 'all' || sec.getAttribute('data-section') === tab;
+          sec.classList.toggle('hidden-tab', !match);
+        });
+      });
+    });
+
+    window.exportCsv = function() {
+      const rows = [['Row ID', 'Role / Suite', 'Tester Name', 'Status', 'Notes']];
+      const cur = loadState();
+      document.querySelectorAll('tr[data-row-id]').forEach((tr) => {
+        const id = tr.getAttribute('data-row-id');
+        const role = tr.getAttribute('data-role');
+        rows.push([
+          id,
+          role,
+          cur[id + '_name'] || '',
+          cur[id + '_status'] || 'PENDING',
+          cur[id + '_notes'] || ''
+        ]);
+      });
+      const bugs = loadBugs();
+      if (bugs.length) {
+        rows.push([]);
+        rows.push(['BUG ID', 'Tester', 'Severity', 'Module', 'Description']);
+        bugs.forEach((b, i) => rows.push(['BUG-' + String(i + 1).padStart(2, '0'), b.tester, b.severity, b.module, b.desc]));
+      }
+      const csv = '\uFEFF' + rows.map((r) => r.map((c) => {
+        const s = String(c || '');
+        return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }).join(',')).join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'OleraiRanchly_QA_Results_' + new Date().toISOString().slice(0,10) + '.csv';
+      a.click();
+    };
+
+    window.resetProgress = function() {
+      if (!confirm('Clear all saved statuses, tester names, and logged bugs?')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(BUGS_KEY);
+      location.reload();
+    };
+
+    refreshKpis();
+    renderBugs();
+  </script>
+</body>
+</html>

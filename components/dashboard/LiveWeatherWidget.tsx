@@ -295,7 +295,7 @@ function WeatherDetailsModal({
           {data && (
             <>
               {/* Live Farm Conditions Grid */}
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[72%] [&>*]:shrink-0 [&>*]:snap-start sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0 sm:[&>*]:w-auto">
                 <div className={`rounded-xl border p-3 ${styles.cardBg}`}>
                   <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#67E8F9]">
                     <Droplets aria-hidden="true" className="size-3.5" /> Rain

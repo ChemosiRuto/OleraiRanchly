@@ -3214,7 +3214,7 @@ export default function FarmerDashboard({
           </div>
         )}
 
-        <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="mb-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[72%] [&>*]:shrink-0 [&>*]:snap-start sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 sm:[&>*]:w-auto xl:grid-cols-4">
           <MetricCard
             label="Milk this week"
             value={`${weekTotal.toLocaleString('en-KE')} L`}
@@ -3646,7 +3646,7 @@ export default function FarmerDashboard({
         </section>
 
         {/* Quick stats */}
-        <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <div className="mb-4 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[72%] [&>*]:shrink-0 [&>*]:snap-start sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:pb-0 sm:[&>*]:w-auto lg:grid-cols-4">
           {profileStats.map((stat) => (
             <div key={stat.label} className="min-w-0 rounded-lg border border-[#24372D] bg-[#111D18] p-3 sm:p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
@@ -4657,7 +4657,7 @@ function AnimalDetailsModal({
           )}
 
           {/* Quick Metrics */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[72%] [&>*]:shrink-0 [&>*]:snap-start sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0 sm:[&>*]:w-auto">
             <DetailMetric label="Status" value={animal.status} highlight />
             <DetailMetric label="Ownership" value={animal.ownershipType || 'Owned'} />
             <DetailMetric label="Age" value={animal.age} />
@@ -5151,7 +5151,7 @@ function ListingDetailsModal({ listing, canManage, onClose, onEdit, onDelete, on
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[72%] [&>*]:shrink-0 [&>*]:snap-start sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 sm:[&>*]:w-auto">
             <DetailMetric label="Price" value={formatKsh(listing.priceKsh)} highlight />
             <DetailMetric label="Posted" value={formatRelativeTime(new Date(listing.createdAt).getTime())} />
             <DetailMetric label="County" value={listing.locationCounty} />

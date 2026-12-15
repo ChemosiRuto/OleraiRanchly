@@ -1089,7 +1089,7 @@ export default function FarmerExpensesSection({
       </section>
 
       {/* Executive P&L KPI Deck */}
-      <section aria-label="Profit and expense key metrics" className="grid grid-cols-2 gap-2.5 xl:grid-cols-4 sm:gap-3">
+      <section aria-label="Profit and expense key metrics" className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[72%] [&>*]:shrink-0 [&>*]:snap-start sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:pb-0 sm:[&>*]:w-auto xl:grid-cols-4">
         {/* 1. Milk Production Value */}
         <article className="rounded-xl border border-[#22D3EE]/25 bg-[#111D18] p-3.5 sm:p-4">
           <div className="flex items-center justify-between gap-2">

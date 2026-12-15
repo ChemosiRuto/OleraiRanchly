@@ -166,6 +166,11 @@ export default function LoginCard({
             tone: 'error',
             text: 'Too many sign-in attempts. Please wait a minute and try again.',
           });
+        } else if (code === 'account_deleted') {
+          setBanner({
+            tone: 'info',
+            text: 'This account was deleted and its data was permanently erased, so these credentials no longer work. Tap "Create an account" below to register again with the same email and start fresh.',
+          });
         } else if (code === 'configuration' || response.status === 503) {
           setBanner({
             tone: 'error',

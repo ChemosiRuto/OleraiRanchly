@@ -1,4 +1,5 @@
 import { createServerClient } from '@supabase/ssr';
+import { createClient as createServiceRoleClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   ANDROID_APP_COOKIE,
@@ -32,6 +33,80 @@ function getSafeNextPath(value: unknown): string | null {
   if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null;
   if (trimmed === '/login' || trimmed.startsWith('/login?')) return null;
   return trimmed;
+}
+
+/**
+ * Best-effort check (service-role only): was this email's account permanently
+ * deleted? Used solely to turn a confusing generic "incorrect credentials"
+ * failure into clear "account deleted — re-register" guidance. Returns false
+ * whenever the check cannot run, preserving the generic response.
+ */
+async function wasAccountDeleted(email: string): Promise<boolean> {
+  try {
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    const config = getSupabasePublicConfig();
+    if (!serviceRoleKey || !config) return false;
+
+    const admin = createServiceRoleClient(config.url, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const escapedEmail = email.replace(/[%_\\]/g, '\\$&');
+    const { data, error } = await admin
+      .from('account_deletion_requests')
+      .select('id')
+      .ilike('email', escapedEmail)
+      .in('status', ['completed', 'data_purged'])
+      .limit(1);
+    return !error && Boolean(data && data.length > 0);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Seamless access restoration after account deletion. If the user's auth
+ * record survived deletion (service-role key not configured when they
+ * deleted), their workspace data was already permanently purged and their
+ * profile row removed — recreate the profile shell so sign-in lands them in
+ * a fresh workspace as usual. Never blocks sign-in: any failure is ignored
+ * and dashboard init remains the fallback.
+ */
+async function restoreAccessAfterDeletion(
+  supabase: ReturnType<typeof createServerClient>,
+  user: { id: string; email?: string; user_metadata?: Record<string, unknown> },
+): Promise<void> {
+  try {
+    const { error: restoreError } = await supabase.rpc('restore_deleted_account');
+    if (!restoreError) return;
+
+    // Pre-migration fallback: recreate the profile directly when missing.
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (profile) return;
+
+    const metadata = user.user_metadata ?? {};
+    const metaText = (key: string): string => {
+      const value = metadata[key];
+      return typeof value === 'string' && value.trim() ? value.trim() : '';
+    };
+    const firstName = metaText('first_name');
+    const lastName = metaText('last_name');
+    const fullName =
+      metaText('full_name') || [firstName, lastName].filter(Boolean).join(' ') || user.email || '';
+
+    await supabase.from('profiles').insert({
+      id: user.id,
+      first_name: firstName || null,
+      last_name: lastName || null,
+      full_name: fullName || null,
+      role: metaText('role') || 'Veterinarian',
+    });
+  } catch {
+    // Restoration is best-effort; sign-in itself has already succeeded.
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -102,6 +177,16 @@ export async function POST(request: NextRequest) {
           { status: 429 },
         );
       }
+      if (await wasAccountDeleted(email)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: 'account_deleted',
+            error: 'This account has been deleted. Create a new account with this email to start fresh.',
+          },
+          { status: 401 },
+        );
+      }
       return NextResponse.json(
         { ok: false, code: 'invalid_credentials', error: 'Incorrect email or password.' },
         { status: 401 },
@@ -114,6 +199,10 @@ export async function POST(request: NextRequest) {
         { status: 401 },
       );
     }
+
+    // If this account was previously deleted but its auth record survived,
+    // restore access to a fresh workspace before routing to any dashboard.
+    await restoreAccessAfterDeletion(supabase, data.user);
 
     const isAndroidApp = isAndroidAppRequest({
       cookieValue: request.cookies.get(ANDROID_APP_COOKIE)?.value,
