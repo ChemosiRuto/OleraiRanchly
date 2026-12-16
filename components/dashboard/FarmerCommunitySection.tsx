@@ -1174,7 +1174,7 @@ export default function FarmerCommunitySection({
       )}
 
       {/* KPI Metrics Row */}
-      <div className="flex flex-wrap gap-3 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+      <div className="flex flex-wrap gap-3">
         <article className="relative overflow-hidden rounded-lg border border-[#24372D] bg-[#111D18] p-4 sm:p-5">
           <span
             aria-hidden="true"

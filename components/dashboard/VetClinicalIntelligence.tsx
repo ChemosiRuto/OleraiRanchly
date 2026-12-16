@@ -564,7 +564,7 @@ export default function VetClinicalIntelligence({
       </div>
 
       {/* KPI Cards (All starting at 0 from real entries) */}
-      <div className="mb-5 flex flex-wrap gap-2 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+      <div className="mb-5 flex flex-wrap gap-2">
         <article className="relative min-w-0 overflow-hidden rounded-lg border border-[#1C3A4A] bg-[#062E40] p-3 transition-colors hover:border-[#22D3EE]/40 sm:p-5">
           <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-[#22D3EE]/70 to-transparent" />
           <div className="mb-3 flex items-start justify-between gap-1.5 sm:mb-4 sm:gap-2">

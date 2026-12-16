@@ -824,7 +824,7 @@ export default function FarmerFinanceSection({
       </div>
 
       {/* 4-Card Executive Financial Snapshot Strip */}
-      <section aria-label="Farm financial snapshot" className="flex flex-wrap gap-3 sm:grid sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Farm financial snapshot" className="flex flex-wrap gap-3">
         <div className="rounded-xl border border-[#24372D] bg-[#111D18] p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-[#829189]">Recorded herd value</span>
