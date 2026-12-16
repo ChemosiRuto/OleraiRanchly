@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import BrandLogo from '@/components/brand/BrandLogo';
+import DashboardFooter from './DashboardFooter';
 import {
   Activity,
   AlertTriangle,
@@ -4017,9 +4018,10 @@ export default function FarmerDashboard({
               </button>
             </div>
           </section>
-        </div>
-      );
-    }
+        <DashboardFooter />
+    </div>
+  );
+}
 
     // Add milk dialog (3x daily + auto price calculation, synced to Supabase with offline fallback)
     if (dialog.kind === 'add-milk') {

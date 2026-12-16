@@ -7,6 +7,7 @@ import LiveWeatherWidget from '@/components/dashboard/LiveWeatherWidget';
 import { useGpsWeather } from '@/hooks/useGpsWeather';
 import { signOutAndRedirect } from '@/lib/authNavigation';
 import { useNotificationAck } from '@/lib/notificationAck';
+import DashboardFooter from './DashboardFooter';
 
 const PACK_SIZE_TOKEN_RE = /\b\d+(?:\.\d+)?\s*(?:kgs?|kg|gms?|g|mls?|ml|ltrs?|litres?|l)\b/i;
 
@@ -6703,6 +6704,7 @@ export default function AgroChemistDashboard({
       <div className={`toast${toastState.show ? ' show' : ''}`} role="status" aria-live="polite">
         <span>{toastState.icon}</span><span>{toastState.msg}</span>
       </div>
+        <DashboardFooter />
     </div>
   );
 }

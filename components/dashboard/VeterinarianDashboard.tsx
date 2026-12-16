@@ -14,6 +14,7 @@ import {
 import { signOutAndRedirect } from '@/lib/authNavigation';
 import { useNotificationAck } from '@/lib/notificationAck';
 import { useGpsWeather } from '@/hooks/useGpsWeather';
+import DashboardFooter from './DashboardFooter';
 import { useVetMetrics } from '@/hooks/useVetMetrics';
 import LiveWeatherWidget from '@/components/dashboard/LiveWeatherWidget';
 import {
@@ -3170,7 +3171,8 @@ export default function VeterinarianDashboard({
         aria-live="polite"
         className="pointer-events-none fixed bottom-5 left-1/2 z-[100] w-[calc(100vw-1.5rem)] max-w-md -translate-x-1/2 rounded-md border border-[#22D3EE]/30 bg-[#051F2D] px-4 py-3 text-center text-xs font-semibold text-[#F0F7FA] shadow-2xl opacity-0 translate-y-4 transition-all"
       ></div>
-    </div>
+    <DashboardFooter />
+  </div>
   );
 }
 
