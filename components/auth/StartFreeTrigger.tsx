@@ -705,7 +705,7 @@ function SignupDialog({
                     1
                   </span>
                   <span>
-                    Open the email from <strong>Olerai Ranchly</strong> (check{' '}
+                    Open the email from <strong>OleraiRanchly</strong> (check{' '}
                     <strong>Spam</strong> or <strong>Promotions</strong> if it takes more than a
                     minute).
                   </span>

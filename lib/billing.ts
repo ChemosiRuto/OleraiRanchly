@@ -1,10 +1,10 @@
 import type { DashboardRole } from '@/lib/dashboardAccess';
 
 /**
- * Payment & distribution classification for Olerai Ranchly.
+ * Payment & distribution classification for OleraiRanchly.
  *
  * - `web_managed_subscription`: Tiered monthly membership managed exclusively
- *   on the Olerai Ranchly website (`/billing`, outside the Android app):
+ *   on the OleraiRanchly website (`/billing`, outside the Android app):
  *     • First 7 days free trial across all 3 dashboards (no card required).
  *     • 1 Dashboard (Farmer, Veterinarian, or Agro-Vet): KSh 100 / month.
  *     • Each additional dashboard add-on: +KSh 50 / month
@@ -142,7 +142,7 @@ export function getPaybillPublicConfig(): PaybillPublicConfig {
   const rawPaybill = process.env.NEXT_PUBLIC_MPESA_PAYBILL_NUMBER?.trim() || '';
   const paybillNumber = /^\d{4,10}$/.test(rawPaybill) ? rawPaybill : null;
   const businessName =
-    process.env.NEXT_PUBLIC_MPESA_BUSINESS_NAME?.trim() || 'Olerai Ranchly';
+    process.env.NEXT_PUBLIC_MPESA_BUSINESS_NAME?.trim() || 'OleraiRanchly';
 
   return {
     paybillNumber,

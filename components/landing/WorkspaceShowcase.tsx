@@ -231,7 +231,7 @@ const WORKSPACES: WorkspaceDefinition[] = [
     eyebrow: 'WORKSPACE 03 · AGRO-VET',
     headline: 'Run counter POS, inventory control, and your online shop together.',
     summary:
-      'One shop operations hub that connects your back-office stock, expiry alerts, and customer ledger directly to farmers shopping on Olerai Ranchly.',
+      'One shop operations hub that connects your back-office stock, expiry alerts, and customer ledger directly to farmers shopping on OleraiRanchly.',
     ctaLabel: 'Open Agro-Vet workspace',
     icon: ShoppingCart,
     accentText: 'text-[#9A6600]',
@@ -354,7 +354,7 @@ export default function WorkspaceShowcase() {
           {/* Segmented Role Tabs — single crisp control instead of card grids */}
           <div
             role="tablist"
-            aria-label="Inspect Olerai Ranchly workspaces"
+            aria-label="Inspect OleraiRanchly workspaces"
             className="grid grid-cols-3 gap-1.5 rounded-lg border border-zinc-900/10 bg-[#F7F6F1] p-1 sm:inline-grid sm:w-auto"
           >
             {WORKSPACES.map((ws) => {

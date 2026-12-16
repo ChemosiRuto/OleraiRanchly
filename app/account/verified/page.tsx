@@ -26,9 +26,9 @@ import { extractFirstName } from '@/lib/userDisplayName';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Account verified | Olerai Ranchly',
+  title: 'Account verified | OleraiRanchly',
   description:
-    'Your Olerai Ranchly account is verified and ready. Choose your workspace and follow your quick-start next steps.',
+    'Your OleraiRanchly account is verified and ready. Choose your workspace and follow your quick-start next steps.',
   robots: {
     index: false,
     follow: false,
@@ -155,7 +155,7 @@ export default async function AccountVerifiedPage({
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link
             href={isAndroidApp ? '/portal' : '/'}
-            aria-label="Olerai Ranchly home"
+            aria-label="OleraiRanchly home"
             className="flex min-w-0 shrink-0 items-center"
           >
             <BrandLogo theme="light" size={40} priority showTagline />
@@ -186,7 +186,7 @@ export default async function AccountVerifiedPage({
             </div>
 
             <h1 className="mt-5 max-w-2xl text-3xl font-bold leading-[1.1] sm:text-5xl">
-              Welcome to Olerai Ranchly{firstName !== 'there' ? `, ${firstName}` : ''}.{' '}
+              Welcome to OleraiRanchly{firstName !== 'there' ? `, ${firstName}` : ''}.{' '}
               <span className="font-serif font-medium italic text-[#F3C96A]">
                 Your account is ready.
               </span>
@@ -404,7 +404,7 @@ export default async function AccountVerifiedPage({
 
       <footer className="border-t border-zinc-200 bg-[#FCFBF7]">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <span>© 2026 Olerai Ranchly</span>
+          <span>© 2026 OleraiRanchly</span>
           <nav aria-label="Account links" className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link href="/portal#workspaces" className="font-medium text-zinc-700 hover:text-[#004700]">
               Member portal

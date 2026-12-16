@@ -111,7 +111,7 @@ export default function PasswordRecoveryModal({
     if (sendingRef.current) return;
     const normalized = targetEmail.trim().toLowerCase();
     if (!normalized) {
-      setErrorMessage('Enter the email address associated with your Olerai Ranchly account.');
+      setErrorMessage('Enter the email address associated with your OleraiRanchly account.');
       inputRef.current?.focus();
       return;
     }
@@ -247,7 +247,7 @@ export default function PasswordRecoveryModal({
           {step === 'request' ? (
             <>
               <p id={descriptionId} className="mt-3 text-sm leading-relaxed text-zinc-600">
-                Enter the email address associated with your Olerai Ranchly account and we will send
+                Enter the email address associated with your OleraiRanchly account and we will send
                 you a secure link to choose a new password.
               </p>
 
@@ -327,7 +327,7 @@ export default function PasswordRecoveryModal({
           ) : (
             <>
               <p id={descriptionId} className="mt-3 text-sm leading-relaxed text-zinc-600">
-                If an Olerai Ranchly account exists for{' '}
+                If an OleraiRanchly account exists for{' '}
                 <strong className="break-all font-semibold text-zinc-950">{sentEmail}</strong>, a
                 secure password reset link is on its way.
               </p>

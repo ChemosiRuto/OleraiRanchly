@@ -1,4 +1,4 @@
-/* Olerai Ranchly PWA / Android TWA Service Worker
+/* OleraiRanchly PWA / Android TWA Service Worker
  * Strategy:
  * - Pre-cache only the lightweight `/offline` page and app icons.
  * - Never cache authenticated HTML pages or `/api/*` responses so Supabase auth

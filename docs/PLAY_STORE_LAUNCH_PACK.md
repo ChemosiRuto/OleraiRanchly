@@ -1,6 +1,6 @@
-# Olerai Ranchly — Google Play Store (Zero-Fee Consumption-Only) & Vercel Launch Pack
+# OleraiRanchly — Google Play Store (Zero-Fee Consumption-Only) & Vercel Launch Pack
 
-This document is the complete operational handbook for publishing **Olerai Ranchly** on **Vercel** (production web + API backend) and **Google Play** as a **Consumption-Only Android Trusted Web Activity (TWA)** with **0% Google Play billing fees**, while operating a **separate web billing page** for memberships.
+This document is the complete operational handbook for publishing **OleraiRanchly** on **Vercel** (production web + API backend) and **Google Play** as a **Consumption-Only Android Trusted Web Activity (TWA)** with **0% Google Play billing fees**, while operating a **separate web billing page** for memberships.
 
 ---
 
@@ -25,12 +25,12 @@ This document is the complete operational handbook for publishing **Olerai Ranch
 
 | Flow / Feature | Category | Permitted Rule on Google Play | Status in Codebase |
 |---|---|---|---|
-| **Workspace Memberships (KSh 100 base + KSh 50 per extra dashboard; KSh 150 for 2 · KSh 200/month for all 3)** | **Web-Managed Membership (Login-Only Consumption Companion App — Netflix Model)** | **0% Google Play fees** when accounts & subscriptions are managed exclusively on the **Olerai Ranchly website (`/billing`) outside the Android app**, and the Android app is strictly **login-only** with **zero in-app digital checkout** and **zero clickable links/buttons to the web payment page** (static text-only guidance is permitted). | Enforced — `start_url: '/portal?source=android-app'` activates Login-Only Consumption mode; zero Play Billing SDK; zero in-app signup or payment links; per-role Active/Locked status on `/portal`. |
+| **Workspace Memberships (KSh 100 base + KSh 50 per extra dashboard; KSh 150 for 2 · KSh 200/month for all 3)** | **Web-Managed Membership (Login-Only Consumption Companion App — Netflix Model)** | **0% Google Play fees** when accounts & subscriptions are managed exclusively on the **OleraiRanchly website (`/billing`) outside the Android app**, and the Android app is strictly **login-only** with **zero in-app digital checkout** and **zero clickable links/buttons to the web payment page** (static text-only guidance is permitted). | Enforced — `start_url: '/portal?source=android-app'` activates Login-Only Consumption mode; zero Play Billing SDK; zero in-app signup or payment links; per-role Active/Locked status on `/portal`. |
 | **7-Day Free Trial** | Free Introductory Access | No card collected at signup; no auto-billing after day 7 (`get_dashboard_access` enforces `interval '7 days'` + unified `'all'` role unlock). | Active in migration `202612030017`. |
 | **Agro-Vet Online Storefront** (feeds, minerals, equipment, OTC supplies) | **Physical Goods** | Exempt from Google Play Billing — settles directly between buyer and shop (M-Pesa, Cash on Delivery, Bank Transfer). | Enforced — orders record direct settlement outside app. |
 | **Farmer-to-Farmer Marketplace** (livestock, feed, tools) | **Physical Goods & Off-App Services** | Exempt from Google Play Billing — direct buyer–seller settlement. | Enforced — call/negotiate directly. |
 | **Veterinary Clinic / On-Farm Visits** | **In-Person Real-World Service** | Exempt from Google Play Billing — paid directly to the veterinarian. | Enforced. |
-| **Finance & Cover Directory** (KCB, KWFT, Juhudi Kilimo, EP Capital, Old Mutual, Britam) | **Informational Links & Budget Calculators** | Olerai Ranchly does **not** issue, broker, or underwrite loans or insurance — only links externally to official licensed providers. | Enforced with prominent disclosures. |
+| **Finance & Cover Directory** (KCB, KWFT, Juhudi Kilimo, EP Capital, Old Mutual, Britam) | **Informational Links & Budget Calculators** | OleraiRanchly does **not** issue, broker, or underwrite loans or insurance — only links externally to official licensed providers. | Enforced with prominent disclosures. |
 
 ### Strict Anti-Revocation Rules (Keep Forever When Adding Your Separate Web Payment Page!)
 1. **NEVER put a clickable link, button, or WebView inside the Android app pointing to your separate web payment/checkout page.** (Google Play treats clickable outbound links to digital checkout pages as billing circumvention and can suspend/revoke the app.)
@@ -73,7 +73,7 @@ Declare all data collected via Supabase (encrypted in transit via HTTPS/TLS; del
 
 ### D. Financial Features Declaration
 - In *Play Console → App content → Financial features*:
-  - Select **"My app doesn't provide any financial features"** (Olerai Ranchly is **not** a bank, CBK Digital Credit Provider, money lender, wallet, or insurer — Finance & Cover provides farm record readiness tools, educational budget calculators, and external links to official third-party institutions).
+  - Select **"My app doesn't provide any financial features"** (OleraiRanchly is **not** a bank, CBK Digital Credit Provider, money lender, wallet, or insurer — Finance & Cover provides farm record readiness tools, educational budget calculators, and external links to official third-party institutions).
 
 ### E. User-Generated Content (UGC) Moderation Compliance
 - Mandatory Terms of Service acceptance checkbox on signup (`components/auth/StartFreeTrigger.tsx`).

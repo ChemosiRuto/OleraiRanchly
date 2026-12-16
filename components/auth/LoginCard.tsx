@@ -41,7 +41,7 @@ function getInitialBanner(authError?: string): BannerState {
     case 'unauthorized':
       return {
         tone: 'info',
-        text: 'Please sign in to open your Olerai Ranchly workspaces.',
+        text: 'Please sign in to open your OleraiRanchly workspaces.',
       };
     case 'confirmation':
       return {
@@ -280,7 +280,7 @@ export default function LoginCard({
           <div className="relative flex size-14 shrink-0 items-center justify-center rounded-full bg-[#063D2D] shadow-[0_8px_22px_rgba(6,61,45,0.28)] ring-2 ring-[#E49B0F]/45 sm:size-16">
             <Image
               src="/icons/icon-192.png"
-              alt="Olerai Ranchly"
+              alt="OleraiRanchly"
               width={64}
               height={64}
               priority
@@ -290,7 +290,7 @@ export default function LoginCard({
           </div>
           <div className="min-w-0">
             <p className="text-[10px] font-bold tracking-[0.18em] text-[#004700]">
-              OLERAI RANCHLY · MEMBER ACCESS
+              OleraiRanchly · MEMBER ACCESS
             </p>
             <h1 id="login-heading" className="mt-0.5 text-2xl font-bold leading-tight text-zinc-950 sm:text-3xl">
               Welcome back.
@@ -299,7 +299,7 @@ export default function LoginCard({
         </div>
         <p className="text-sm leading-relaxed text-zinc-600">
           {isAndroidApp
-            ? 'Sign in with your Olerai Ranchly account to open your active workspace(s).'
+            ? 'Sign in with your OleraiRanchly account to open your active workspace(s).'
             : 'Sign in to open your Farmer, Veterinarian, and Agro-Vet workspaces.'}
         </p>
 
@@ -458,8 +458,8 @@ export default function LoginCard({
           <div className="mt-6 rounded-sm border border-zinc-200 bg-[#F1F2EB] p-3.5 text-xs leading-relaxed text-zinc-600">
             <p className="font-bold text-zinc-900">Member sign-in only</p>
             <p className="mt-1">
-              Olerai Ranchly for Android is a companion app for existing members. Create your
-              account and choose your workspace plan on the Olerai Ranchly website in your browser,
+              OleraiRanchly for Android is a companion app for existing members. Create your
+              account and choose your workspace plan on the OleraiRanchly website in your browser,
               then sign in here to access your unlocked dashboard(s).
             </p>
           </div>
@@ -485,7 +485,7 @@ export default function LoginCard({
           <div className="relative flex size-24 items-center justify-center rounded-full bg-[#04261C] shadow-[0_18px_50px_rgba(0,0,0,0.4)] ring-2 ring-[#E49B0F]/70">
             <Image
               src="/icons/icon-192.png"
-              alt="Olerai Ranchly"
+              alt="OleraiRanchly"
               width={96}
               height={96}
               priority
@@ -494,7 +494,7 @@ export default function LoginCard({
             />
           </div>
           <p className="mt-5 text-[11px] font-bold tracking-[0.22em] text-[#F3C96A]">
-            OLERAI RANCHLY
+            OleraiRanchly
           </p>
           <p className="mt-2 text-lg font-semibold text-white">Opening your overview…</p>
           <p className="mt-1 text-xs text-emerald-100/75">Syncing your active workspace</p>

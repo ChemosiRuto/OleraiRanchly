@@ -3601,7 +3601,7 @@ export default function FarmerCommunitySection({
           >
             <div className="flex items-start justify-between gap-3">
               <h2 id="guidelines-modal-title" className="min-w-0 text-lg font-bold text-[#F0F5F2]">
-                Olerai Ranchly Community Guidelines
+                OleraiRanchly Community Guidelines
               </h2>
               <button
                 type="button"

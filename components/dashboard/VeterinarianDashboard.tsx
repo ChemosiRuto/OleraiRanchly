@@ -3023,7 +3023,7 @@ export default function VeterinarianDashboard({
             {activeSection === 'settings' && renderSettings()}
 
             <footer className="mt-10 flex flex-col justify-between gap-2 border-t border-[#1C3A4A] pt-4 text-[10px] text-[#7A95A3] sm:flex-row">
-              <span>Olerai Ranchly · Veterinarian workspace</span>
+              <span>OleraiRanchly · Veterinarian workspace</span>
               <span>Live clinical data · Synced to your account</span>
             </footer>
           </main>

@@ -11,15 +11,15 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Can one account switch between Farmer, Veterinarian, and Agro-Vet?',
-    a: 'Yes. Many Kenyan agribusiness owners both rear livestock and operate an agro-vet shop or veterinary practice. One Olerai Ranchly account lets you unlock 1, 2, or all 3 workspaces on the web and sign in on the Android app to access every active dashboard automatically.',
+    a: 'Yes. Many Kenyan agribusiness owners both rear livestock and operate an agro-vet shop or veterinary practice. One OleraiRanchly account lets you unlock 1, 2, or all 3 workspaces on the web and sign in on the Android app to access every active dashboard automatically.',
   },
   {
     q: 'How do payments work for subscriptions vs. supplies and vet visits?',
-    a: 'Olerai Ranchly never holds user money. Physical agro-vet supplies, marketplace livestock sales, and clinic or on-farm veterinary consultations settle directly between buyer and provider (for example via M-Pesa or cash). Digital workspace memberships are managed separately on our web billing page rather than purchased inside the Android app.',
+    a: 'OleraiRanchly never holds user money. Physical agro-vet supplies, marketplace livestock sales, and clinic or on-farm veterinary consultations settle directly between buyer and provider (for example via M-Pesa or cash). Digital workspace memberships are managed separately on our web billing page rather than purchased inside the Android app.',
   },
   {
-    q: 'Does Olerai Ranchly issue loans or livestock insurance?',
-    a: 'No. Olerai Ranchly is not a bank, CBK Digital Credit Provider (DCP), money lender, or IRA-licensed insurer. The Finance & Cover tab provides educational herd valuation, repayment calculators, and non-binding comparison guides only — no loans or insurance policies are issued inside the app.',
+    q: 'Does OleraiRanchly issue loans or livestock insurance?',
+    a: 'No. OleraiRanchly is not a bank, CBK Digital Credit Provider (DCP), money lender, or IRA-licensed insurer. The Finance & Cover tab provides educational herd valuation, repayment calculators, and non-binding comparison guides only — no loans or insurance policies are issued inside the app.',
   },
   {
     q: 'How is my farm or clinical data protected, and can I delete my account?',

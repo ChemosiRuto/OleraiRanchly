@@ -58,7 +58,7 @@ export default function AccountDeletionClient({
       }
 
       setDoneMessage(
-        payload.message || 'Your Olerai Ranchly account and associated data have been deleted.',
+        payload.message || 'Your OleraiRanchly account and associated data have been deleted.',
       );
       router.refresh();
     } catch {
@@ -158,7 +158,7 @@ export default function AccountDeletionClient({
           rows={3}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="Optional feedback to help us improve Olerai Ranchly…"
+          placeholder="Optional feedback to help us improve OleraiRanchly…"
           className="mt-1.5 w-full rounded-md border border-[#3F232A] bg-[#0F0A0C] px-3 py-2 text-sm text-white outline-none focus:border-[#FB7185]"
         />
       </div>

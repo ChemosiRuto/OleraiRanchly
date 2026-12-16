@@ -25,7 +25,7 @@ function blockIfAndroidApp(request: NextRequest): NextResponse | null {
 
   if (isAndroid) {
     return NextResponse.json(
-      { error: 'Memberships are managed on the Olerai Ranchly website outside the Android app.' },
+      { error: 'Memberships are managed on the OleraiRanchly website outside the Android app.' },
       { status: 403 },
     );
   }
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          'Olerai Ranchly is in Pre-Launch Mode while official M-Pesa Paybill onboarding completes. No payment is required yet.',
+          'OleraiRanchly is in Pre-Launch Mode while official M-Pesa Paybill onboarding completes. No payment is required yet.',
       },
       { status: 503 },
     );

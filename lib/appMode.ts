@@ -57,7 +57,7 @@ export function isAndroidAppUserAgent(userAgent?: string | null): boolean {
 
 /**
  * Detects whether a request originates from the Android app (Capacitor shell or TWA).
- * Inside the Android app, Olerai Ranchly runs strictly in Consumption-Only mode:
+ * Inside the Android app, OleraiRanchly runs strictly in Consumption-Only mode:
  * zero in-app digital checkout, zero clickable links to external web payment pages,
  * and static text-only membership notices per Google Play Payments Policy.
  */

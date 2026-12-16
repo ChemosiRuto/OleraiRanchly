@@ -3,7 +3,7 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/portal',
-    name: 'Olerai Ranchly',
+    name: 'OleraiRanchly',
     short_name: 'Ranchly',
     description:
       'Integrated livestock management, veterinary care bookings, and agro-vet marketplace for Kenya.',

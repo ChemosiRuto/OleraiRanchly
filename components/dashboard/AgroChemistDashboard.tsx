@@ -4494,7 +4494,7 @@ function SettingsPage({ fullName, ...base }: PageBase & { fullName: string }) {
           <div className="panel-title">🛡️ Privacy, Legal &amp; Account Deletion</div>
         </div>
         <p style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: 14 }}>
-          Review how Olerai Ranchly handles your shop records and personal data under the Kenya Data Protection Act, 2019, or permanently delete your account and associated workspace data.
+          Review how OleraiRanchly handles your shop records and personal data under the Kenya Data Protection Act, 2019, or permanently delete your account and associated workspace data.
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12 }}>
@@ -6437,7 +6437,7 @@ export default function AgroChemistDashboard({
   return (
     <div className="agro-dash">
       <aside id="agro-dashboard-navigation" className="sidebar">
-        <Link href="/dashboard/agro-chemist" aria-label="Olerai Ranchly Agro-Vet dashboard" className="sidebar-logo">
+        <Link href="/dashboard/agro-chemist" aria-label="OleraiRanchly Agro-Vet dashboard" className="sidebar-logo">
           <BrandLogo theme="agro-chemist" size={44} subtitle="AGRO-VET WORKSPACE" />
         </Link>
 

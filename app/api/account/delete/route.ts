@@ -138,8 +138,8 @@ export async function POST(request: Request) {
       ok: true,
       authDeleted,
       message: authDeleted
-        ? 'Your Olerai Ranchly account and associated workspace data have been permanently deleted. You may register again with the same email address at any time to start fresh.'
-        : 'All your Olerai Ranchly workspace data has been purged and your account deletion request has been logged. You have been signed out — you can sign in again at any time to return to a fresh workspace.',
+        ? 'Your OleraiRanchly account and associated workspace data have been permanently deleted. You may register again with the same email address at any time to start fresh.'
+        : 'All your OleraiRanchly workspace data has been purged and your account deletion request has been logged. You have been signed out — you can sign in again at any time to return to a fresh workspace.',
     });
   } catch {
     return NextResponse.json(

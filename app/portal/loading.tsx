@@ -4,7 +4,7 @@ export default function PortalLoading() {
   return (
     <WorkspaceLoadingScreen
       title="Opening your workspaces…"
-      subtitle="Checking your active Olerai Ranchly access"
+      subtitle="Checking your active OleraiRanchly access"
     />
   );
 }

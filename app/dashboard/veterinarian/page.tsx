@@ -2,7 +2,7 @@ import VeterinarianDashboard from '@/components/dashboard/VeterinarianDashboard'
 import { loadDashboardPageContext } from '@/lib/dashboardAccess';
 
 export const metadata = {
-  title: 'Veterinarian dashboard | Olerai Ranchly',
+  title: 'Veterinarian dashboard | OleraiRanchly',
   description: 'Manage your practice, consultations and farmer bookings in one place.',
 };
 

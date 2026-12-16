@@ -33,7 +33,7 @@ const PRICING_ROWS = [
   {
     plan: 'All 3 Dashboards (Full Suite)',
     detail:
-      'Farmer + Veterinarian + Agro-Vet combined (KSh 100 base + KSh 50 + KSh 50) under one Olerai Ranchly login.',
+      'Farmer + Veterinarian + Agro-Vet combined (KSh 100 base + KSh 50 + KSh 50) under one OleraiRanchly login.',
     price: 'KSh 200',
     cadence: 'per month',
     badge: 'Complete suite',
@@ -79,7 +79,7 @@ export default function PricingSection() {
             <li className="flex items-start gap-2.5">
               <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#063D2D]" />
               <span>
-                Sign up and manage your plan on the <strong>Olerai Ranchly website</strong>, then
+                Sign up and manage your plan on the <strong>OleraiRanchly website</strong>, then
                 simply log into the Android app to access your purchased dashboard(s).
               </span>
             </li>
@@ -154,7 +154,7 @@ export default function PricingSection() {
             <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#063D2D]" />
             <p>
               All amounts are shown in Kenyan shillings (KES). Memberships are paid and managed on
-              the Olerai Ranchly website — your Android app automatically unlocks every dashboard
+              the OleraiRanchly website — your Android app automatically unlocks every dashboard
               active on your account when you log in.
             </p>
           </div>

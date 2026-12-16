@@ -13,8 +13,8 @@ import { getVerifiedClaims } from '@/lib/supabase/session';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'Log in | Olerai Ranchly',
-  description: 'Log in to your Olerai Ranchly workspace across Farmers, Veterinarians, and Agro-Vets.',
+  title: 'Log in | OleraiRanchly',
+  description: 'Log in to your OleraiRanchly workspace across Farmers, Veterinarians, and Agro-Vets.',
 };
 
 const roles = [
@@ -67,7 +67,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
           <Link
             href={isAndroidApp ? '/login' : '/'}
-            aria-label="Olerai Ranchly home"
+            aria-label="OleraiRanchly home"
             className="flex min-w-0 shrink-0 items-center"
           >
             <BrandLogo theme="light" size={40} priority showTagline />

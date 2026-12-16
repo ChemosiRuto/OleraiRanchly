@@ -28,9 +28,9 @@ import { getVerifiedClaims } from '@/lib/supabase/session';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Membership & Web Billing | Olerai Ranchly',
+  title: 'Membership & Web Billing | OleraiRanchly',
   description:
-    'Choose your Olerai Ranchly workspace plan (KSh 100 base + KSh 50 per additional dashboard, KSh 200 for all 3) and view receipts on the web.',
+    'Choose your OleraiRanchly workspace plan (KSh 100 base + KSh 50 per additional dashboard, KSh 200 for all 3) and view receipts on the web.',
   robots: {
     index: false,
     follow: false,
@@ -62,7 +62,7 @@ export default async function WebBillingPage({
       <main className="flex min-h-dvh flex-col bg-[#F1F2EB] text-zinc-950">
         <header className="border-b border-zinc-200 bg-[#FCFBF7]">
           <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-            <Link href="/portal" aria-label="Olerai Ranchly portal" className="flex items-center">
+            <Link href="/portal" aria-label="OleraiRanchly portal" className="flex items-center">
               <BrandLogo theme="light" size={40} priority showTagline />
             </Link>
             <Link
@@ -82,8 +82,8 @@ export default async function WebBillingPage({
               Memberships are not purchased inside this Android app
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-zinc-600">
-              Olerai Ranchly for Android is a login-only companion app for existing members. Choose
-              or renew your workspace plan on the Olerai Ranchly website in your browser, then sign
+              OleraiRanchly for Android is a login-only companion app for existing members. Choose
+              or renew your workspace plan on the OleraiRanchly website in your browser, then sign
               in here to access your purchased dashboard(s).
             </p>
             <Link
@@ -177,7 +177,7 @@ export default async function WebBillingPage({
     <main className="flex min-h-dvh flex-col bg-[#F1F2EB] text-zinc-950">
       <header className="border-b border-zinc-200 bg-[#FCFBF7]">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <Link href="/portal" aria-label="Olerai Ranchly portal" className="flex items-center">
+          <Link href="/portal" aria-label="OleraiRanchly portal" className="flex items-center">
             <BrandLogo theme="light" size={40} priority showTagline />
           </Link>
           <Link
@@ -194,14 +194,14 @@ export default async function WebBillingPage({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#F3C96A]">
-                OLERAI RANCHLY · WEB MEMBERSHIP PORTAL
+                OleraiRanchly · WEB MEMBERSHIP PORTAL
               </p>
               <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
                 {paidRoles.length > 0
                   ? `Active plan: ${activePaidSummary}`
                   : trialRoles.length > 0
                     ? 'Your 7-day free trial is active'
-                    : 'Choose your Olerai Ranchly workspace plan'}
+                    : 'Choose your OleraiRanchly workspace plan'}
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-emerald-50/80">
                 Signed in as <strong className="text-white">{email}</strong>. Start with 1 dashboard
@@ -251,7 +251,7 @@ export default async function WebBillingPage({
         <div className="rounded-sm border border-zinc-200 bg-[#FCFBF7] p-4 text-xs leading-relaxed text-zinc-600">
           <p>
             <strong className="text-zinc-900">Transparent tax &amp; billing compliance:</strong>{' '}
-            Olerai Ranchly collects membership fees strictly for platform access under Kenyan sole
+            OleraiRanchly collects membership fees strictly for platform access under Kenyan sole
             proprietorship and KRA eTIMS rules. Physical agro-vet supplies, livestock trades, and
             on-farm veterinary consultations settle directly between buyer and provider outside this
             membership portal.

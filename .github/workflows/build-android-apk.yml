@@ -80,7 +80,7 @@ jobs:
               -validity 3650 \
               -storepass "$TEST_PASS" \
               -keypass "$TEST_PASS" \
-              -dname "CN=Olerai Ranchly, OU=Mobile, O=Olerai Ranchly, L=Nairobi, C=KE"
+              -dname "CN=OleraiRanchly, OU=Mobile, O=OleraiRanchly, L=Nairobi, C=KE"
             echo "ANDROID_KEYSTORE_PATH=/tmp/olerai-test.keystore" >> "$GITHUB_ENV"
             echo "ANDROID_KEYSTORE_PASSWORD=$TEST_PASS" >> "$GITHUB_ENV"
             echo "ANDROID_KEY_ALIAS=olerai-test" >> "$GITHUB_ENV"
@@ -138,7 +138,7 @@ jobs:
       - name: Write download summary
         run: |
           {
-            echo "## Olerai Ranchly Full-Screen Android APK Ready"
+            echo "## OleraiRanchly Full-Screen Android APK Ready"
             echo ""
             echo "- **Package ID:** \`com.olerairanchly.app\`"
             echo "- **Version:** \`${{ inputs.version_name || '1.0.0' }}\` (build \`${{ github.run_number }}\`)"
@@ -147,6 +147,6 @@ jobs:
             echo ""
             echo "### How to Install on Your Phone"
             echo "1. Download **OleraiRanchly-Android-APK** from the **Artifacts** section below and extract \`OleraiRanchly-fullscreen.apk\`."
-            echo "2. Uninstall any previous PWABuilder/test Olerai Ranchly app on your phone."
+            echo "2. Uninstall any previous PWABuilder/test OleraiRanchly app on your phone."
             echo "3. Tap \`OleraiRanchly-fullscreen.apk\` on your phone to install."
           } >> "$GITHUB_STEP_SUMMARY"

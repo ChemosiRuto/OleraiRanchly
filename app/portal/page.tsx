@@ -35,8 +35,8 @@ import { createClient } from '@/lib/supabase/server';
 import { getVerifiedClaims } from '@/lib/supabase/session';
 
 export const metadata = {
-  title: 'Choose your workspace | Olerai Ranchly',
-  description: 'Open your Olerai Ranchly workspace across Farmer, Veterinarian, and Agro-Vet tools.',
+  title: 'Choose your workspace | OleraiRanchly',
+  description: 'Open your OleraiRanchly workspace across Farmer, Veterinarian, and Agro-Vet tools.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -128,7 +128,7 @@ const pricingTiers = [
     price: `KSh ${ALL_THREE_DASHBOARDS_PRICE_KSH}`,
     cadence: '/ month',
     description:
-      'Unlock Farmer, Veterinarian, and Agro-Vet together under one Olerai Ranchly account for maximum versatility.',
+      'Unlock Farmer, Veterinarian, and Agro-Vet together under one OleraiRanchly account for maximum versatility.',
     features: [
       `KSh ${BASE_DASHBOARD_PRICE_KSH} base + KSh ${EXTRA_DASHBOARD_PRICE_KSH} + KSh ${EXTRA_DASHBOARD_PRICE_KSH}`,
       'Every feature across all three dashboards included',
@@ -250,7 +250,7 @@ export default async function PortalPage({
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6 lg:px-8">
           <Link
             href={isAndroidApp ? '/portal' : '/'}
-            aria-label="Olerai Ranchly home"
+            aria-label="OleraiRanchly home"
             className="flex min-w-0 shrink-0 items-center"
           >
             <BrandLogo theme="light" size={40} priority showTagline />
@@ -333,7 +333,7 @@ export default async function PortalPage({
             <>
               <strong>The {accessRoleLabel} workspace is not active on your account.</strong>{' '}
               Memberships are not purchased inside this Android app. You can activate or update your
-              Olerai Ranchly workspace plan on our website in your browser, and any active workspace
+              OleraiRanchly workspace plan on our website in your browser, and any active workspace
               unlocks automatically when you sign in here.
             </>
           ) : (
@@ -366,9 +366,9 @@ export default async function PortalPage({
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-emerald-50/80 sm:text-lg">
               {unlockedRoles.length > 0
-                ? 'Open any workspace unlocked on your Olerai Ranchly account below.'
+                ? 'Open any workspace unlocked on your OleraiRanchly account below.'
                 : isAndroidApp
-                  ? 'Sign in with an active Olerai Ranchly member account to open your dashboards.'
+                  ? 'Sign in with an active OleraiRanchly member account to open your dashboards.'
                   : 'Choose your workspace plan on the web to unlock your dashboards across web and Android.'}
             </p>
             <Link
@@ -454,7 +454,7 @@ export default async function PortalPage({
                 ? 'All three connected workspaces are unlocked on your account.'
                 : unlockedRoles.length > 0
                   ? `${unlockedRoles.length} of 3 workspaces currently active on your account.`
-                  : 'Activate a workspace plan on the Olerai Ranchly website to begin.'}
+                  : 'Activate a workspace plan on the OleraiRanchly website to begin.'}
             </p>
           </div>
 
@@ -527,7 +527,7 @@ export default async function PortalPage({
 
                   {isAndroidApp ? (
                     <p className="mt-auto rounded-md border border-zinc-200 bg-[#F1F2EB] px-3.5 py-2.5 text-xs leading-relaxed text-zinc-600">
-                      Not included in your active plan. Manage workspace access on the Olerai Ranchly
+                      Not included in your active plan. Manage workspace access on the OleraiRanchly
                       website in your browser.
                     </p>
                   ) : (
@@ -563,12 +563,12 @@ export default async function PortalPage({
                 ACCOUNT &amp; WORKSPACE ACCESS
               </p>
               <h2 id="membership-heading" className="mt-2 text-2xl font-bold text-zinc-950">
-                Your purchased Olerai Ranchly workspaces stay synced here
+                Your purchased OleraiRanchly workspaces stay synced here
               </h2>
               <p className="mt-2.5 max-w-3xl text-sm leading-relaxed text-zinc-600">
-                Olerai Ranchly for Android is a login-only companion app for existing members.
+                OleraiRanchly for Android is a login-only companion app for existing members.
                 Subscriptions are not sold inside this Android app. You can select, upgrade, or
-                renew your workspace plan on the Olerai Ranchly website in your browser, and any
+                renew your workspace plan on the OleraiRanchly website in your browser, and any
                 active dashboard unlocks automatically whenever you sign in here.
               </p>
               <p className="mt-3 text-xs leading-relaxed text-zinc-500">
@@ -665,7 +665,7 @@ export default async function PortalPage({
                   <p className="text-sm font-medium text-emerald-50/75">/ month · 1 to 3 roles</p>
                 </div>
                 <p className="mt-3 text-sm leading-relaxed text-emerald-50/80">
-                  Subscribe on our Olerai Ranchly website, then sign into the Android app to access
+                  Subscribe on our OleraiRanchly website, then sign into the Android app to access
                   every workspace active on your account automatically.
                 </p>
                 <Link
@@ -721,7 +721,7 @@ export default async function PortalPage({
                 className="mt-0.5 size-4 shrink-0 text-[#004700] sm:mt-0"
               />
               <p className="text-xs leading-relaxed text-zinc-600">
-                Add or remove dashboards anytime on the web billing page — one Olerai Ranchly login
+                Add or remove dashboards anytime on the web billing page — one OleraiRanchly login
                 unlocks your active roles across desktop and mobile.
               </p>
             </div>
@@ -733,7 +733,7 @@ export default async function PortalPage({
         <div className="mx-auto grid w-full min-w-0 gap-9 px-4 py-10 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center lg:px-8">
           <Link
             href={isAndroidApp ? '/portal' : '/'}
-            aria-label="Olerai Ranchly home"
+            aria-label="OleraiRanchly home"
             className="flex items-center justify-self-start"
           >
             <BrandLogo theme="dark" size={48} subtitle="MEMBER WORKSPACE" />
@@ -773,7 +773,7 @@ export default async function PortalPage({
         </div>
         <div className="border-t border-white/15">
           <div className="mx-auto flex w-full min-w-0 flex-col gap-2 px-4 py-4 text-xs text-emerald-100/60 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-            <span>© 2026 Olerai Ranchly</span>
+            <span>© 2026 OleraiRanchly</span>
             <span>Built for the people behind every herd.</span>
           </div>
         </div>

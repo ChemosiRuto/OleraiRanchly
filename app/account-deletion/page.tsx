@@ -8,8 +8,8 @@ import { createClient } from '@/lib/supabase/server';
 import AccountDeletionClient from '@/components/account/AccountDeletionClient';
 
 export const metadata: Metadata = {
-  title: 'Delete Account & Data | Olerai Ranchly',
-  description: 'Request permanent deletion of your Olerai Ranchly account and associated personal, farm, clinical, and shop data.',
+  title: 'Delete Account & Data | OleraiRanchly',
+  description: 'Request permanent deletion of your OleraiRanchly account and associated personal, farm, clinical, and shop data.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -48,7 +48,7 @@ export default async function AccountDeletionPage({
     <main className="min-h-dvh bg-[#0A1410] text-[#E7EFEA]">
       <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[#1F3429] pb-5">
-          <Link href={homeHref} aria-label="Olerai Ranchly home" className="inline-flex items-center">
+          <Link href={homeHref} aria-label="OleraiRanchly home" className="inline-flex items-center">
             <BrandLogo theme="dark" size={40} compact showTagline />
           </Link>
           <div className="flex flex-wrap items-center gap-3">
@@ -66,9 +66,9 @@ export default async function AccountDeletionPage({
 
         <header className="mb-6">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#34D399]">USER DATA RIGHTS</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-white">Delete your Olerai Ranchly account</h1>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-white">Delete your OleraiRanchly account</h1>
           <p className="mt-2 text-sm leading-relaxed text-[#9AA9A0]">
-            You can permanently delete your Olerai Ranchly account and associated data directly here on the web or
+            You can permanently delete your OleraiRanchly account and associated data directly here on the web or
             inside the app under <strong>Settings → Account &amp; Security</strong>.
           </p>
         </header>
@@ -84,14 +84,14 @@ export default async function AccountDeletionPage({
           <p className="mt-3 text-[11px] text-[#829189]">
             <strong>Statutory retention note:</strong> Minimal deletion-request timestamps or legally mandated tax/fraud
             compliance records may be retained only where required by Kenyan law. Any active web-managed membership
-            should also be cancelled on the Olerai Ranchly web billing page to stop future renewals.
+            should also be cancelled on the OleraiRanchly web billing page to stop future renewals.
           </p>
         </div>
 
         <AccountDeletionClient signedInEmail={signedInEmail} />
 
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[#1F3429] pt-6 text-xs text-[#718178]">
-          <span>© 2026 Olerai Ranchly</span>
+          <span>© 2026 OleraiRanchly</span>
           <div className="flex flex-wrap gap-4">
             <Link href="/privacy" className="hover:text-[#6EE7B7]">Privacy Policy</Link>
             <Link href="/terms" className="hover:text-[#6EE7B7]">Terms of Service</Link>

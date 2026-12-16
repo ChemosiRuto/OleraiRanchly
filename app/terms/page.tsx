@@ -8,8 +8,8 @@ import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service | Olerai Ranchly',
-  description: 'Terms governing Olerai Ranchly accounts, web-managed memberships, physical marketplace & veterinary bookings, UGC safety rules, and regulatory disclaimers.',
+  title: 'Terms of Service | OleraiRanchly',
+  description: 'Terms governing OleraiRanchly accounts, web-managed memberships, physical marketplace & veterinary bookings, UGC safety rules, and regulatory disclaimers.',
 };
 
 export default async function TermsOfServicePage({
@@ -35,7 +35,7 @@ export default async function TermsOfServicePage({
     <main className="min-h-dvh bg-[#0A1410] text-[#E7EFEA]">
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[#1F3429] pb-5">
-          <Link href={homeHref} aria-label="Olerai Ranchly home" className="inline-flex items-center">
+          <Link href={homeHref} aria-label="OleraiRanchly home" className="inline-flex items-center">
             <BrandLogo theme="dark" size={40} compact showTagline />
           </Link>
           <div className="flex flex-wrap items-center gap-3">
@@ -54,14 +54,14 @@ export default async function TermsOfServicePage({
         <header className="mb-8">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#34D399]">LEGAL / TERMS</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">Terms of Service</h1>
-          <p className="mt-2 text-sm text-[#9AA9A0]">Effective date: December 2026 · Applies to Olerai Ranchly Web &amp; Android App</p>
+          <p className="mt-2 text-sm text-[#9AA9A0]">Effective date: December 2026 · Applies to OleraiRanchly Web &amp; Android App</p>
         </header>
 
         <div className="space-y-7 text-sm leading-relaxed text-[#C4D0C9]">
           <section className="space-y-2">
             <h2 className="text-lg font-bold text-white">1. Acceptance of Terms</h2>
             <p>
-              By creating an account or using Olerai Ranchly on the web or Android, you agree to these Terms of Service
+              By creating an account or using OleraiRanchly on the web or Android, you agree to these Terms of Service
               and our{' '}
               <Link href="/privacy" className="font-semibold text-[#6EE7B7] underline underline-offset-4 hover:text-white">
                 Privacy Policy
@@ -75,7 +75,7 @@ export default async function TermsOfServicePage({
             <ul className="list-disc space-y-1.5 pl-5">
               <li><strong>7-Day Free Trial:</strong> New accounts created on our website receive a 7-day free trial with full access across Farmer, Veterinarian, and Agro-Vet dashboards. No payment card is collected at signup and there is no automatic charge when day 7 ends.</li>
               <li><strong>Tiered Workspace Pricing (KSh 100 – KSh 200/month):</strong> Your primary workspace (Farmer, Veterinarian, or Agro-Vet) is KSh 100/month. Each additional workspace added to the same account is +KSh 50/month (KSh 150/month for 2 dashboards; KSh 200/month for all 3 dashboards together).</li>
-              <li><strong>Web-Managed Billing &amp; Login-Only Companion Android App:</strong> Digital workspace memberships are selected, paid, and managed exclusively on the Olerai Ranchly website outside the Android app. The Android app published on Google Play operates strictly as a login-only consumption companion app with no in-app registration or digital purchases; existing members simply sign in to access their active workspace(s).</li>
+              <li><strong>Web-Managed Billing &amp; Login-Only Companion Android App:</strong> Digital workspace memberships are selected, paid, and managed exclusively on the OleraiRanchly website outside the Android app. The Android app published on Google Play operates strictly as a login-only consumption companion app with no in-app registration or digital purchases; existing members simply sign in to access their active workspace(s).</li>
             </ul>
           </section>
 
@@ -86,7 +86,7 @@ export default async function TermsOfServicePage({
               agro-vet products ordered for delivery or pickup) and <strong>real-world offline services</strong>
               (on-farm or clinic veterinary visits) occur directly between farmers, sellers, veterinarians, and
               agro-vets. These physical goods and offline services settle directly outside the app (for
-              example via Cash on Delivery, direct M-Pesa, or bank transfer as agreed by the parties). Olerai Ranchly
+              example via Cash on Delivery, direct M-Pesa, or bank transfer as agreed by the parties). OleraiRanchly
               is a technology platform and is not a party to buyer-seller or clinician-client contracts.
             </p>
           </section>
@@ -95,7 +95,7 @@ export default async function TermsOfServicePage({
             <h2 className="text-lg font-bold text-white">4. Veterinary, Agro-Vet &amp; Financial Disclaimers</h2>
             <ul className="list-disc space-y-1.5 pl-5">
               <li><strong>Veterinary &amp; Prescription Compliance:</strong> Veterinarians must hold valid Kenya Veterinary Board (KVB) credentials, and agro-vets must comply with Veterinary Medicines Directorate (VMD) and Pest Control Products Board (PCPB) regulations, including prescription verification for restricted veterinary drugs. Software records do not replace professional clinical judgment.</li>
-              <li><strong>Finance &amp; Livestock Cover Educational Preview:</strong> Calculators, indicative loan rates, and livestock insurance schedules shown in the Farmer dashboard are <strong>educational planning estimates only</strong>. Olerai Ranchly is <strong>not</strong> a bank, Digital Credit Provider (DCP), lender, or licensed insurance underwriter/broker.</li>
+              <li><strong>Finance &amp; Livestock Cover Educational Preview:</strong> Calculators, indicative loan rates, and livestock insurance schedules shown in the Farmer dashboard are <strong>educational planning estimates only</strong>. OleraiRanchly is <strong>not</strong> a bank, Digital Credit Provider (DCP), lender, or licensed insurance underwriter/broker.</li>
               <li><strong>Tax &amp; KRA eTIMS:</strong> Agro-Vet POS and accounting ledgers assist your internal bookkeeping; you remain solely responsible for statutory tax filings and KRA eTIMS compliance.</li>
             </ul>
           </section>
@@ -106,7 +106,7 @@ export default async function TermsOfServicePage({
               You are responsible for all content you publish in the Community Forum and Marketplace. We enforce a
               <strong> zero-tolerance policy</strong> against fraud, counterfeit or illegal veterinary drugs, harassment,
               hate speech, spam, or deceptive listings. Users may report any post, reply, or listing and block other
-              users directly in the app. Olerai Ranchly reviews reported content and may remove offending content or
+              users directly in the app. OleraiRanchly reviews reported content and may remove offending content or
               suspend accounts without prior notice.
             </p>
           </section>
@@ -134,7 +134,7 @@ export default async function TermsOfServicePage({
         </div>
 
         <footer className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[#1F3429] pt-6 text-xs text-[#718178]">
-          <span>© 2026 Olerai Ranchly</span>
+          <span>© 2026 OleraiRanchly</span>
           <div className="flex flex-wrap gap-4">
             <Link href="/privacy" className="hover:text-[#6EE7B7]">Privacy Policy</Link>
             <Link href="/account-deletion" className="hover:text-[#6EE7B7]">Delete Account</Link>

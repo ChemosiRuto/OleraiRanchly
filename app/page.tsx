@@ -9,7 +9,7 @@ import FinalCTA from '@/components/landing/FinalCTA';
 import Footer from '@/components/landing/Footer';
 
 export const metadata: Metadata = {
-  title: 'Olerai Ranchly — Connected Platform for Farmers, Veterinarians & Agro-Vets',
+  title: 'OleraiRanchly — Connected Platform for Farmers, Veterinarians & Agro-Vets',
   description:
     'Manage livestock herd records and milk yields, publish and book veterinary visits, and run an online agro-vet storefront with POS — three connected workspaces in one account.',
 };

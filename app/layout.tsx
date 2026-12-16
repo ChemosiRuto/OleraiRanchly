@@ -16,16 +16,16 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: getSiteUrl(),
-  title: 'Olerai Ranchly',
-  applicationName: 'Olerai Ranchly',
+  title: 'OleraiRanchly',
+  applicationName: 'OleraiRanchly',
   description:
     'Integrated livestock management, veterinary care bookings, and agro-vet marketplace.',
   manifest: '/manifest.webmanifest',
   openGraph: {
     type: 'website',
     locale: 'en_KE',
-    siteName: 'Olerai Ranchly',
-    title: 'Olerai Ranchly — Connected Platform for Farmers, Veterinarians & Agro-Vets',
+    siteName: 'OleraiRanchly',
+    title: 'OleraiRanchly — Connected Platform for Farmers, Veterinarians & Agro-Vets',
     description:
       'Manage livestock herd records and milk yields, publish and book veterinary visits, and run an online agro-vet storefront with POS — three connected workspaces in one account.',
     images: [
@@ -33,13 +33,13 @@ export const metadata: Metadata = {
         url: '/hero-ranch-desktop.jpg',
         width: 1376,
         height: 768,
-        alt: 'Olerai Ranchly — Build to Grow, Be Your Own Boss',
+        alt: 'OleraiRanchly — Build to Grow, Be Your Own Boss',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Olerai Ranchly — Build to Grow, Be Your Own Boss',
+    title: 'OleraiRanchly — Build to Grow, Be Your Own Boss',
     description:
       'Connected livestock management, veterinary bookings, and agro-vet storefront for Kenya.',
     images: ['/hero-ranch-desktop.jpg'],
@@ -53,7 +53,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: 'Olerai Ranchly',
+    title: 'OleraiRanchly',
     statusBarStyle: 'black-translucent',
   },
 };

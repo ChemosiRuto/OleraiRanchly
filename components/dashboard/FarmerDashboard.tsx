@@ -3458,7 +3458,7 @@ export default function FarmerDashboard({
             </div>
             <div className="px-4 py-4">
               <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-[#829189]">Subject</p>
-              <p className="mt-1 text-sm font-bold text-[#F0F5F2]">Your ranch at a glance — {reportRange} <span className="ml-1 inline-flex items-center gap-1 rounded bg-[#34D399]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#6EE7B7]"><Sparkles className="size-3" /> Olerai Ranchly</span></p>
+              <p className="mt-1 text-sm font-bold text-[#F0F5F2]">Your ranch at a glance — {reportRange} <span className="ml-1 inline-flex items-center gap-1 rounded bg-[#34D399]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#6EE7B7]"><Sparkles className="size-3" /> OleraiRanchly</span></p>
 
               <p className="mt-3 text-xs leading-relaxed text-[#9AA9A0]">
                 Hi there, here is your weekly summary. You produced <span className="font-bold text-[#E7EFEA]">{weekTotal.toLocaleString('en-KE')} L</span> of milk across {weekMilkCount} record{weekMilkCount === 1 ? '' : 's'}
@@ -3924,7 +3924,7 @@ export default function FarmerDashboard({
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold text-[#FDA4AF]">Account &amp; data deletion</p>
                   <p className="mt-0.5 text-[11px] leading-relaxed text-[#9AA9A0]">
-                    Permanently erase your Olerai Ranchly account, herd records, photos, and community posts.
+                    Permanently erase your OleraiRanchly account, herd records, photos, and community posts.
                   </p>
                 </div>
                 <Link
@@ -4202,7 +4202,7 @@ export default function FarmerDashboard({
           {activeSection === 'community' && renderCommunity()}
           {activeSection === 'profile' && renderProfile()}
           {activeSection === 'settings' && renderSettings()}
-          <footer className="mt-10 flex flex-col justify-between gap-2 border-t border-[#1F3429] pt-4 text-[10px] text-[#718178] sm:flex-row"><span>Olerai Ranchly · Farmer workspace</span><span>Live herd data · Synced to your account</span></footer>
+          <footer className="mt-10 flex flex-col justify-between gap-2 border-t border-[#1F3429] pt-4 text-[10px] text-[#718178] sm:flex-row"><span>OleraiRanchly · Farmer workspace</span><span>Live herd data · Synced to your account</span></footer>
           </main>
         </div>
       </div>
@@ -5104,7 +5104,7 @@ function ListingDetailsModal({ listing, canManage, onClose, onEdit, onDelete, on
       setReportSubmitted(true);
       setReportOpen(false);
       setReportDetails('');
-      onNotify?.('Report submitted for moderation review. Thank you for keeping Olerai Ranchly safe.');
+      onNotify?.('Report submitted for moderation review. Thank you for keeping OleraiRanchly safe.');
     } finally {
       setReportBusy(false);
     }

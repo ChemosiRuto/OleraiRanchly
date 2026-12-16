@@ -2,7 +2,7 @@
   "name": "olerai-ranchly-android",
   "version": "1.0.0",
   "private": true,
-  "description": "Olerai Ranchly native full-screen Android wrapper (Capacitor 8)",
+  "description": "OleraiRanchly native full-screen Android wrapper (Capacitor 8)",
   "scripts": {
     "cap:sync": "cap sync android",
     "cap:open": "cap open android"

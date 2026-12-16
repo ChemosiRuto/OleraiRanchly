@@ -2,7 +2,7 @@ import AgroChemistDashboard from '@/components/dashboard/AgroChemistDashboard';
 import { loadDashboardPageContext } from '@/lib/dashboardAccess';
 
 export const metadata = {
-  title: 'Agro-Vet dashboard | Olerai Ranchly',
+  title: 'Agro-Vet dashboard | OleraiRanchly',
   description: 'Showcase products, manage inquiries and reach nearby farmers.',
 };
 

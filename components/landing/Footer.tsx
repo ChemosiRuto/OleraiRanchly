@@ -44,7 +44,7 @@ export default function Footer() {
     <footer className="bg-[#04241B] text-emerald-50/80">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-6 lg:gap-12 lg:px-8">
         <div className="md:col-span-2">
-          <Link href="/" aria-label="Olerai Ranchly home" className="inline-flex items-center">
+          <Link href="/" aria-label="OleraiRanchly home" className="inline-flex items-center">
             <BrandLogo theme="dark" size={48} showTagline />
           </Link>
           <p className="mt-4 max-w-xs text-xs leading-relaxed text-emerald-100/70 sm:text-sm">
@@ -85,7 +85,7 @@ export default function Footer() {
 
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-emerald-100/55 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <span>&copy; 2026 Olerai Ranchly. Built in Kenya.</span>
+          <span>&copy; 2026 OleraiRanchly. Built in Kenya.</span>
           <span>Farmer · Veterinarian · Agro-Vet</span>
         </div>
       </div>

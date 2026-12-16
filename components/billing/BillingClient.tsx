@@ -385,7 +385,7 @@ export default function BillingClient({
                 We are finalizing our Sole Proprietor Safaricom M-Pesa Paybill &amp; KRA eTIMS
                 registration. Once live, paying <strong>KSh {plan.totalKsh}</strong> here for{' '}
                 <strong>{plan.label}</strong> unlocks those exact dashboards when you log into the
-                Olerai Ranchly Android app or web browser.
+                OleraiRanchly Android app or web browser.
               </p>
             </div>
 

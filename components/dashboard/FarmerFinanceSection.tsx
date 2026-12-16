@@ -148,7 +148,7 @@ const LOAN_PROVIDERS: LoanProvider[] = [
       'National ID / Passport & KRA PIN Certificate',
       'Proof of minimum 20% customer equity contribution',
       'Bank statements (6 months if new to KCB) & business registration documents where applicable',
-      'Livestock production / cashflow records (e.g. Olerai Ranchly herd register & logs)',
+      'Livestock production / cashflow records (e.g. OleraiRanchly herd register & logs)',
       'Collateral / security documentation per approved loan size',
     ],
     applicationChannelNote:
@@ -190,7 +190,7 @@ const LOAN_PROVIDERS: LoanProvider[] = [
     requiredDocs: [
       'National ID & KRA PIN Certificate',
       'Active KWFT account relationship & KYC verification',
-      'Proof of active dairy, poultry, or agribusiness income (e.g. milk delivery & Olerai Ranchly yield records)',
+      'Proof of active dairy, poultry, or agribusiness income (e.g. milk delivery & OleraiRanchly yield records)',
       'Group guarantee forms or asset/collateral documentation depending on loan tier',
     ],
     applicationChannelNote:
@@ -275,7 +275,7 @@ const LOAN_PROVIDERS: LoanProvider[] = [
     requiredDocs: [
       'Completed EP Capital loan application form, National ID & KRA PIN Certificate',
       'Proof of ongoing or well-planned livestock operation & supplier quotes for stock or construction',
-      'Bank / M-Pesa statements and Olerai Ranchly herd & milk records supporting repayment capacity',
+      'Bank / M-Pesa statements and OleraiRanchly herd & milk records supporting repayment capacity',
       'Credit evaluation and security documentation specified during EP Capital onboarding',
     ],
     applicationChannelNote:
@@ -810,9 +810,9 @@ export default function FarmerFinanceSection({
           <Info className="mt-0.5 size-4 shrink-0 text-[#FBBF24]" />
           <p className="leading-relaxed">
             <strong className="font-semibold text-[#F0F5F2]">
-              External links only — Olerai Ranchly does NOT provide loans or insurance:
+              External links only — OleraiRanchly does NOT provide loans or insurance:
             </strong>{' '}
-            Olerai Ranchly is not a bank, microfinance institution, Digital Credit Provider (DCP),
+            OleraiRanchly is not a bank, microfinance institution, Digital Credit Provider (DCP),
             insurance broker, or underwriter. We only organize your herd records and link you to the
             official websites of independent third-party providers. All quotes, applications,
             approvals, terms, and claims are handled exclusively by the provider you choose.
@@ -963,7 +963,7 @@ export default function FarmerFinanceSection({
                     </h2>
                   </div>
                   <p className="mt-1 text-xs text-[#829189]">
-                    Live diagnostic from your Olerai Ranchly records to help you prepare before
+                    Live diagnostic from your OleraiRanchly records to help you prepare before
                     applying directly with external lenders or livestock insurers.
                   </p>
                 </div>
@@ -1427,7 +1427,7 @@ export default function FarmerFinanceSection({
               </span>
             </div>
             <p className="text-[11px] text-[#829189]">
-              Olerai Ranchly does not issue or underwrite policies — quotes &amp; claims happen directly
+              OleraiRanchly does not issue or underwrite policies — quotes &amp; claims happen directly
               with Old Mutual or Britam.
             </p>
           </div>
@@ -2226,12 +2226,12 @@ export default function FarmerFinanceSection({
                     {
                       text: 'Herd Asset Register & Ear-Tag Schedule',
                       inApp: herdMetrics.totalAnimals > 0,
-                      tag: 'Olerai Ranchly',
+                      tag: 'OleraiRanchly',
                     },
                     {
                       text: 'Milk Yield & Farm Production History',
                       inApp: herdMetrics.milkLast30Litres > 0,
-                      tag: 'Olerai Ranchly',
+                      tag: 'OleraiRanchly',
                     },
                     {
                       text: 'National ID / Passport & KRA PIN Certificate',
@@ -2282,12 +2282,12 @@ export default function FarmerFinanceSection({
                     {
                       text: 'Animal Ear-Tag / Tattoo IDs & Herd Valuations',
                       inApp: herdMetrics.taggedCount > 0 && herdMetrics.valuedCount > 0,
-                      tag: 'Olerai Ranchly',
+                      tag: 'OleraiRanchly',
                     },
                     {
                       text: 'Vaccination & Treatment History Log',
                       inApp: herdMetrics.vetDocumentedCount > 0 || medicineRecords.length > 0,
-                      tag: 'Olerai Ranchly',
+                      tag: 'OleraiRanchly',
                     },
                     {
                       text: 'Registered Veterinarian Health & Valuation Report',

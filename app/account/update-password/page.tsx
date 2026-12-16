@@ -7,8 +7,8 @@ import { createClient } from '@/lib/supabase/server';
 import { getVerifiedClaims } from '@/lib/supabase/session';
 
 export const metadata = {
-  title: 'Update password | Olerai Ranchly',
-  description: 'Choose a new password for your Olerai Ranchly account.',
+  title: 'Update password | OleraiRanchly',
+  description: 'Choose a new password for your OleraiRanchly account.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +26,7 @@ export default async function UpdatePasswordPage() {
     <main className="flex min-h-dvh flex-col bg-[#F1F2EB] text-zinc-950">
       <header className="border-b border-zinc-200 bg-[#FCFBF7]">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
-          <Link href="/" aria-label="Olerai Ranchly home" className="flex min-w-0 shrink-0 items-center">
+          <Link href="/" aria-label="OleraiRanchly home" className="flex min-w-0 shrink-0 items-center">
             <BrandLogo theme="light" size={40} priority showTagline />
           </Link>
           <Link

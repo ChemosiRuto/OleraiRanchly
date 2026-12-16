@@ -801,7 +801,7 @@ export default function FarmerExpensesSection({
 
   const handleExportStatementCsv = () => {
     const rows: string[][] = [
-      ['OLERAI RANCHLY — FARM PRODUCTION PROFIT & EXPENSE STATEMENT'],
+      ['OleraiRanchly — FARM PRODUCTION PROFIT & EXPENSE STATEMENT'],
       ['Period', periodRange.label, 'Generated On', dateToday],
       [''],
       ['SUMMARY METRIC', 'VALUE'],

@@ -13,7 +13,7 @@ const HERO_SPECS = [
 export default function Hero() {
   return (
     <section
-      aria-label="Olerai Ranchly overview"
+      aria-label="OleraiRanchly overview"
       className="relative flex min-h-[calc(100svh-4rem)] w-full flex-col justify-between overflow-hidden bg-[#031710] text-white md:min-h-[640px] lg:h-[calc(100svh-4rem)] lg:min-h-[660px] lg:max-h-[835px]"
     >
       {/* Dynamic full-width motion-driven Rift Valley sunrise photography */}

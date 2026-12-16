@@ -18,7 +18,7 @@ const ECOSYSTEM_STEPS = [
     step: '03',
     label: 'SETTLE DIRECTLY',
     title: 'Transparent terms with zero funds held',
-    body: 'Livestock trades, physical agro-vet supplies, and on-farm veterinary visits settle directly between buyer and provider (M-Pesa or cash). Olerai Ranchly never holds client money.',
+    body: 'Livestock trades, physical agro-vet supplies, and on-farm veterinary visits settle directly between buyer and provider (M-Pesa or cash). OleraiRanchly never holds client money.',
   },
 ] as const;
 
@@ -41,7 +41,7 @@ export default function EcosystemFlow() {
         <div className="grid gap-6 border-b border-white/15 pb-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:items-end">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3C96A]">
-              How Olerai Ranchly connects
+              How OleraiRanchly connects
             </p>
             <h2
               id="ecosystem-heading"

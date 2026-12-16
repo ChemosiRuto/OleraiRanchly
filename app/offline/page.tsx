@@ -16,7 +16,7 @@ export default function OfflinePage() {
         </div>
         <h1 className="mt-3 text-2xl font-bold text-white">You&apos;re offline</h1>
         <p className="mt-3 text-sm leading-relaxed text-[#9AA9A0]">
-          Olerai Ranchly needs an internet connection to sync your livestock records, veterinary bookings, and agro-vet orders safely with your account.
+          OleraiRanchly needs an internet connection to sync your livestock records, veterinary bookings, and agro-vet orders safely with your account.
         </p>
 
         <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">

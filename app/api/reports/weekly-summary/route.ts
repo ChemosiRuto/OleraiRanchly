@@ -117,7 +117,7 @@ export async function POST() {
   const fromEmail =
     process.env.WEEKLY_REPORT_FROM_EMAIL?.trim() ||
     process.env.RESEND_FROM_EMAIL?.trim() ||
-    'Olerai Ranchly <onboarding@resend.dev>';
+    'OleraiRanchly <onboarding@resend.dev>';
 
   if (resendApiKey) {
     const subject = `Your ranch at a glance — ${periodStart} to ${periodEnd}`;
@@ -127,7 +127,7 @@ export async function POST() {
         : 'No previous week data';
     const html = `
       <div style="font-family:system-ui,-apple-system,sans-serif;background:#0B1511;color:#E7EFEA;padding:24px;border-radius:12px;max-width:560px;">
-        <p style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:#34D399;font-weight:700;margin:0 0 8px;">Olerai Ranchly · Weekly Farm Summary</p>
+        <p style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:#34D399;font-weight:700;margin:0 0 8px;">OleraiRanchly · Weekly Farm Summary</p>
         <h1 style="font-size:20px;margin:0 0 12px;color:#F0F5F2;">${escapeHtml(subject)}</h1>
         <p style="font-size:14px;line-height:1.6;color:#9AA9A0;margin:0 0 20px;">
           You logged <strong style="color:#6EE7B7;">${weekTotal.toLocaleString('en-KE')} L</strong> of milk across ${weekMilkCount} record${weekMilkCount === 1 ? '' : 's'} (${escapeHtml(changeLabel)}).

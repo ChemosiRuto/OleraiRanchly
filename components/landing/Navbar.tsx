@@ -21,12 +21,12 @@ export default function Navbar() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
         <Link
           href="/"
-          aria-label="Olerai Ranchly home"
+          aria-label="OleraiRanchly home"
           className="flex min-w-0 shrink-0 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#063D2D]"
         >
           <Image
             src="/brand/navbar-logo.png"
-            alt="Olerai Ranchly — Build to Grow, Be Your Own Boss"
+            alt="OleraiRanchly — Build to Grow, Be Your Own Boss"
             width={926}
             height={244}
             priority

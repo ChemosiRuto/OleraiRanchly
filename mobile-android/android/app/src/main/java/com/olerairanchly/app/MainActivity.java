@@ -179,13 +179,13 @@ public class MainActivity extends BridgeActivity {
         ImageView iconView = new ImageView(this);
         iconView.setImageResource(R.mipmap.ic_launcher_round);
         iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        iconView.setContentDescription("Olerai Ranchly");
+        iconView.setContentDescription("OleraiRanchly");
         LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(92), dp(92));
         iconParams.bottomMargin = dp(20);
         column.addView(iconView, iconParams);
 
         TextView eyebrow = new TextView(this);
-        eyebrow.setText("OLERAI RANCHLY");
+        eyebrow.setText("OleraiRanchly");
         eyebrow.setTextColor(BRAND_GOLD_SOFT);
         eyebrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
         eyebrow.setTypeface(Typeface.DEFAULT_BOLD);
@@ -212,7 +212,7 @@ public class MainActivity extends BridgeActivity {
         column.addView(overlayTitle, titleParams);
 
         overlaySubtitle = new TextView(this);
-        overlaySubtitle.setText("Connecting securely to Olerai Ranchly");
+        overlaySubtitle.setText("Connecting securely to OleraiRanchly");
         overlaySubtitle.setTextColor(BRAND_TEXT_MUTED);
         overlaySubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         overlaySubtitle.setGravity(Gravity.CENTER);
@@ -246,7 +246,7 @@ public class MainActivity extends BridgeActivity {
         overlayRetryButton.setVisibility(View.GONE);
         overlayRetryButton.setOnClickListener(v -> {
             autoRetryCount = 0;
-            showLoadingOverlay("Reconnecting…", "Checking your connection to Olerai Ranchly");
+            showLoadingOverlay("Reconnecting…", "Checking your connection to OleraiRanchly");
             performReload();
         });
         LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
@@ -435,7 +435,7 @@ public class MainActivity extends BridgeActivity {
                             long delayMs = autoRetryCount == 1 ? 900L : 1800L;
                             showLoadingOverlay(
                                 "Reconnecting…",
-                                "Establishing a secure connection to Olerai Ranchly"
+                                "Establishing a secure connection to OleraiRanchly"
                             );
                             mainHandler.removeCallbacks(autoRetryRunnable);
                             mainHandler.postDelayed(autoRetryRunnable, delayMs);
@@ -481,7 +481,7 @@ public class MainActivity extends BridgeActivity {
                 public void onAvailable(@NonNull Network network) {
                     if (isOfflineOverlayVisible) {
                         autoRetryCount = 0;
-                        showLoadingOverlay("Connection restored", "Opening your Olerai Ranchly workspace…");
+                        showLoadingOverlay("Connection restored", "Opening your OleraiRanchly workspace…");
                         mainHandler.removeCallbacks(autoRetryRunnable);
                         mainHandler.postDelayed(autoRetryRunnable, 350L);
                     }

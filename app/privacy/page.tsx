@@ -8,8 +8,8 @@ import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy | Olerai Ranchly',
-  description: 'How Olerai Ranchly collects, uses, protects, and deletes personal and farm data under the Kenya Data Protection Act (2019) and Google Play User Data Policy.',
+  title: 'Privacy Policy | OleraiRanchly',
+  description: 'How OleraiRanchly collects, uses, protects, and deletes personal and farm data under the Kenya Data Protection Act (2019) and Google Play User Data Policy.',
 };
 
 export default async function PrivacyPolicyPage({
@@ -35,7 +35,7 @@ export default async function PrivacyPolicyPage({
     <main className="min-h-dvh bg-[#0A1410] text-[#E7EFEA]">
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[#1F3429] pb-5">
-          <Link href={homeHref} aria-label="Olerai Ranchly home" className="inline-flex items-center">
+          <Link href={homeHref} aria-label="OleraiRanchly home" className="inline-flex items-center">
             <BrandLogo theme="dark" size={40} compact showTagline />
           </Link>
           <div className="flex flex-wrap items-center gap-3">
@@ -54,14 +54,14 @@ export default async function PrivacyPolicyPage({
         <header className="mb-8">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#34D399]">LEGAL / PRIVACY</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">Privacy Policy</h1>
-          <p className="mt-2 text-sm text-[#9AA9A0]">Effective date: December 2026 · Applies to Olerai Ranchly Web &amp; Android App</p>
+          <p className="mt-2 text-sm text-[#9AA9A0]">Effective date: December 2026 · Applies to OleraiRanchly Web &amp; Android App</p>
         </header>
 
         <div className="space-y-7 text-sm leading-relaxed text-[#C4D0C9]">
           <section className="space-y-2">
             <h2 className="text-lg font-bold text-white">1. Who We Are</h2>
             <p>
-              Olerai Ranchly provides digital livestock management, veterinary practice management, and agro-vet
+              OleraiRanchly provides digital livestock management, veterinary practice management, and agro-vet
               business operations tools for farmers, veterinarians, and agro-veterinary shops in Kenya. This Privacy
               Policy explains what personal data we collect, why we collect it, how we protect it, and your rights
               under the <strong>Kenya Data Protection Act, 2019</strong> and Google Play&apos;s User Data Policy.
@@ -93,7 +93,7 @@ export default async function PrivacyPolicyPage({
           <section className="space-y-2">
             <h2 className="text-lg font-bold text-white">4. Service Providers &amp; Cross-Border Storage</h2>
             <p>
-              Olerai Ranchly uses encrypted HTTPS/TLS in transit and relies on trusted infrastructure processors:
+              OleraiRanchly uses encrypted HTTPS/TLS in transit and relies on trusted infrastructure processors:
               <strong> Supabase</strong> (authentication, PostgreSQL database with Row-Level Security, and private
               file storage), <strong>Vercel</strong> (application hosting), <strong>Google Play</strong> (Android
               app distribution), <strong>Safaricom M-Pesa Paybill</strong> (for web-managed subscriptions paid
@@ -133,7 +133,7 @@ export default async function PrivacyPolicyPage({
           <section className="space-y-2">
             <h2 className="text-lg font-bold text-white">7. Children&apos;s Privacy</h2>
             <p>
-              Olerai Ranchly is designed for adult agricultural operators, licensed veterinary practitioners, and
+              OleraiRanchly is designed for adult agricultural operators, licensed veterinary practitioners, and
               agro-veterinary businesses (18+) and is not directed to children under 13.
             </p>
           </section>
@@ -150,7 +150,7 @@ export default async function PrivacyPolicyPage({
         </div>
 
         <footer className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[#1F3429] pt-6 text-xs text-[#718178]">
-          <span>© 2026 Olerai Ranchly</span>
+          <span>© 2026 OleraiRanchly</span>
           <div className="flex flex-wrap gap-4">
             <Link href="/terms" className="hover:text-[#6EE7B7]">Terms of Service</Link>
             <Link href="/account-deletion" className="hover:text-[#6EE7B7]">Delete Account</Link>

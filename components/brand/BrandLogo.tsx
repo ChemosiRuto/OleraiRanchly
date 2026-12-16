@@ -122,7 +122,7 @@ export default function BrandLogo({
     >
       <Image
         src={asset.lockupSrc}
-        alt="Olerai Ranchly — Build to Grow, Be Your Own Boss"
+        alt="OleraiRanchly — Build to Grow, Be Your Own Boss"
         width={LOCKUP_WIDTH}
         height={LOCKUP_HEIGHT}
         priority={priority}

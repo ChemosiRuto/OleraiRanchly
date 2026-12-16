@@ -2,7 +2,7 @@ import FarmerDashboard from '@/components/dashboard/FarmerDashboard';
 import { loadDashboardPageContext } from '@/lib/dashboardAccess';
 
 export const metadata = {
-  title: 'Farmer dashboard | Olerai Ranchly',
+  title: 'Farmer dashboard | OleraiRanchly',
   description: 'Manage your herd, farm tasks, marketplace, and services in one place.',
 };
 

@@ -1,6 +1,6 @@
 {
   "appId": "com.olerairanchly.app",
-  "appName": "Olerai Ranchly",
+  "appName": "OleraiRanchly",
   "webDir": "www",
   "server": {
     "url": "https://olerai-ranchly.vercel.app/portal?source=android-app",
