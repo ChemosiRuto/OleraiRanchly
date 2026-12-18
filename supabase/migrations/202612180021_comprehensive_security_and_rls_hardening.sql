@@ -31,6 +31,8 @@ alter default privileges in schema public revoke all on tables from public, anon
 alter default privileges in schema public revoke all on sequences from public, anon, authenticated;
 alter default privileges in schema public revoke all on functions from public, anon, authenticated;
 
+grant usage on schema public to authenticated;
+
 -- Grant strictly minimal DML privileges (never TRUNCATE/TRIGGER/REFERENCES) on active tables.
 -- Uses dynamic loop so re-running is resilient across optional migrations.
 do $$
@@ -52,7 +54,6 @@ declare
     'farmer_expenses',
     'farmer_other_incomes',
     'farmer_milk_pricing_settings',
-    'veterinarian_profiles',
     'patients',
     'consultations',
     'follow_ups',
@@ -63,14 +64,13 @@ declare
     'community_replies',
     'community_events',
     'community_event_rsvps',
-    'community_guides',
+    'community_learning_guides',
     'community_groups',
     'community_group_members',
     'community_post_upvotes',
     'community_reply_upvotes',
     'community_user_preferences',
-    'user_blocks',
-    'content_reports'
+    'user_blocks'
   ];
   v_tbl text;
 begin
@@ -80,16 +80,26 @@ begin
     end if;
   end loop;
 
+  -- Veterinarian directory profiles: select, insert, update only (no client delete)
+  if to_regclass('public.veterinarian_profiles') is not null then
+    grant select, insert, update on table public.veterinarian_profiles to authenticated;
+  end if;
+
+  -- Content reports: select own + submit only (never edit or delete submitted abuse reports)
+  if to_regclass('public.content_reports') is not null then
+    grant select, insert on table public.content_reports to authenticated;
+  end if;
+
   -- Column-restricted seller update on online orders (never overwrite order_data/farmer_id/order_id)
   if to_regclass('public.agro_chemist_online_orders') is not null then
     grant select on table public.agro_chemist_online_orders to authenticated;
     grant update (status, updated_at) on table public.agro_chemist_online_orders to authenticated;
   end if;
 
-  -- Profiles: select, insert, and column-limited update (never self-escalate role)
+  -- Profiles: select, insert, update (role & created_at are locked by tr_guard_profiles_integrity so
+  -- PostgREST .upsert() on id works cleanly without allowing client role escalation)
   if to_regclass('public.profiles') is not null then
-    grant select, insert on table public.profiles to authenticated;
-    grant update (first_name, last_name, full_name, updated_at) on table public.profiles to authenticated;
+    grant select, insert, update on table public.profiles to authenticated;
   end if;
 
   -- Entitlements: read-only for authenticated users (written exclusively via service_role RPCs)
@@ -605,7 +615,7 @@ begin
       if new.verification_status = 'Verified' then
         new.verification_status := 'Pending Review';
       end if;
-      new.verified_on := null;
+      new.verified_on := 'Not verified';
     elsif tg_op = 'UPDATE' then
       if new.verification_status = 'Verified' and old.verification_status <> 'Verified' then
         new.verification_status := old.verification_status;
@@ -616,6 +626,16 @@ begin
   return new;
 end;
 $$;
+
+do $$
+begin
+  if to_regclass('public.agro_chemist_profiles') is not null then
+    drop trigger if exists tr_guard_agro_verification_status on public.agro_chemist_profiles;
+    create trigger tr_guard_agro_verification_status
+      before insert or update on public.agro_chemist_profiles
+      for each row execute function public.guard_agro_verification_status();
+  end if;
+end $$;
 
 create or replace function public.guard_subscription_claim_insert()
 returns trigger
@@ -628,6 +648,7 @@ declare
   v_role_count integer;
 begin
   new.mpesa_receipt := upper(regexp_replace(trim(coalesce(new.mpesa_receipt, '')), '\s+', '', 'g'));
+  new.account_reference := upper(trim(coalesce(new.account_reference, '')));
   new.payer_phone := trim(coalesce(new.payer_phone, ''));
 
   select array_agg(distinct r order by r)
@@ -654,6 +675,16 @@ begin
   return new;
 end;
 $$;
+
+do $$
+begin
+  if to_regclass('public.subscription_payment_claims') is not null then
+    drop trigger if exists tr_guard_subscription_claim_insert on public.subscription_payment_claims;
+    create trigger tr_guard_subscription_claim_insert
+      before insert on public.subscription_payment_claims
+      for each row execute function public.guard_subscription_claim_insert();
+  end if;
+end $$;
 
 -- ----------------------------------------------------------------------------
 -- 4. PREVENT INFINITE FREE-TRIAL RESET VIA DELETE + RE-REGISTER (H3)
@@ -749,22 +780,23 @@ as $$
 declare
   v_is_verified_vet boolean := false;
 begin
-  if coalesce(auth.role(), '') <> 'service_role'
+  -- Allow nested counter sync triggers (pg_trigger_depth() > 1) such as sync_community_reply_upvotes()
+  if pg_trigger_depth() <= 1
+     and coalesce(auth.role(), '') <> 'service_role'
      and session_user not in ('postgres', 'supabase_admin') then
-    -- Compute verified-vet status strictly server-side from veterinarian_profiles
+    -- Compute verified-vet status strictly server-side from active veterinarian_profiles
     if to_regclass('public.veterinarian_profiles') is not null then
       select exists (
         select 1
         from public.veterinarian_profiles vp
         where vp.owner_id = auth.uid()
-          and coalesce(vp.is_listed, false) = true
-          and nullif(btrim(coalesce(vp.kvb_number, '')), '') is not null
+          and coalesce(vp.is_available, false) = true
       ) into v_is_verified_vet;
     end if;
 
     new.is_verified_vet := v_is_verified_vet;
     if not v_is_verified_vet and lower(coalesce(new.author_role, '')) like '%vet%' then
-      new.author_role := 'Farmer';
+      new.author_role := 'Farmer Member';
     end if;
 
     if tg_op = 'INSERT' then
@@ -804,7 +836,8 @@ begin
       end if;
     elsif tg_table_name = 'community_groups' then
       if tg_op = 'INSERT' then
-        new.members_count := 1;
+        -- Starts at 0; creator auto-join into community_group_members increments it to 1 via trigger
+        new.members_count := 0;
       else
         new.members_count := old.members_count;
       end if;
@@ -896,10 +929,15 @@ begin
       before insert or update on public.vet_appointment_bookings
       for each row execute function public.guard_vet_booking_integrity();
 
+    drop policy if exists "Bookings read" on public.vet_appointment_bookings;
+    drop policy if exists "Bookings insert" on public.vet_appointment_bookings;
+    drop policy if exists "Bookings update" on public.vet_appointment_bookings;
+    drop policy if exists "Bookings delete" on public.vet_appointment_bookings;
     drop policy if exists "Bookings participant read" on public.vet_appointment_bookings;
     drop policy if exists "Bookings farmer insert" on public.vet_appointment_bookings;
     drop policy if exists "Bookings participant update" on public.vet_appointment_bookings;
     drop policy if exists "Bookings participant delete" on public.vet_appointment_bookings;
+    drop policy if exists "Bookings vet delete" on public.vet_appointment_bookings;
 
     create policy "Bookings participant read"
       on public.vet_appointment_bookings for select to authenticated
@@ -951,6 +989,7 @@ end $$;
 do $$
 begin
   if to_regclass('public.milk_records') is not null then
+    drop policy if exists "Users can update their own milk records" on public.milk_records;
     drop policy if exists "Milk records update own" on public.milk_records;
     create policy "Milk records update own"
       on public.milk_records for update to authenticated
@@ -962,6 +1001,7 @@ begin
   end if;
 
   if to_regclass('public.medicine_records') is not null then
+    drop policy if exists "Users can update their own medicine records" on public.medicine_records;
     drop policy if exists "Medicine records update own" on public.medicine_records;
     create policy "Medicine records update own"
       on public.medicine_records for update to authenticated
@@ -1066,10 +1106,41 @@ $$;
 revoke all on function public.restore_deleted_account() from public, anon;
 grant execute on function public.restore_deleted_account() to authenticated;
 
+create or replace function public.guard_profiles_integrity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if coalesce(auth.role(), '') <> 'service_role'
+     and session_user not in ('postgres', 'supabase_admin') then
+    if tg_op = 'INSERT' then
+      new.role := 'farmer';
+    elsif tg_op = 'UPDATE' then
+      new.role := old.role;
+      new.created_at := old.created_at;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
 do $$
 begin
   -- Restrict profiles SELECT to own row so users cannot enumerate all member UUIDs/names
+  -- and guard profiles.role against client privilege escalation while keeping .upsert() working
   if to_regclass('public.profiles') is not null then
+    alter table public.profiles
+      add column if not exists first_name text,
+      add column if not exists last_name text;
+
+    drop trigger if exists tr_guard_profiles_integrity on public.profiles;
+    create trigger tr_guard_profiles_integrity
+      before insert or update on public.profiles
+      for each row execute function public.guard_profiles_integrity();
+
+    drop policy if exists "Profiles read access" on public.profiles;
     drop policy if exists "Profiles read all" on public.profiles;
     drop policy if exists "Profiles read self" on public.profiles;
     create policy "Profiles read self"
@@ -1081,25 +1152,34 @@ begin
   if to_regclass('public.patients') is not null then
     delete from public.patients where owner_id is null;
     alter table public.patients alter column owner_id set not null;
+    drop policy if exists "Patients authenticated insert" on public.patients;
     drop policy if exists "Patients owner insert" on public.patients;
     create policy "Patients owner insert"
       on public.patients for insert to authenticated
       with check ((select auth.uid()) = owner_id);
   end if;
 
-  -- Size guards on client-written blobs/JSONB (M6)
+  -- Ensure account_deletion_requests permits 'restored' status used by restore_deleted_account()
+  if to_regclass('public.account_deletion_requests') is not null then
+    alter table public.account_deletion_requests drop constraint if exists account_deletion_requests_status_check;
+    alter table public.account_deletion_requests
+      add constraint account_deletion_requests_status_check
+      check (status in ('requested', 'data_purged', 'completed', 'restored')) not valid;
+  end if;
+
+  -- Size guards on client-written blobs/JSONB (M6; NOT VALID skips legacy scan, enforces all new writes)
   if to_regclass('public.farmer_profiles') is not null then
     alter table public.farmer_profiles drop constraint if exists farmer_profiles_photo_size_check;
     alter table public.farmer_profiles
       add constraint farmer_profiles_photo_size_check
-      check (photo_data_url is null or char_length(photo_data_url) <= 2500000);
+      check (photo_data_url is null or char_length(photo_data_url) <= 2500000) not valid;
   end if;
 
   if to_regclass('public.marketplace_listings') is not null then
     alter table public.marketplace_listings drop constraint if exists marketplace_listings_attributes_size_check;
     alter table public.marketplace_listings
       add constraint marketplace_listings_attributes_size_check
-      check (attributes is null or pg_column_size(attributes) <= 2500000);
+      check (attributes is null or pg_column_size(attributes) <= 2500000) not valid;
   end if;
 end $$;
 
