@@ -227,6 +227,7 @@ export async function loadMyAgroChemistDashboardState(): Promise<Record<string, 
     .eq('owner_id', user.id)
     .maybeSingle();
 
+  if (isMissingTableError(error)) return null;
   if (error) throw new AgroChemistDataError(dataServiceMessage(error), error.code);
   if (!data) return null;
   if (!isRecord(data.state)) {

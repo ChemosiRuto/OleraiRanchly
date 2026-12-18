@@ -150,6 +150,7 @@ export async function loadMyAgroChemistOrders(): Promise<OnlineAgroOrder[]> {
     .select('seller_id, order_id, order_data, status')
     .eq('seller_id', user.id)
     .order('created_at', { ascending: false });
+  if (isMissingSchemaError(error)) return [];
   if (error) throw new AgroCommerceDataError(commerceServiceMessage(error));
   return (data as unknown as OnlineOrderRow[]).map(mapOnlineOrder);
 }
@@ -161,6 +162,7 @@ export async function loadMyFarmerAgroOrders(): Promise<OnlineAgroOrder[]> {
     .select('seller_id, order_id, order_data, status')
     .eq('farmer_id', user.id)
     .order('created_at', { ascending: false });
+  if (isMissingSchemaError(error)) return [];
   if (error) throw new AgroCommerceDataError(commerceServiceMessage(error));
   return (data as unknown as OnlineOrderRow[]).map(mapOnlineOrder);
 }

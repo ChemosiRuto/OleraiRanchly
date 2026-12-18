@@ -1,0 +1,10 @@
+// Capacitor Android build configuration
+// This file is applied from app/build.gradle and provides
+// Capacitor-specific Android compilation settings.
+
+android {
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

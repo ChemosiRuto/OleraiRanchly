@@ -4827,12 +4827,30 @@ export default function AgroChemistDashboard({
 
   const reloadFromStorage = useCallback(async () => {
     setDataError('');
-    const [savedState, account, orders, farmers] = await Promise.all([
+    const [
+      dashboardStateResult,
+      accountResult,
+      ordersResult,
+      farmersResult,
+    ] = await Promise.allSettled([
       loadMyAgroChemistDashboardState(),
       loadMyAgroChemistAccount(),
       loadMyAgroChemistOrders(),
       loadOnlineFarmersFromSupabase(),
     ]);
+
+    const savedState =
+      dashboardStateResult.status === 'fulfilled' ? dashboardStateResult.value : null;
+    const account =
+      accountResult.status === 'fulfilled' ? accountResult.value : {
+        profile: null,
+        settings: null,
+        metadataFullName: '',
+        tablesConfigured: false,
+      };
+    const orders = ordersResult.status === 'fulfilled' ? ordersResult.value : [];
+    const farmers = farmersResult.status === 'fulfilled' ? farmersResult.value : [];
+
     void hydrateSmartProductMemoryFromSupabase();
 
     let nextProducts: Product[] = [];
