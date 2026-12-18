@@ -3,12 +3,12 @@
   "appName": "OleraiRanchly",
   "webDir": "www",
   "server": {
-    "url": "https://olerai-ranchly.vercel.app/portal?source=android-app",
+    "url": "https://olerai-ranchly.vercel.app",
+    "appStartPath": "/portal?source=android-app",
     "cleartext": false,
     "androidScheme": "https",
     "allowNavigation": [
-      "olerai-ranchly.vercel.app",
-      "*.olerai-ranchly.vercel.app"
+      "olerai-ranchly.vercel.app"
     ]
   },
   "android": {

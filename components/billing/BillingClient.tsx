@@ -164,25 +164,28 @@ export default function BillingClient({
     setErrorMessage('');
     setSuccessMessage('');
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch('/api/billing/paybill-claim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           selectedRoles,
           mpesaReceipt,
           payerPhone,
         }),
       });
-      const payload = (await response.json()) as {
+      const payload = (await response.json().catch(() => null)) as {
         ok?: boolean;
         claim?: PaymentClaimRecord;
         error?: string;
-      };
+      } | null;
 
-      if (!response.ok || !payload.claim) {
+      if (!response.ok || !payload?.claim) {
         setErrorMessage(
-          payload.error || 'Could not submit your M-Pesa receipt. Please verify and try again.',
+          payload?.error || 'Could not submit your M-Pesa receipt. Please verify and try again.',
         );
         return;
       }
@@ -196,6 +199,7 @@ export default function BillingClient({
     } catch {
       setErrorMessage('Network error while recording your receipt. Please try again.');
     } finally {
+      window.clearTimeout(timeoutId);
       setSubmitting(false);
     }
   };

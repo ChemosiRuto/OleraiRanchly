@@ -7,8 +7,10 @@ import { AlertTriangle, CheckCircle2, Trash2 } from 'lucide-react';
 
 export default function AccountDeletionClient({
   signedInEmail,
+  isAndroidApp = false,
 }: {
   signedInEmail: string | null;
+  isAndroidApp?: boolean;
 }) {
   const router = useRouter();
   const [confirmEmail, setConfirmEmail] = useState('');
@@ -34,27 +36,37 @@ export default function AccountDeletionClient({
     setBusy(true);
     setError('');
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch('/api/account/delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           confirmEmail: confirmEmail.trim(),
           reason: reason.trim(),
         }),
       });
-      const payload = (await response.json()) as { ok?: boolean; message?: string; error?: string };
-      if (!response.ok || !payload.ok) {
-        setError(payload.error || 'Could not complete deletion. Please try again.');
+      const payload = (await response.json().catch(() => null)) as
+        | { ok?: boolean; message?: string; error?: string }
+        | null;
+      if (!response.ok || !payload?.ok) {
+        setError(payload?.error || 'Could not complete deletion. Please try again.');
         setBusy(false);
         return;
       }
 
-      // Clear local browser/device workspace caches
+      // Clear local browser/device workspace caches and flush native cookies
       try {
         window.localStorage.clear();
       } catch {
         // Ignore storage restrictions
+      }
+      try {
+        (window as Window & { OleraiNative?: { flushCookies?: () => void } }).OleraiNative?.flushCookies?.();
+      } catch {
+        // Ignore native bridge unavailability
       }
 
       setDoneMessage(
@@ -64,6 +76,7 @@ export default function AccountDeletionClient({
     } catch {
       setError('Network error while deleting your account. Please try again.');
     } finally {
+      window.clearTimeout(timeoutId);
       setBusy(false);
     }
   };
@@ -77,10 +90,10 @@ export default function AccountDeletionClient({
             <h2 className="font-bold text-white">Account deletion processed</h2>
             <p className="mt-1 text-xs leading-relaxed text-[#C4D0C9]">{doneMessage}</p>
             <Link
-              href="/"
+              href={isAndroidApp ? '/login?source=android-app' : '/'}
               className="mt-4 inline-flex min-h-10 items-center rounded-md bg-[#34D399] px-4 text-xs font-bold text-[#052E16] hover:bg-[#6EE7B7]"
             >
-              Return to home page
+              {isAndroidApp ? 'Return to sign in' : 'Return to home page'}
             </Link>
           </div>
         </div>
@@ -171,8 +184,9 @@ export default function AccountDeletionClient({
           className="mt-0.5 size-4 shrink-0 accent-[#FB7185]"
         />
         <span>
-          I understand that deleting my account is permanent and cannot be undone. Active Google Play subscriptions,
-          if any, must also be cancelled in Google Play → Subscriptions.
+          {isAndroidApp
+            ? 'I understand that deleting my account is permanent and cannot be undone.'
+            : 'I understand that deleting my account is permanent and cannot be undone. Any active web-managed membership should also be cancelled separately.'}
         </span>
       </label>
 

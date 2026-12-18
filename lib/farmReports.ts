@@ -99,20 +99,30 @@ export async function sendOrSaveWeeklyReport(): Promise<{
   deliveryStatus: 'saved' | 'sent' | 'failed';
   message: string;
 }> {
-  const response = await fetch('/api/reports/weekly-summary', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-  });
+  const controller = new AbortController();
+  const timeoutId = typeof window !== 'undefined' ? window.setTimeout(() => controller.abort(), 15000) : null;
+  let response: Response;
+  try {
+    response = await fetch('/api/reports/weekly-summary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+    });
+  } catch {
+    throw new WeeklyReportError('Request timed out or network failed while generating your weekly report.');
+  } finally {
+    if (timeoutId !== null) window.clearTimeout(timeoutId);
+  }
 
-  const payload = (await response.json()) as {
+  const payload = (await response.json().catch(() => null)) as {
     report?: WeeklyReportRow;
     deliveryStatus?: 'saved' | 'sent' | 'failed';
     message?: string;
     error?: string;
-  };
+  } | null;
 
-  if (!response.ok || !payload.report) {
-    throw new WeeklyReportError(payload.error || 'Could not save or send weekly report.');
+  if (!response.ok || !payload?.report) {
+    throw new WeeklyReportError(payload?.error || 'Could not save or send weekly report.');
   }
 
   return {

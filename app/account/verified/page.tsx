@@ -383,10 +383,9 @@ export default async function AccountVerifiedPage({
           <div className="mt-8 rounded-md border-l-2 border-[#E49B0F] bg-[#FCFBF7] p-4 text-xs leading-relaxed text-zinc-600 sm:p-5">
             {isAndroidApp ? (
               <p>
-                <strong className="text-zinc-950">Your 7-day free trial is active:</strong> Enjoy
-                full access to Farmer, Veterinarian, and Agro-Vet workspaces. Digital memberships
-                are not purchased inside this Android app and can be managed on our website in your
-                browser whenever you choose.
+                <strong className="text-zinc-950">Your workspaces are ready:</strong> Enjoy full
+                access to your enabled Farmer, Veterinarian, and Agro-Vet workspaces. Digital
+                memberships are not purchased inside this Android app.
               </p>
             ) : (
               <p>

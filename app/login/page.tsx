@@ -6,6 +6,7 @@ import LoginCard from '@/components/auth/LoginCard';
 import BrandLogo from '@/components/brand/BrandLogo';
 import MotionRanchBackdrop from '@/components/visuals/MotionRanchBackdrop';
 import { ANDROID_APP_COOKIE, isAndroidAppRequest } from '@/lib/appMode';
+import { sanitizeInternalRedirectPath } from '@/lib/security';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 import { getVerifiedClaims } from '@/lib/supabase/session';
@@ -48,8 +49,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   const loginError = Array.isArray(authError) ? authError[0] : authError;
   const rawNext = Array.isArray(next) ? next[0] : next;
-  const safeNext =
-    rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : undefined;
+  const safeNext = rawNext ? sanitizeInternalRedirectPath(rawNext, '') || undefined : undefined;
 
   if (!loginError && getSupabasePublicConfig()) {
     const supabase = await createClient();
@@ -89,7 +89,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="mx-auto flex max-w-md flex-col gap-2.5">
           <p className="flex items-center gap-2 text-[10px] font-bold tracking-[0.18em] text-[#F3C96A]">
             <span className="h-px w-6 bg-[#E49B0F]" />
-            RANCHLY / SECURE ACCESS
+            OLERAIRANCHLY / SECURE ACCESS
           </p>
           <div className="flex flex-wrap gap-1.5">
             {roles.map((role) => (
@@ -110,7 +110,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <MotionRanchBackdrop showPhoto showGrid intensity="rich" />
           <div className="relative z-10">
             <p className="mb-5 flex items-center gap-3 text-[10px] font-bold tracking-[0.2em] text-[#F3C96A]">
-              <span className="h-px w-8 bg-[#E49B0F]" /> RANCHLY / SECURE ACCESS
+              <span className="h-px w-8 bg-[#E49B0F]" /> OLERAIRANCHLY / SECURE ACCESS
             </p>
             <h2 className="max-w-xl text-5xl font-bold leading-[1.08] xl:text-6xl">
               Back to work that{' '}

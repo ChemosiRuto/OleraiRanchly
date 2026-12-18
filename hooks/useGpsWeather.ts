@@ -99,6 +99,7 @@ export function useGpsWeather(): UseGpsWeatherState {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    const timeoutId = window.setTimeout(() => controller.abort(), 10000);
 
     try {
       const result = await fetchWeatherByQuery('fallback=ip', controller.signal);
@@ -131,6 +132,7 @@ export function useGpsWeather(): UseGpsWeatherState {
         setErrorMessage('Could not reach the weather service. Check your connection and tap to retry.');
       }
     } finally {
+      window.clearTimeout(timeoutId);
       if (mountedRef.current) setIsRefreshing(false);
     }
   }, []);
@@ -140,10 +142,12 @@ export function useGpsWeather(): UseGpsWeatherState {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
+      const timeoutId = window.setTimeout(() => controller.abort(), 10000);
 
+      // Round to ~1.1 km approximate precision before transmitting for local weather lookup
       const params = new URLSearchParams({
-        lat: latitude.toFixed(5),
-        lon: longitude.toFixed(5),
+        lat: latitude.toFixed(2),
+        lon: longitude.toFixed(2),
       });
       if (typeof accuracy === 'number' && Number.isFinite(accuracy) && accuracy > 0) {
         params.set('accuracy', String(Math.round(accuracy)));
@@ -171,6 +175,7 @@ export function useGpsWeather(): UseGpsWeatherState {
           setErrorMessage('Could not load weather for your GPS position. Tap to retry.');
         }
       } finally {
+        window.clearTimeout(timeoutId);
         if (mountedRef.current) setIsRefreshing(false);
       }
     },
@@ -178,7 +183,7 @@ export function useGpsWeather(): UseGpsWeatherState {
   );
 
   const requestGpsLocation = useCallback(
-    (highAccuracy: boolean) => {
+    () => {
       if (typeof window === 'undefined') return;
 
       setIsRefreshing(true);
@@ -192,6 +197,7 @@ export function useGpsWeather(): UseGpsWeatherState {
         return;
       }
 
+      // Request approximate/coarse location only when user explicitly initiates weather refresh
       navigator.geolocation.getCurrentPosition(
         (position) => {
           if (!mountedRef.current) return;
@@ -204,27 +210,12 @@ export function useGpsWeather(): UseGpsWeatherState {
         (geoError) => {
           if (!mountedRef.current) return;
           const isDenied = geoError.code === geoError.PERMISSION_DENIED;
-          if (highAccuracy && !isDenied) {
-            // Fall back to faster network/cell location if high-accuracy GPS timed out indoors
-            navigator.geolocation.getCurrentPosition(
-              (pos) => {
-                if (!mountedRef.current) return;
-                void fetchForCoordinates(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
-              },
-              () => {
-                if (!mountedRef.current) return;
-                void loadByIpFallback(false);
-              },
-              { enableHighAccuracy: false, timeout: 7000, maximumAge: 300000 },
-            );
-            return;
-          }
           void loadByIpFallback(isDenied);
         },
         {
-          enableHighAccuracy: highAccuracy,
-          timeout: highAccuracy ? 12000 : 8000,
-          maximumAge: highAccuracy ? 0 : 300000,
+          enableHighAccuracy: false,
+          timeout: 8000,
+          maximumAge: 300000,
         },
       );
     },
@@ -242,7 +233,8 @@ export function useGpsWeather(): UseGpsWeatherState {
         setStatus('ready');
       }
       if (!isCacheFresh()) {
-        requestGpsLocation(false);
+        // Use non-intrusive IP area weather on initial mount; request device location only on explicit user tap.
+        void loadByIpFallback(false);
       }
     }, 0);
 
@@ -251,10 +243,10 @@ export function useGpsWeather(): UseGpsWeatherState {
       window.clearTimeout(timer);
       abortRef.current?.abort();
     };
-  }, [requestGpsLocation]);
+  }, [loadByIpFallback]);
 
   const refreshGps = useCallback(() => {
-    requestGpsLocation(true);
+    requestGpsLocation();
   }, [requestGpsLocation]);
 
   return {

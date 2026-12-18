@@ -4,6 +4,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ObjectAnimator;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -13,6 +14,8 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -27,6 +30,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -46,11 +50,13 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
+import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
 
-    private static final String APP_HOST = "https://olerai-ranchly.vercel.app";
-    private static final String APP_ENTRY_URL = APP_HOST + "/portal?source=android-app";
+    private static final String ALLOWED_HOST = "olerai-ranchly.vercel.app";
+    private static final String APP_ORIGIN = "https://" + ALLOWED_HOST;
+    private static final String APP_ENTRY_URL = APP_ORIGIN + "/portal?source=android-app";
 
     private static final int BRAND_EMERALD = Color.parseColor("#063D2D");
     private static final int BRAND_GOLD = Color.parseColor("#E49B0F");
@@ -59,7 +65,10 @@ public class MainActivity extends BridgeActivity {
     private static final int BRAND_BUTTON_TEXT = Color.parseColor("#071913");
 
     private static final int MAX_AUTO_RETRIES = 2;
+    private static final int MAX_RENDER_RECREATES = 2;
     private static final long MAX_OVERLAY_SAFETY_MS = 8000L;
+
+    private static int renderRecreateCount = 0;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile boolean hasMainFrameError = false;
@@ -72,6 +81,8 @@ public class MainActivity extends BridgeActivity {
     private TextView overlaySubtitle;
     private ProgressBar overlayProgress;
     private Button overlayRetryButton;
+    private ObjectAnimator overlayFadeAnimator;
+    private boolean fadeCancelled = false;
 
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback networkCallback;
@@ -83,10 +94,47 @@ public class MainActivity extends BridgeActivity {
         }
     };
 
-    private static final class OleraiNativeBridge {
+    private final class OleraiNativeBridge {
         @JavascriptInterface
         public void flushCookies() {
+            mainHandler.post(() -> {
+                if (bridge != null && bridge.getWebView() != null) {
+                    String currentUrl = bridge.getWebView().getUrl();
+                    if (isAllowedAppUrl(currentUrl)) {
+                        safeFlushCookies();
+                    }
+                }
+            });
+        }
+    }
+
+    private static boolean isAllowedAppUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.isEmpty()) {
+            return false;
+        }
+        try {
+            Uri uri = Uri.parse(rawUrl);
+            if (!"https".equalsIgnoreCase(uri.getScheme())) {
+                return false;
+            }
+            if (!ALLOWED_HOST.equalsIgnoreCase(uri.getHost())) {
+                return false;
+            }
+            if (uri.getUserInfo() != null) {
+                return false;
+            }
+            int port = uri.getPort();
+            return port == -1 || port == 443;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static void safeFlushCookies() {
+        try {
             CookieManager.getInstance().flush();
+        } catch (Throwable ignored) {
+            // Guard against transient Android System WebView updates
         }
     }
 
@@ -105,19 +153,20 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         super.onPause();
-        CookieManager.getInstance().flush();
+        safeFlushCookies();
     }
 
     @Override
     public void onStop() {
         super.onStop();
-        CookieManager.getInstance().flush();
+        safeFlushCookies();
     }
 
     @Override
     public void onDestroy() {
         mainHandler.removeCallbacks(autoRetryRunnable);
         mainHandler.removeCallbacks(overlaySafetyRunnable);
+        cancelOverlayFade();
         unregisterNetworkReconnectMonitor();
         super.onDestroy();
     }
@@ -130,6 +179,17 @@ public class MainActivity extends BridgeActivity {
                 getResources().getDisplayMetrics()
             )
         );
+    }
+
+    private void cancelOverlayFade() {
+        fadeCancelled = true;
+        if (overlayFadeAnimator != null) {
+            overlayFadeAnimator.cancel();
+            overlayFadeAnimator = null;
+        }
+        if (overlayContainer != null) {
+            overlayContainer.animate().cancel();
+        }
     }
 
     private void configureSystemBarsAndInsets() {
@@ -277,7 +337,7 @@ public class MainActivity extends BridgeActivity {
         mainHandler.post(() -> {
             isOfflineOverlayVisible = false;
             if (overlayContainer == null) return;
-            overlayContainer.animate().cancel();
+            cancelOverlayFade();
             overlayContainer.setAlpha(1f);
             overlayContainer.setVisibility(View.VISIBLE);
             overlayTitle.setText(title);
@@ -287,23 +347,28 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    private void showOfflineOverlay() {
+    private void showErrorOverlay(String title, String subtitle) {
         mainHandler.post(() -> {
             isOfflineOverlayVisible = true;
             if (bridge != null && bridge.getWebView() != null) {
                 bridge.getWebView().setVisibility(View.INVISIBLE);
             }
             if (overlayContainer == null) return;
-            overlayContainer.animate().cancel();
+            cancelOverlayFade();
             overlayContainer.setAlpha(1f);
             overlayContainer.setVisibility(View.VISIBLE);
-            overlayTitle.setText("No internet connection");
-            overlaySubtitle.setText(
-                "Check your mobile data or Wi-Fi connection, then tap Try Again. The app will also reconnect automatically once signal returns."
-            );
+            overlayTitle.setText(title);
+            overlaySubtitle.setText(subtitle);
             overlayProgress.setVisibility(View.GONE);
             overlayRetryButton.setVisibility(View.VISIBLE);
         });
+    }
+
+    private void showOfflineOverlay() {
+        showErrorOverlay(
+            "No internet connection",
+            "Check your mobile data or Wi-Fi connection, then tap Try Again. The app will also reconnect automatically once signal returns."
+        );
     }
 
     private void revealWebViewSmoothly() {
@@ -316,17 +381,27 @@ public class MainActivity extends BridgeActivity {
             if (overlayContainer == null || overlayContainer.getVisibility() != View.VISIBLE) {
                 return;
             }
-            ObjectAnimator fadeOut = ObjectAnimator.ofFloat(overlayContainer, View.ALPHA, 1f, 0f);
-            fadeOut.setDuration(220L);
-            fadeOut.setInterpolator(new AccelerateDecelerateInterpolator());
-            fadeOut.addListener(new AnimatorListenerAdapter() {
+            cancelOverlayFade();
+            fadeCancelled = false;
+            overlayFadeAnimator = ObjectAnimator.ofFloat(overlayContainer, View.ALPHA, 1f, 0f);
+            overlayFadeAnimator.setDuration(220L);
+            overlayFadeAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
+            overlayFadeAnimator.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationCancel(Animator animation) {
+                    fadeCancelled = true;
+                }
+
                 @Override
                 public void onAnimationEnd(Animator animation) {
-                    overlayContainer.setVisibility(View.GONE);
-                    overlayContainer.setAlpha(1f);
+                    overlayFadeAnimator = null;
+                    if (!fadeCancelled && !isOfflineOverlayVisible && overlayContainer != null) {
+                        overlayContainer.setVisibility(View.GONE);
+                        overlayContainer.setAlpha(1f);
+                    }
                 }
             });
-            fadeOut.start();
+            overlayFadeAnimator.start();
         });
     }
 
@@ -334,10 +409,7 @@ public class MainActivity extends BridgeActivity {
         mainHandler.post(() -> {
             if (bridge == null || bridge.getWebView() == null) return;
             hasMainFrameError = false;
-            String target =
-                lastTargetUrl != null && lastTargetUrl.startsWith(APP_HOST)
-                    ? lastTargetUrl
-                    : APP_ENTRY_URL;
+            String target = isAllowedAppUrl(lastTargetUrl) ? lastTargetUrl : APP_ENTRY_URL;
             bridge.getWebView().loadUrl(target);
             mainHandler.removeCallbacks(overlaySafetyRunnable);
             mainHandler.postDelayed(overlaySafetyRunnable, MAX_OVERLAY_SAFETY_MS);
@@ -361,10 +433,36 @@ public class MainActivity extends BridgeActivity {
         return errorCode == WebViewClient.ERROR_HOST_LOOKUP
             || errorCode == WebViewClient.ERROR_CONNECT
             || errorCode == WebViewClient.ERROR_IO
-            || errorCode == WebViewClient.ERROR_TIMEOUT
-            || errorCode == WebViewClient.ERROR_FAILED_SSL_HANDSHAKE;
+            || errorCode == WebViewClient.ERROR_TIMEOUT;
     }
 
+    private void openExternalSafely(@NonNull Uri uri) {
+        String scheme = uri.getScheme();
+        if (scheme == null) {
+            return;
+        }
+        String normalizedScheme = scheme.toLowerCase(Locale.ROOT);
+        if (
+            !"https".equals(normalizedScheme) &&
+            !"tel".equals(normalizedScheme) &&
+            !"mailto".equals(normalizedScheme) &&
+            !"sms".equals(normalizedScheme)
+        ) {
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            if ("https".equals(normalizedScheme)) {
+                intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception ignored) {
+            // No handler installed on device
+        }
+    }
+
+    @SuppressWarnings("deprecation")
     private void configureWebViewBehavior() {
         if (bridge == null || bridge.getWebView() == null) {
             return;
@@ -375,19 +473,45 @@ public class MainActivity extends BridgeActivity {
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         WebSettings settings = webView.getSettings();
-        settings.setDatabaseEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            settings.setSafeBrowsingEnabled(true);
+        }
 
-        CookieManager.getInstance().setAcceptCookie(true);
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
+        try {
+            CookieManager.getInstance().setAcceptCookie(true);
+            CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
+        } catch (Throwable ignored) {
+            // Guard against transient WebView provider updates
+        }
 
         webView.addJavascriptInterface(new OleraiNativeBridge(), "OleraiNative");
 
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request == null || request.getUrl() == null) {
+                    return true;
+                }
+                Uri uri = request.getUrl();
+                String url = uri.toString();
+                if (isAllowedAppUrl(url)) {
+                    return false;
+                }
+                openExternalSafely(uri);
+                return true;
+            }
+
+            @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
-                if (url != null && url.startsWith(APP_HOST)) {
+                if (isAllowedAppUrl(url)) {
                     lastTargetUrl = url;
                     hasMainFrameError = false;
                 }
@@ -396,8 +520,9 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void onPageCommitVisible(WebView view, String url) {
                 super.onPageCommitVisible(view, url);
-                if (!hasMainFrameError && url != null && url.startsWith(APP_HOST)) {
+                if (!hasMainFrameError && isAllowedAppUrl(url)) {
                     autoRetryCount = 0;
+                    renderRecreateCount = 0;
                     mainHandler.removeCallbacks(autoRetryRunnable);
                     revealWebViewSmoothly();
                 }
@@ -406,12 +531,39 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                CookieManager.getInstance().flush();
-                if (!hasMainFrameError && url != null && url.startsWith(APP_HOST)) {
+                safeFlushCookies();
+                if (!hasMainFrameError && isAllowedAppUrl(url)) {
                     autoRetryCount = 0;
+                    renderRecreateCount = 0;
                     mainHandler.removeCallbacks(autoRetryRunnable);
                     revealWebViewSmoothly();
                 }
+            }
+
+            @Override
+            public void onReceivedHttpError(
+                WebView view,
+                WebResourceRequest request,
+                WebResourceResponse errorResponse
+            ) {
+                if (
+                    request != null &&
+                    request.isForMainFrame() &&
+                    errorResponse != null &&
+                    errorResponse.getStatusCode() >= 500
+                ) {
+                    String failingUrl = request.getUrl() != null ? request.getUrl().toString() : "";
+                    if (isAllowedAppUrl(failingUrl)) {
+                        hasMainFrameError = true;
+                        lastTargetUrl = failingUrl;
+                        showErrorOverlay(
+                            "Service temporarily unavailable",
+                            "OleraiRanchly is finishing an update or experienced a brief server hiccup. Tap Try Again in a moment."
+                        );
+                        return;
+                    }
+                }
+                super.onReceivedHttpError(view, request, errorResponse);
             }
 
             @Override
@@ -423,9 +575,20 @@ public class MainActivity extends BridgeActivity {
                 if (request != null && request.isForMainFrame() && error != null) {
                     int errorCode = error.getErrorCode();
                     String failingUrl = request.getUrl() != null ? request.getUrl().toString() : "";
+                    if (errorCode == WebViewClient.ERROR_FAILED_SSL_HANDSHAKE) {
+                        hasMainFrameError = true;
+                        if (isAllowedAppUrl(failingUrl)) {
+                            lastTargetUrl = failingUrl;
+                        }
+                        showErrorOverlay(
+                            "Secure connection failed",
+                            "Could not establish a verified HTTPS connection to OleraiRanchly. Check your device date, time, and network, then tap Try Again."
+                        );
+                        return;
+                    }
                     if (isConnectivityError(errorCode) || !isNetworkAvailable()) {
                         hasMainFrameError = true;
-                        if (failingUrl.startsWith(APP_HOST)) {
+                        if (isAllowedAppUrl(failingUrl)) {
                             lastTargetUrl = failingUrl;
                         }
                         mainHandler.post(() -> view.setVisibility(View.INVISIBLE));
@@ -450,7 +613,30 @@ public class MainActivity extends BridgeActivity {
 
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                mainHandler.post(MainActivity.this::recreate);
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    try {
+                        ViewGroup parent = (ViewGroup) view.getParent();
+                        if (parent != null) {
+                            parent.removeView(view);
+                        }
+                        view.destroy();
+                    } catch (Throwable ignored) {
+                        // Continue recovery
+                    }
+                    if (renderRecreateCount < MAX_RENDER_RECREATES) {
+                        renderRecreateCount++;
+                        recreate();
+                    } else {
+                        hasMainFrameError = true;
+                        showErrorOverlay(
+                            "Display recovery needed",
+                            "The screen renderer stopped unexpectedly. Tap Try Again or reopen OleraiRanchly."
+                        );
+                    }
+                });
                 return true;
             }
         });
@@ -461,7 +647,7 @@ public class MainActivity extends BridgeActivity {
             showOfflineOverlay();
         } else {
             String currentUrl = webView.getUrl();
-            if (currentUrl != null && currentUrl.startsWith(APP_HOST) && webView.getProgress() == 100) {
+            if (isAllowedAppUrl(currentUrl) && webView.getProgress() == 100) {
                 revealWebViewSmoothly();
             }
         }
@@ -479,12 +665,17 @@ public class MainActivity extends BridgeActivity {
             networkCallback = new ConnectivityManager.NetworkCallback() {
                 @Override
                 public void onAvailable(@NonNull Network network) {
-                    if (isOfflineOverlayVisible) {
-                        autoRetryCount = 0;
-                        showLoadingOverlay("Connection restored", "Opening your OleraiRanchly workspace…");
-                        mainHandler.removeCallbacks(autoRetryRunnable);
-                        mainHandler.postDelayed(autoRetryRunnable, 350L);
-                    }
+                    mainHandler.post(() -> {
+                        if (isOfflineOverlayVisible) {
+                            autoRetryCount = 0;
+                            showLoadingOverlay(
+                                "Connection restored",
+                                "Opening your OleraiRanchly workspace…"
+                            );
+                            mainHandler.removeCallbacks(autoRetryRunnable);
+                            mainHandler.postDelayed(autoRetryRunnable, 350L);
+                        }
+                    });
                 }
             };
             connectivityManager.registerNetworkCallback(request, networkCallback);

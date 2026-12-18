@@ -281,14 +281,22 @@ export default function VetSettingsSection({
   const handleExportWorkspaceBackup = () => {
     if (typeof window === 'undefined') return;
     const normalized = email.trim().toLowerCase() || 'default';
+    const safeReadJson = <T,>(key: string, fallback: T): T => {
+      try {
+        const raw = window.localStorage.getItem(key);
+        return raw ? (JSON.parse(raw) as T) : fallback;
+      } catch {
+        return fallback;
+      }
+    };
     const payload = {
       exportedAt: new Date().toISOString(),
       account: email,
       settings,
-      patients: JSON.parse(window.localStorage.getItem(`olerai_vet_patients_v4:${normalized}`) || '[]'),
-      consults: JSON.parse(window.localStorage.getItem(`olerai_vet_consults_v2:${normalized}`) || '[]'),
-      surveillance: JSON.parse(window.localStorage.getItem(`olerai_vet_surveillance_v1:${normalized}`) || '[]'),
-      profile: JSON.parse(window.localStorage.getItem(`olerai_vet_personal_profile_v1:${normalized}`) || '{}'),
+      patients: safeReadJson(`olerai_vet_patients_v4:${normalized}`, []),
+      consults: safeReadJson(`olerai_vet_consults_v2:${normalized}`, []),
+      surveillance: safeReadJson(`olerai_vet_surveillance_v1:${normalized}`, []),
+      profile: safeReadJson(`olerai_vet_personal_profile_v1:${normalized}`, {}),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json;charset=utf-8;',

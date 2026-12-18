@@ -15,6 +15,7 @@ import {
 import PasswordRecoveryModal from '@/components/auth/PasswordRecoveryModal';
 import StartFreeTrigger from '@/components/auth/StartFreeTrigger';
 import { replaceWithSessionReload } from '@/lib/authNavigation';
+import { sanitizeInternalRedirectPath } from '@/lib/security';
 import { createClient } from '@/lib/supabase/client';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
@@ -169,7 +170,9 @@ export default function LoginCard({
         } else if (code === 'account_deleted') {
           setBanner({
             tone: 'info',
-            text: 'This account was deleted and its data was permanently erased, so these credentials no longer work. Tap "Create an account" below to register again with the same email and start fresh.',
+            text: isAndroidApp
+              ? 'This account is no longer active. Please sign in with an active OleraiRanchly account.'
+              : 'This account was deleted and its data was permanently erased, so these credentials no longer work. Tap "Create an account" below to register again with the same email and start fresh.',
           });
         } else if (code === 'configuration' || response.status === 503) {
           setBanner({
@@ -195,18 +198,11 @@ export default function LoginCard({
       // Show smooth circular-medallion brand transition overlay while dashboard Overview loads
       setIsRedirecting(true);
 
-      const fallbackTarget =
-        nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//')
-          ? nextPath
-          : isAndroidApp
-            ? '/portal'
-            : '/portal#workspaces';
-      const destination =
-        typeof payload.redirectTo === 'string' &&
-        payload.redirectTo.startsWith('/') &&
-        !payload.redirectTo.startsWith('//')
-          ? payload.redirectTo
-          : fallbackTarget;
+      const fallbackTarget = sanitizeInternalRedirectPath(
+        nextPath,
+        isAndroidApp ? '/portal' : '/portal#workspaces',
+      );
+      const destination = sanitizeInternalRedirectPath(payload.redirectTo, fallbackTarget);
 
       // Full history-replacing navigation guarantees native HTTP Set-Cookie headers
       // from /api/auth/login are sent immediately on the next server render.
@@ -458,14 +454,13 @@ export default function LoginCard({
           <div className="mt-6 rounded-sm border border-zinc-200 bg-[#F1F2EB] p-3.5 text-xs leading-relaxed text-zinc-600">
             <p className="font-bold text-zinc-900">Member sign-in only</p>
             <p className="mt-1">
-              OleraiRanchly for Android is a companion app for existing members. Create your
-              account and choose your workspace plan on the OleraiRanchly website in your browser,
-              then sign in here to access your unlocked dashboard(s).
+              OleraiRanchly for Android is a companion app for existing accounts. New account
+              sign-up and digital purchases are not available inside this Android app.
             </p>
           </div>
         ) : (
           <p className="mt-6 flex flex-wrap items-center gap-1.5 border-t border-zinc-200 pt-5 text-sm text-zinc-600">
-            <span>New to Ranchly?</span>
+            <span>New to OleraiRanchly?</span>
             <StartFreeTrigger
               hidePricingCopy={false}
               className="h-auto bg-transparent p-0 text-sm font-bold text-[#004700] underline decoration-[#004700]/35 underline-offset-4 shadow-none hover:bg-transparent hover:decoration-[#004700]"

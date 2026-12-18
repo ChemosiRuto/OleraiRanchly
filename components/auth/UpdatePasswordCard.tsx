@@ -9,7 +9,7 @@ import {
   EyeOff,
   LockKeyhole,
 } from 'lucide-react';
-import { navigateWithSessionReload } from '@/lib/authNavigation';
+import { signOutAndRedirect } from '@/lib/authNavigation';
 import { createClient } from '@/lib/supabase/client';
 
 export default function UpdatePasswordCard() {
@@ -60,12 +60,10 @@ export default function UpdatePasswordCard() {
         return;
       }
 
-      // Invalidate the current session for security after a password change,
-      // then send the user to the login page so they can sign in with their
-      // new credentials. The login page shows a success banner confirming
-      // the password was updated.
-      await supabase.auth.signOut({ scope: 'local' });
-      navigateWithSessionReload('/login?authError=password_updated');
+      // Invalidate all sessions globally after a password change and clear local caches,
+      // then send the user to the login page so they can sign in with their new credentials.
+      await supabase.auth.signOut({ scope: 'global' });
+      await signOutAndRedirect('/login?authError=password_updated');
     } catch {
       setMessage('We could not reach the password service. Check your connection and try again.');
     } finally {

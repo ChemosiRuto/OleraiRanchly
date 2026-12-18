@@ -1,5 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import {
+  PRIVATE_NO_STORE_HEADERS,
+  checkRateLimit,
+  getClientIp,
+} from '@/lib/security';
+import {
   buildLivestockAdvisory,
   decodeWmoWeather,
   formatCoordinates,
@@ -121,8 +126,8 @@ function buildLocationLabels(parts: {
       : primary;
 
   return {
-    latitude: Number(parts.latitude.toFixed(5)),
-    longitude: Number(parts.longitude.toFixed(5)),
+    latitude: Number(parts.latitude.toFixed(2)),
+    longitude: Number(parts.longitude.toFixed(2)),
     coordinatesLabel: formatCoordinates(parts.latitude, parts.longitude),
     areaName: primary,
     subArea: normalizeCompare(sub) === normalizeCompare(primary) ? '' : sub,
@@ -266,18 +271,42 @@ function formatDayLabel(dateIso: string, index: number): string {
   return dt.toLocaleDateString('en-KE', { weekday: 'short', timeZone: 'UTC' });
 }
 
+function safeDecodeHeader(value: string | null): string | undefined {
+  if (!value) return undefined;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export async function GET(request: NextRequest) {
+  const clientIp = getClientIp(request);
+  const ipLimit = checkRateLimit(`weather:ip:${clientIp}`, 30, 5 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return NextResponse.json(
+      { ok: false, code: 'rate_limited', error: 'Too many weather requests. Please wait shortly.' },
+      {
+        status: 429,
+        headers: {
+          ...PRIVATE_NO_STORE_HEADERS,
+          'Retry-After': String(ipLimit.retryAfterSeconds),
+        },
+      },
+    );
+  }
+
   const { searchParams } = request.nextUrl;
-  const rawLat = searchParams.get('lat');
-  const rawLon = searchParams.get('lon');
-  const rawAccuracy = searchParams.get('accuracy');
+  const rawLat = searchParams.get('lat')?.trim() ?? '';
+  const rawLon = searchParams.get('lon')?.trim() ?? '';
+  const rawAccuracy = searchParams.get('accuracy')?.trim() ?? '';
   const fallbackMode = searchParams.get('fallback');
 
-  let lat = rawLat !== null ? Number(rawLat) : Number.NaN;
-  let lon = rawLon !== null ? Number(rawLon) : Number.NaN;
+  let lat = rawLat !== '' ? Number(rawLat) : Number.NaN;
+  let lon = rawLon !== '' ? Number(rawLon) : Number.NaN;
   let source: 'gps' | 'ip' = 'gps';
   let ipHint: { city?: string; region?: string; country?: string } | undefined;
-  const accuracyNum = rawAccuracy !== null ? Number(rawAccuracy) : Number.NaN;
+  const accuracyNum = rawAccuracy !== '' ? Number(rawAccuracy) : Number.NaN;
   const accuracyMeters = Number.isFinite(accuracyNum) && accuracyNum > 0 ? Math.round(accuracyNum) : null;
 
   const hasValidGps =
@@ -290,8 +319,10 @@ export async function GET(request: NextRequest) {
 
   if (!hasValidGps) {
     if (fallbackMode === 'ip') {
-      const ipLat = Number(request.headers.get('x-vercel-ip-latitude'));
-      const ipLon = Number(request.headers.get('x-vercel-ip-longitude'));
+      const rawIpLat = request.headers.get('x-vercel-ip-latitude')?.trim() ?? '';
+      const rawIpLon = request.headers.get('x-vercel-ip-longitude')?.trim() ?? '';
+      const ipLat = rawIpLat !== '' ? Number(rawIpLat) : Number.NaN;
+      const ipLon = rawIpLon !== '' ? Number(rawIpLon) : Number.NaN;
       if (
         Number.isFinite(ipLat) &&
         Number.isFinite(ipLon) &&
@@ -303,30 +334,33 @@ export async function GET(request: NextRequest) {
         lat = ipLat;
         lon = ipLon;
         source = 'ip';
-        const rawCity = request.headers.get('x-vercel-ip-city');
         ipHint = {
-          city: rawCity ? decodeURIComponent(rawCity) : undefined,
-          region: request.headers.get('x-vercel-ip-country-region') ?? undefined,
-          country: request.headers.get('x-vercel-ip-country') ?? undefined,
+          city: safeDecodeHeader(request.headers.get('x-vercel-ip-city')),
+          region: safeDecodeHeader(request.headers.get('x-vercel-ip-country-region')),
+          country: safeDecodeHeader(request.headers.get('x-vercel-ip-country')),
         };
       } else {
         return NextResponse.json(
-          { ok: false, code: 'location_required', error: 'Enable GPS location to load local weather.' },
-          { status: 400 },
+          { ok: false, code: 'location_required', error: 'Tap weather to detect your local area forecast.' },
+          { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
         );
       }
     } else {
       return NextResponse.json(
-        { ok: false, code: 'invalid_coordinates', error: 'Valid GPS latitude and longitude are required.' },
-        { status: 400 },
+        { ok: false, code: 'invalid_coordinates', error: 'Valid latitude and longitude are required.' },
+        { status: 400, headers: PRIVATE_NO_STORE_HEADERS },
       );
     }
   }
 
+  // Round to 2 decimals (~1.1 km approximate area) for location privacy and cache safety
+  lat = Number(lat.toFixed(2));
+  lon = Number(lon.toFixed(2));
+
   try {
     const meteoUrl = new URL('https://api.open-meteo.com/v1/forecast');
-    meteoUrl.searchParams.set('latitude', lat.toFixed(4));
-    meteoUrl.searchParams.set('longitude', lon.toFixed(4));
+    meteoUrl.searchParams.set('latitude', lat.toFixed(2));
+    meteoUrl.searchParams.set('longitude', lon.toFixed(2));
     meteoUrl.searchParams.set(
       'current',
       'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,rain,weather_code,wind_speed_10m,is_day',
@@ -464,9 +498,12 @@ export async function GET(request: NextRequest) {
       { ok: true, data: payload },
       {
         status: 200,
-        headers: {
-          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
-        },
+        headers:
+          source === 'ip'
+            ? PRIVATE_NO_STORE_HEADERS
+            : {
+                'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+              },
       },
     );
   } catch {

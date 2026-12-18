@@ -410,15 +410,15 @@ export default function VetPatientDetailsModal({
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-[#7A95A3]">Phone</dt>
                   <dd>
-                    {patient.ownerPhone ? (
+                    {patient.ownerPhone && patient.ownerPhone.replace(/[^\d+]/g, '') ? (
                       <a
-                        href={`tel:${patient.ownerPhone.replace(/\s+/g, '')}`}
+                        href={`tel:${patient.ownerPhone.replace(/[^\d+]/g, '')}`}
                         className="inline-flex items-center gap-1 font-mono font-semibold text-[#67E8F9] hover:underline"
                       >
                         <Phone className="size-3" /> {patient.ownerPhone}
                       </a>
                     ) : (
-                      <span className="text-[#7A95A3]">Not recorded</span>
+                      <span className="text-[#7A95A3]">{patient.ownerPhone || 'Not recorded'}</span>
                     )}
                   </dd>
                 </div>

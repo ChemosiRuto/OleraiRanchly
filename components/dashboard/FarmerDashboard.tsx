@@ -67,6 +67,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { signOutAndRedirect } from '@/lib/authNavigation';
+import { sanitizeImageUrl } from '@/lib/security';
 import { useNotificationAck } from '@/lib/notificationAck';
 import { useGpsWeather } from '@/hooks/useGpsWeather';
 import AddAnimalDialog from '@/components/dashboard/AddAnimalDialog';
@@ -2122,8 +2123,15 @@ export default function FarmerDashboard({
     const showAgroStore = storeSourceFilter === 'all' || storeSourceFilter === 'agro-store';
     const showCommunity = storeSourceFilter === 'all' || storeSourceFilter === 'community';
 
-    // Filter by county & search first so cluster tallies reflect true, verified matching entries
+    const blockedSet = new Set(blockedIdentifiers.map((v) => v.toLowerCase()));
+    const myListingIds = new Set(myListings.map((l) => l.id));
+
+    // Filter by blocked sellers, county & search first so cluster tallies reflect true, verified matching entries
     const countyAndSearchMatchedAgro = publishedAgro.filter((product) => {
+      const sellerKeys = [product.shopOwnerId, product.shopEmail, product.shopPhone, product.shopName]
+        .filter((v): v is string => Boolean(v && v.trim()))
+        .map((v) => v.trim().toLowerCase());
+      if (sellerKeys.some((key) => blockedSet.has(key))) return false;
       const shopCounty = product.shopCounty || agroShopPresence?.county || 'Bomet';
       const matchesCounty = countyFilter === 'All counties' || shopCounty === countyFilter;
       const query = marketSearch.toLowerCase();
@@ -2132,9 +2140,6 @@ export default function FarmerDashboard({
         .includes(query);
       return matchesCounty && matchesText;
     });
-
-    const blockedSet = new Set(blockedIdentifiers.map((v) => v.toLowerCase()));
-    const myListingIds = new Set(myListings.map((l) => l.id));
 
     const countyAndSearchMatchedCommunity = marketListings.filter((listing) => {
       if (listing.attributes?.source === 'agro-chemist') return false;
@@ -2229,11 +2234,12 @@ export default function FarmerDashboard({
           kind: 'agro' as const,
           title: product.name,
           category: mappedCategory,
-          imageUrl: product.imageUrl,
+          imageUrl: sanitizeImageUrl(product.imageUrl) ?? undefined,
           emoji: product.emoji || '🧪',
           priceLabel: formatKsh(product.sellPrice),
           unitLabel: product.packSize || 'unit',
           sellerName: displayShop,
+          sellerIdentifier: product.shopOwnerId || product.shopEmail || product.shopPhone || displayShop,
           county: product.shopCounty || agroShopPresence?.county || 'Other',
           stockLabel: product.stock <= 0 ? 'Out of stock' : `${product.stock} in stock`,
           outOfStock: product.stock <= 0,
@@ -2254,7 +2260,7 @@ export default function FarmerDashboard({
         kind: 'community' as const,
         title: listing.title,
         category: listing.category,
-        imageUrl: listing.attributes?.image_url,
+        imageUrl: sanitizeImageUrl(listing.attributes?.image_url) ?? undefined,
         priceLabel: formatKsh(listing.priceKsh),
         unitLabel: listing.negotiable ? 'Negotiable' : 'Fixed price',
         sellerName: listing.contactName || 'Verified farmer',
@@ -2668,7 +2674,7 @@ export default function FarmerDashboard({
         <SectionHeading
           eyebrow="SERVICES / VETERINARY"
           title="Vet & advisory"
-          description="Connect with subscribed, verified veterinarians in your county to book appointments or call directly."
+          description="Connect with active, verified veterinarians in your county to book appointments or call directly."
           action={
             <button
               type="button"
@@ -2689,7 +2695,7 @@ export default function FarmerDashboard({
                 Verified veterinarians available for booking &amp; calls
               </p>
               <p className="mt-0.5 text-xs text-[#9AA9A0]">
-                Active subscribed veterinary officers ready for on-farm visits, clinic consultations, and phone advisory.
+                Active verified veterinary officers ready for on-farm visits, clinic consultations, and phone advisory.
               </p>
             </div>
             <span className="shrink-0 whitespace-nowrap rounded-full border border-[#24372D] bg-[#111D18] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#9AA9A0]">
@@ -2786,9 +2792,9 @@ export default function FarmerDashboard({
             </div>
           ) : (
             <div className="rounded-xl border border-[#24372D] bg-[#111D18] p-6 text-center">
-              <p className="text-sm font-semibold text-[#E7EFEA]">No subscribed veterinarians currently visible</p>
+              <p className="text-sm font-semibold text-[#E7EFEA]">No active verified veterinarians currently visible</p>
               <p className="mt-1 text-xs text-[#9AA9A0]">
-                Veterinarians with an active paid plan automatically appear here in rows and columns for direct booking and phone calls.
+                Active verified veterinarians automatically appear here in rows and columns for direct booking and phone calls.
               </p>
             </div>
           )}
@@ -3745,7 +3751,7 @@ export default function FarmerDashboard({
             <Panel title="Workspace access" icon={Users}>
               <div className="rounded-md border border-[#34D399]/20 bg-[#34D399]/[0.06] p-4">
                 <p className="text-sm font-bold text-[#E7EFEA]">Farmer workspace</p>
-                <p className="mt-1 text-xs leading-relaxed text-[#9AA9A0]">Role switching and multi-role billing connect after role configuration.</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#9AA9A0]">Role switching lets you move between your enabled workspaces from the member portal.</p>
               </div>
               <Link href="/portal?choose=1#workspaces" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-md border border-[#2A4033] px-3 text-xs font-semibold text-[#D3DED7] transition-colors hover:border-[#34D399] hover:text-[#6EE7B7]">Manage roles <ArrowRight className="size-3" /></Link>
             </Panel>
@@ -4314,6 +4320,25 @@ export default function FarmerDashboard({
           onViewCommunityListing={(listingId) =>
             setDialog({ kind: 'listing-details', listingId })
           }
+          onReportItem={async (item) => {
+            const res = await submitContentReport({
+              targetType: 'marketplace_listing',
+              targetId: item.id,
+              reportedUserIdentifier: item.sellerIdentifier || item.sellerName,
+              reason: UGC_REPORT_REASONS[0],
+              details: `Reported Agro-Vet storefront listing: ${item.title}`,
+            });
+            notify(
+              res.ok
+                ? 'Storefront listing reported for moderation review. Thank you.'
+                : 'Could not submit report right now. Check your connection and try again.',
+            );
+          }}
+          onBlockSeller={async (identifier, label) => {
+            const next = await blockUserIdentifier(identifier, label);
+            setBlockedIdentifiers(next);
+            notify(`Blocked ${label || 'seller'}. Their products are now hidden from your marketplace.`);
+          }}
         />
       )}
       {toast && <div role="status" aria-live="polite" className="fixed inset-x-3 bottom-5 z-[100] mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-md border border-[#34D399]/30 bg-[#10231A] px-4 py-3 text-xs font-semibold text-[#E7EFEA] shadow-2xl"><Check className="size-4 shrink-0 text-[#34D399]" /><span className="min-w-0 break-words">{toast}</span></div>}
@@ -4956,7 +4981,7 @@ function ListingCard({
   onEdit?: () => void;
   onDelete?: () => void;
 }) {
-  const imageUrl = listing.attributes?.image_url;
+  const imageUrl = sanitizeImageUrl(listing.attributes?.image_url);
   return (
     <article className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-[#24372D] bg-[#111D18] transition-colors hover:border-[#34D399]/50">
       <button
@@ -5079,7 +5104,7 @@ function ListingDetailsModal({ listing, canManage, onClose, onEdit, onDelete, on
   onBlockSeller?: (identifier: string, label?: string) => Promise<void>;
   onNotify?: (message: string) => void;
 }) {
-  const imageUrl = listing.attributes?.image_url;
+  const imageUrl = sanitizeImageUrl(listing.attributes?.image_url);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState<string>(UGC_REPORT_REASONS[0]);
   const [reportDetails, setReportDetails] = useState('');
@@ -5093,13 +5118,17 @@ function ListingDetailsModal({ listing, canManage, onClose, onEdit, onDelete, on
     e.preventDefault();
     setReportBusy(true);
     try {
-      await submitContentReport({
+      const res = await submitContentReport({
         targetType: 'marketplace_listing',
         targetId: listing.id,
         reportedUserIdentifier: sellerIdentifier,
         reason: reportReason,
         details: reportDetails,
       });
+      if (!res.ok) {
+        onNotify?.('Could not submit report right now. Check your connection and try again.');
+        return;
+      }
       setReportSubmitted(true);
       setReportOpen(false);
       setReportDetails('');
@@ -5164,11 +5193,11 @@ function ListingDetailsModal({ listing, canManage, onClose, onEdit, onDelete, on
             <p className="text-sm leading-relaxed text-[#C4D0C9]">{listing.description || 'No description added.'}</p>
           </div>
 
-          {LISTING_ATTR_FIELDS[listing.category].some((field) => listing.attributes?.[field.key]) && (
+          {(LISTING_ATTR_FIELDS[listing.category] ?? []).some((field) => listing.attributes?.[field.key]) && (
             <div className="rounded-md border border-[#24372D] bg-[#0B1511] p-4">
               <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#34D399]">Specifications</h3>
               <div className="grid gap-2 text-xs sm:grid-cols-2">
-                {LISTING_ATTR_FIELDS[listing.category].map((field) => {
+                {(LISTING_ATTR_FIELDS[listing.category] ?? []).map((field) => {
                   const value = listing.attributes?.[field.key];
                   if (!value) return null;
                   const label = field.label.replace(/\s*\(.*\)\s*$/, '');
@@ -5729,7 +5758,7 @@ function PostListingDialog({
             ) : (
               <>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  {LISTING_ATTR_FIELDS[category].map((field) => (
+                  {(LISTING_ATTR_FIELDS[category] ?? []).map((field) => (
                     <label key={field.key} className="block text-xs font-semibold text-[#C4D0C9]">
                       {field.label}
                       {field.options ? (
@@ -5755,7 +5784,7 @@ function PostListingDialog({
                 </div>
                 <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[#829189]">
                   <Sparkles className="size-3.5 text-[#F59E0B]" />
-                  <span key={category}>Preview: <span className="font-semibold text-[#FCD34D]">{LISTING_ATTR_FIELDS[category].map((field) => attributes[field.key]).filter(Boolean).join(' · ') || 'Fill in the details above…'}</span></span>
+                  <span key={category}>Preview: <span className="font-semibold text-[#FCD34D]">{(LISTING_ATTR_FIELDS[category] ?? []).map((field) => attributes[field.key]).filter(Boolean).join(' · ') || 'Fill in the details above…'}</span></span>
                 </p>
               </>
             )}
@@ -6187,11 +6216,11 @@ function AgroStoreProductCard({
         aria-label={`View larger photo and details for ${product.name}`}
         className="group/img relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden border-b border-[#24372D] bg-[#0B1511] p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#34D399] sm:p-2.5"
       >
-        {product.imageUrl ? (
+        {sanitizeImageUrl(product.imageUrl) ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={product.imageUrl}
+              src={sanitizeImageUrl(product.imageUrl) ?? ''}
               alt={product.name}
               className="size-full object-contain transition-transform duration-300 group-hover/img:scale-105"
             />

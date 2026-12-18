@@ -71,12 +71,21 @@ export default async function TermsOfServicePage({
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-lg font-bold text-white">2. Workspace Free Trial &amp; Web-Managed Membership</h2>
-            <ul className="list-disc space-y-1.5 pl-5">
-              <li><strong>7-Day Free Trial:</strong> New accounts created on our website receive a 7-day free trial with full access across Farmer, Veterinarian, and Agro-Vet dashboards. No payment card is collected at signup and there is no automatic charge when day 7 ends.</li>
-              <li><strong>Tiered Workspace Pricing (KSh 100 – KSh 200/month):</strong> Your primary workspace (Farmer, Veterinarian, or Agro-Vet) is KSh 100/month. Each additional workspace added to the same account is +KSh 50/month (KSh 150/month for 2 dashboards; KSh 200/month for all 3 dashboards together).</li>
-              <li><strong>Web-Managed Billing &amp; Login-Only Companion Android App:</strong> Digital workspace memberships are selected, paid, and managed exclusively on the OleraiRanchly website outside the Android app. The Android app published on Google Play operates strictly as a login-only consumption companion app with no in-app registration or digital purchases; existing members simply sign in to access their active workspace(s).</li>
-            </ul>
+            <h2 className="text-lg font-bold text-white">
+              {isAndroidApp ? '2. Account Access & Workspaces' : '2. Workspace Free Trial & Web-Managed Membership'}
+            </h2>
+            {isAndroidApp ? (
+              <ul className="list-disc space-y-1.5 pl-5">
+                <li><strong>Existing Account Companion App:</strong> This Android app provides signed-in access to your enabled Farmer, Veterinarian, and Agro-Vet workspaces.</li>
+                <li><strong>No In-App Digital Purchases:</strong> Digital workspace memberships and account registrations are not purchased or processed inside this Android app.</li>
+              </ul>
+            ) : (
+              <ul className="list-disc space-y-1.5 pl-5">
+                <li><strong>7-Day Free Trial:</strong> New accounts created on our website receive a 7-day free trial with full access across Farmer, Veterinarian, and Agro-Vet dashboards. No payment card is collected at signup and there is no automatic charge when day 7 ends.</li>
+                <li><strong>Tiered Workspace Pricing (KSh 100 – KSh 200/month):</strong> Your primary workspace (Farmer, Veterinarian, or Agro-Vet) is KSh 100/month. Each additional workspace added to the same account is +KSh 50/month (KSh 150/month for 2 dashboards; KSh 200/month for all 3 dashboards together).</li>
+                <li><strong>Web-Managed Billing &amp; Login-Only Companion Android App:</strong> Digital workspace memberships are selected, paid, and managed exclusively on the OleraiRanchly website outside the Android app. The Android app published on Google Play operates strictly as a login-only consumption companion app with no in-app registration or digital purchases; existing members simply sign in to access their active workspace(s).</li>
+              </ul>
+            )}
           </section>
 
           <section className="space-y-2">

@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Ban,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Flag,
   MapPin,
   Package,
   Phone,
@@ -15,6 +17,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { sanitizeImageUrl } from '@/lib/security';
 
 export type MarketplaceLightboxItem = {
   id: string;
@@ -26,6 +29,7 @@ export type MarketplaceLightboxItem = {
   priceLabel: string;
   unitLabel?: string;
   sellerName: string;
+  sellerIdentifier?: string;
   county: string;
   stockLabel?: string;
   outOfStock?: boolean;
@@ -40,6 +44,8 @@ type MarketplaceImageLightboxProps = {
   onSelectIndex: (index: number) => void;
   onClose: () => void;
   onViewCommunityListing?: (listingId: string) => void;
+  onReportItem?: (item: MarketplaceLightboxItem) => Promise<void> | void;
+  onBlockSeller?: (identifier: string, label?: string) => Promise<void> | void;
 };
 
 const MIN_ZOOM = 1;
@@ -56,6 +62,8 @@ export default function MarketplaceImageLightbox({
   onSelectIndex,
   onClose,
   onViewCommunityListing,
+  onReportItem,
+  onBlockSeller,
 }: MarketplaceImageLightboxProps) {
   const safeIndex = clamp(activeIndex, 0, Math.max(0, items.length - 1));
   const item = items[safeIndex];
@@ -381,11 +389,11 @@ export default function MarketplaceImageLightbox({
               : ''
           }`}
         >
-          {item.imageUrl ? (
+          {sanitizeImageUrl(item.imageUrl) ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={item.imageUrl}
+                src={sanitizeImageUrl(item.imageUrl) ?? ''}
                 alt={item.title}
                 draggable={false}
                 style={{
@@ -464,19 +472,48 @@ export default function MarketplaceImageLightbox({
             </div>
 
             {item.kind === 'agro' ? (
-              item.phoneHref ? (
-                <a
-                  href={`tel:${item.phoneHref}`}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#34D399] px-4 py-2 text-xs font-extrabold text-[#07150F] transition-colors hover:bg-[#6EE7B7]"
-                >
-                  <Phone aria-hidden="true" className="size-3.5" />
-                  <span>Call {item.phone}</span>
-                </a>
-              ) : (
-                <span className="inline-flex min-h-10 items-center rounded-lg border border-[#2A4033] px-3 py-2 text-xs font-semibold text-[#829189]">
-                  Phone unavailable
-                </span>
-              )
+              <div className="flex flex-wrap items-center gap-2">
+                {item.phoneHref ? (
+                  <a
+                    href={`tel:${item.phoneHref}`}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#34D399] px-4 py-2 text-xs font-extrabold text-[#07150F] transition-colors hover:bg-[#6EE7B7]"
+                  >
+                    <Phone aria-hidden="true" className="size-3.5" />
+                    <span>Call {item.phone}</span>
+                  </a>
+                ) : (
+                  <span className="inline-flex min-h-10 items-center rounded-lg border border-[#2A4033] px-3 py-2 text-xs font-semibold text-[#829189]">
+                    Phone unavailable
+                  </span>
+                )}
+                {onReportItem && (
+                  <button
+                    type="button"
+                    onClick={() => void onReportItem(item)}
+                    aria-label={`Report ${item.title}`}
+                    title="Report listing"
+                    className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#2A4033] bg-[#0B1511] px-2.5 py-2 text-[11px] font-semibold text-[#9AA9A0] hover:border-[#FBBF24]/50 hover:text-[#FCD34D]"
+                  >
+                    <Flag aria-hidden="true" className="size-3.5" />
+                    <span>Report</span>
+                  </button>
+                )}
+                {onBlockSeller && (item.sellerIdentifier || item.sellerName) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void onBlockSeller(item.sellerIdentifier || item.sellerName, item.sellerName);
+                      onClose();
+                    }}
+                    aria-label={`Block ${item.sellerName}`}
+                    title={`Block ${item.sellerName}`}
+                    className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#2A4033] bg-[#0B1511] px-2.5 py-2 text-[11px] font-semibold text-[#9AA9A0] hover:border-[#FB7185]/50 hover:text-[#FDA4AF]"
+                  >
+                    <Ban aria-hidden="true" className="size-3.5" />
+                    <span>Block</span>
+                  </button>
+                )}
+              </div>
             ) : (
               <button
                 type="button"

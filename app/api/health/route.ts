@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import { NextResponse, type NextRequest } from 'next/server';
 import { getPaybillPublicConfig } from '@/lib/billing';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
@@ -15,38 +16,53 @@ function extractSupabaseProjectRef(url: string | undefined): string | null {
   }
 }
 
+function isAuthorizedDiagnostics(request: NextRequest): boolean {
+  const expected = process.env.HEALTHCHECK_SECRET?.trim();
+  const provided = request.headers.get('x-health-secret')?.trim();
+  if (!expected || !provided || expected.length !== provided.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(provided));
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Lightweight deployment health & configuration readiness probe for Vercel.
- * Returns only non-sensitive boolean status flags and the public project ref — never exposes secrets.
+ * Lightweight deployment health probe. Public callers receive only minimal ok/status/timestamp;
+ * detailed environment checks require the optional `HEALTHCHECK_SECRET` header.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   const publicConfig = getSupabasePublicConfig();
   const supabasePublic = Boolean(publicConfig);
-  const supabaseAdmin = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-  const emailDelivery = Boolean(process.env.RESEND_API_KEY?.trim());
-  const paybillConfigured = getPaybillPublicConfig().isLive;
-  const supabaseProjectRef = extractSupabaseProjectRef(publicConfig?.url);
+  const basePayload = {
+    ok: supabasePublic,
+    status: supabasePublic ? 'ok' : 'degraded',
+    timestamp: new Date().toISOString(),
+  };
+
+  if (!isAuthorizedDiagnostics(request)) {
+    return NextResponse.json(basePayload, {
+      status: supabasePublic ? 200 : 503,
+      headers: { 'Cache-Control': 'no-store, max-age=0' },
+    });
+  }
 
   return NextResponse.json(
     {
-      ok: supabasePublic,
+      ...basePayload,
       service: 'olerai-ranchly',
       environment: process.env.VERCEL_ENV || process.env.NODE_ENV || 'development',
-      billingModel: 'web-managed-consumption-only-android',
-      supabaseProjectRef,
-      timestamp: new Date().toISOString(),
+      supabaseProjectRef: extractSupabaseProjectRef(publicConfig?.url),
       checks: {
         supabasePublic,
-        supabaseAdmin,
-        paybillConfigured,
-        emailDelivery,
+        supabaseAdmin: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()),
+        paybillConfigured: getPaybillPublicConfig().isLive,
+        emailDelivery: Boolean(process.env.RESEND_API_KEY?.trim()),
       },
     },
     {
       status: supabasePublic ? 200 : 503,
-      headers: {
-        'Cache-Control': 'no-store, max-age=0',
-      },
+      headers: { 'Cache-Control': 'private, no-store, max-age=0' },
     },
   );
 }

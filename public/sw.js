@@ -1,13 +1,14 @@
 /* OleraiRanchly PWA / Android TWA Service Worker
  * Strategy:
- * - Pre-cache only the lightweight `/offline` page and app icons.
+ * - Pre-cache only the self-contained `/offline.html` fallback and app icons.
  * - Never cache authenticated HTML pages or `/api/*` responses so Supabase auth
  *   sessions and live farm/clinical data are always fresh and never leak across sessions.
- * - On navigation failure (offline), serve the cached `/offline` fallback page cleanly.
+ * - On navigation failure (offline) across any non-API route (including `/portal`,
+ *   `/login`, and `/dashboard/*`), serve the self-contained `/offline.html` fallback.
  */
 
-const CACHE_NAME = 'olerai-ranchly-shell-v5';
-const OFFLINE_URL = '/offline';
+const CACHE_NAME = 'olerai-ranchly-shell-v6';
+const OFFLINE_URL = '/offline.html';
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
   '/icons/icon-192.png',
@@ -19,7 +20,13 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .then((cache) =>
+        Promise.allSettled(
+          PRECACHE_ASSETS.map((asset) =>
+            cache.add(new Request(asset, { cache: 'reload' })).catch(() => undefined),
+          ),
+        ),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -45,19 +52,13 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (
-    url.pathname.startsWith('/api/') ||
-    url.pathname.startsWith('/auth/') ||
-    url.pathname.startsWith('/login') ||
-    url.pathname.startsWith('/portal') ||
-    url.pathname.startsWith('/billing') ||
-    url.pathname.startsWith('/dashboard') ||
-    url.pathname.startsWith('/account')
-  ) {
+
+  // Never intercept API or auth callback routes
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) {
     return;
   }
 
-  // Navigation requests: network-first with graceful /offline fallback
+  // Navigation requests: strictly network-only (never cached) with self-contained offline fallback
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(async () => {
@@ -72,19 +73,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static app icons: cache-first
+  // Static app icons: cache-first with safe error handling
   if (url.pathname.startsWith('/icons/')) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>
           cached ||
-          fetch(request).then((response) => {
-            if (response.ok) {
-              const copy = response.clone();
-              void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          }),
+          fetch(request)
+            .then((response) => {
+              if (response.ok && response.type === 'basic') {
+                const copy = response.clone();
+                void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+              }
+              return response;
+            })
+            .catch(() => Response.error()),
       ),
     );
   }

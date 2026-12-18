@@ -178,16 +178,16 @@ export default async function PortalPage({
     redirect(isAndroidApp ? '/login' : '/login?authError=unauthorized');
   }
 
-  const [farmerRes, vetRes, agroRes] = await Promise.all([
+  const [farmerSettled, vetSettled, agroSettled] = await Promise.allSettled([
     supabase.rpc('get_dashboard_access', { p_role: 'farmer' }),
     supabase.rpc('get_dashboard_access', { p_role: 'veterinarian' }),
     supabase.rpc('get_dashboard_access', { p_role: 'agro-chemist' }),
   ]);
 
   const accessByRole: Record<DashboardRole, DashboardAccess | null> = {
-    farmer: parseAccess(farmerRes),
-    veterinarian: parseAccess(vetRes),
-    'agro-chemist': parseAccess(agroRes),
+    farmer: farmerSettled.status === 'fulfilled' ? parseAccess(farmerSettled.value) : null,
+    veterinarian: vetSettled.status === 'fulfilled' ? parseAccess(vetSettled.value) : null,
+    'agro-chemist': agroSettled.status === 'fulfilled' ? parseAccess(agroSettled.value) : null,
   };
 
   const chooseParam = Array.isArray(params.choose) ? params.choose[0] : params.choose;
@@ -297,9 +297,8 @@ export default async function PortalPage({
                 </>
               ) : isAndroidApp ? (
                 <>
-                  <strong>No active workspace plan on this account.</strong> Manage your Olerai
-                  Ranchly membership on our website in your browser, then return here to access your
-                  dashboards.
+                  <strong>No active workspace is currently enabled on this account.</strong> In-app
+                  subscriptions are not available in this Android app.
                 </>
               ) : (
                 <>
@@ -331,10 +330,9 @@ export default async function PortalPage({
         <div className="border-b border-[#E49B0F]/40 bg-[#FFF9EA] px-4 py-3 text-center text-sm text-zinc-800">
           {isAndroidApp ? (
             <>
-              <strong>The {accessRoleLabel} workspace is not active on your account.</strong>{' '}
-              Memberships are not purchased inside this Android app. You can activate or update your
-              OleraiRanchly workspace plan on our website in your browser, and any active workspace
-              unlocks automatically when you sign in here.
+              <strong>The {accessRoleLabel} workspace is not enabled on this account.</strong>{' '}
+              Memberships are not purchased inside this Android app. Any workspace enabled on your
+              OleraiRanchly account unlocks automatically when you sign in.
             </>
           ) : (
             <>
@@ -454,7 +452,9 @@ export default async function PortalPage({
                 ? 'All three connected workspaces are unlocked on your account.'
                 : unlockedRoles.length > 0
                   ? `${unlockedRoles.length} of 3 workspaces currently active on your account.`
-                  : 'Activate a workspace plan on the OleraiRanchly website to begin.'}
+                  : isAndroidApp
+                    ? 'No workspaces are currently enabled on this account.'
+                    : 'Activate a workspace plan on the OleraiRanchly website to begin.'}
             </p>
           </div>
 
@@ -527,8 +527,8 @@ export default async function PortalPage({
 
                   {isAndroidApp ? (
                     <p className="mt-auto rounded-md border border-zinc-200 bg-[#F1F2EB] px-3.5 py-2.5 text-xs leading-relaxed text-zinc-600">
-                      Not included in your active plan. Manage workspace access on the OleraiRanchly
-                      website in your browser.
+                      Not enabled on this account. Workspace plans are not purchased inside this
+                      Android app.
                     </p>
                   ) : (
                     <Link
@@ -563,13 +563,12 @@ export default async function PortalPage({
                 ACCOUNT &amp; WORKSPACE ACCESS
               </p>
               <h2 id="membership-heading" className="mt-2 text-2xl font-bold text-zinc-950">
-                Your purchased OleraiRanchly workspaces stay synced here
+                Your enabled OleraiRanchly workspaces stay synced here
               </h2>
               <p className="mt-2.5 max-w-3xl text-sm leading-relaxed text-zinc-600">
-                OleraiRanchly for Android is a login-only companion app for existing members.
-                Subscriptions are not sold inside this Android app. You can select, upgrade, or
-                renew your workspace plan on the OleraiRanchly website in your browser, and any
-                active dashboard unlocks automatically whenever you sign in here.
+                OleraiRanchly for Android is a login-only companion app for existing accounts.
+                Digital subscriptions and account sign-ups are not available inside this Android
+                app; any active dashboard on your account unlocks automatically when you sign in.
               </p>
               <p className="mt-3 text-xs leading-relaxed text-zinc-500">
                 Physical agro-vet supplies, livestock trades, and in-person veterinary visits settle

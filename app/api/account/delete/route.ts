@@ -1,18 +1,38 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
+import { LAST_ROLE_COOKIE } from '@/lib/appMode';
+import {
+  PRIVATE_NO_STORE_HEADERS,
+  checkRateLimit,
+  verifySameOrigin,
+} from '@/lib/security';
 import { createClient } from '@/lib/supabase/server';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: Request) {
+function jsonNoStore(body: unknown, status: number) {
+  return NextResponse.json(body, {
+    status,
+    headers: { ...PRIVATE_NO_STORE_HEADERS, Pragma: 'no-cache' },
+  });
+}
+
+export async function POST(request: NextRequest) {
   try {
+    const originCheck = verifySameOrigin(request);
+    if (!originCheck.ok) {
+      return jsonNoStore({ error: originCheck.reason }, 403);
+    }
+
+    const contentType = request.headers.get('content-type')?.toLowerCase() ?? '';
+    if (!contentType.includes('application/json')) {
+      return jsonNoStore({ error: 'Invalid content type. Expected application/json.' }, 415);
+    }
+
     const supabase = await createClient();
     if (!supabase) {
-      return NextResponse.json(
-        { error: 'Authentication service is not configured.' },
-        { status: 503 },
-      );
+      return jsonNoStore({ error: 'Authentication service is not configured.' }, 503);
     }
 
     const {
@@ -21,47 +41,47 @@ export async function POST(request: Request) {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      return NextResponse.json(
-        { error: 'Please sign in before requesting account deletion.' },
-        { status: 401 },
+      return jsonNoStore({ error: 'Please sign in before requesting account deletion.' }, 401);
+    }
+
+    const rate = checkRateLimit(`delete:user:${user.id}`, 3, 15 * 60 * 1000);
+    if (!rate.allowed) {
+      return jsonNoStore({ error: 'Too many requests. Please wait before trying again.' }, 429);
+    }
+
+    let body: { reason?: unknown; confirmEmail?: unknown };
+    try {
+      body = (await request.json()) as { reason?: unknown; confirmEmail?: unknown };
+    } catch {
+      return jsonNoStore({ error: 'Invalid deletion request payload.' }, 400);
+    }
+
+    const confirmEmail = typeof body.confirmEmail === 'string' ? body.confirmEmail.trim().toLowerCase() : '';
+    const accountEmail = (user.email ?? '').trim().toLowerCase();
+    if (!confirmEmail || !accountEmail || confirmEmail !== accountEmail) {
+      return jsonNoStore(
+        { error: 'Please type your exact account email address to confirm permanent deletion.' },
+        400,
       );
     }
 
-    let reason = '';
-    try {
-      const body = (await request.json()) as { reason?: unknown; confirmEmail?: unknown };
-      if (typeof body.reason === 'string') {
-        reason = body.reason.trim().slice(0, 500);
-      }
-      if (
-        typeof body.confirmEmail === 'string' &&
-        body.confirmEmail.trim() &&
-        user.email &&
-        body.confirmEmail.trim().toLowerCase() !== user.email.toLowerCase()
-      ) {
-        return NextResponse.json(
-          { error: 'The confirmation email does not match your signed-in account.' },
-          { status: 400 },
-        );
-      }
-    } catch {
-      // Optional JSON body
-    }
+    const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 500) : '';
 
-    // 1. Delete uploaded storage files under animal-photos/{user.id}/
+    // 1. Delete uploaded storage files under animal-photos/{user.id}/ (paginated)
     try {
-      const { data: files } = await supabase.storage.from('animal-photos').list(user.id, { limit: 100 });
-      if (files && files.length > 0) {
+      for (let page = 0; page < 20; page += 1) {
+        const { data: files } = await supabase.storage
+          .from('animal-photos')
+          .list(user.id, { limit: 100, offset: page * 100 });
+        if (!files || files.length === 0) break;
         const paths = files.map((file) => `${user.id}/${file.name}`);
         await supabase.storage.from('animal-photos').remove(paths);
+        if (files.length < 100) break;
       }
     } catch {
       // Continue deletion even if storage bucket is empty or unconfigured
     }
 
-    // Service-role admin client when configured. Used both to log the
-    // deletion tombstone in the fallback purge path and to permanently
-    // remove the auth.users record so the outcome is deterministic.
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
     const publicConfig = getSupabasePublicConfig();
     const admin =
@@ -71,13 +91,12 @@ export async function POST(request: Request) {
           })
         : null;
 
-    // 2. Purge application data via SECURITY DEFINER RPC (if migration 0017+ is applied)
+    // 2. Purge application data via SECURITY DEFINER RPC
     const { error: rpcError } = await supabase.rpc('delete_my_account_data', {
       p_reason: reason || null,
     });
 
     if (rpcError) {
-      // Graceful fallback if migration 0017 has not been run in Supabase yet
       await Promise.allSettled([
         supabase.from('farmer_expenses').delete().eq('owner_id', user.id),
         supabase.from('farmer_other_incomes').delete().eq('owner_id', user.id),
@@ -96,13 +115,16 @@ export async function POST(request: Request) {
         supabase.from('agro_chemist_price_memory').delete().eq('owner_id', user.id),
         supabase.from('agro_chemist_presence').delete().eq('seller_id', user.id),
         supabase.from('veterinarian_profiles').delete().eq('owner_id', user.id),
-        supabase.from('dashboard_entitlements').delete().eq('owner_id', user.id),
-        supabase.from('profiles').delete().eq('id', user.id),
+        supabase.from('patients').delete().eq('owner_id', user.id),
+        supabase.from('community_posts').delete().eq('author_id', user.id),
+        supabase.from('community_replies').delete().eq('author_id', user.id),
+        supabase.from('community_events').delete().eq('created_by', user.id),
+        supabase.from('community_guides').delete().eq('author_id', user.id),
+        supabase.from('community_groups').delete().eq('created_by', user.id),
+        supabase.from('user_blocks').delete().eq('blocker_id', user.id),
+        supabase.from('content_reports').delete().eq('reporter_id', user.id),
       ]);
 
-      // The RPC normally writes this tombstone; in the fallback path write it
-      // via the admin client (when configured) so re-entry after deletion is
-      // recognised consistently by the login flow.
       if (admin && user.email) {
         await admin.from('account_deletion_requests').insert({
           user_id: user.id,
@@ -114,37 +136,61 @@ export async function POST(request: Request) {
       }
     }
 
-    // 3. Permanently remove auth.users record if SUPABASE_SERVICE_ROLE_KEY is configured.
-    //    When it is not, the auth record survives as a tombstoned shell whose
-    //    data is already purged; the login flow restores it to a fresh
-    //    workspace on the user's next sign-in (see /api/auth/login).
-    let authDeleted = false;
+    // 3. Sign out active session before deleting auth.users record
+    await supabase.auth.signOut({ scope: 'global' }).catch(() => {});
 
+    let authDeleted = false;
     if (admin) {
       const { error: deleteAuthError } = await admin.auth.admin.deleteUser(user.id);
-      if (!deleteAuthError) {
-        authDeleted = true;
-        await admin
-          .from('account_deletion_requests')
-          .update({ status: 'completed', completed_at: new Date().toISOString() })
-          .eq('email', user.email ?? '')
-          .eq('status', 'data_purged');
+      if (deleteAuthError) {
+        return jsonNoStore(
+          {
+            error:
+              'Your workspace data was purged, but final account removal could not be completed. Please retry or contact privacy@olerairanchly.co.ke.',
+          },
+          500,
+        );
       }
+      authDeleted = true;
+      await admin
+        .from('account_deletion_requests')
+        .update({ status: 'completed', completed_at: new Date().toISOString() })
+        .eq('email', user.email ?? '')
+        .eq('status', 'data_purged');
     }
 
-    await supabase.auth.signOut().catch(() => {});
+    const response = jsonNoStore(
+      {
+        ok: true,
+        authDeleted,
+        message: authDeleted
+          ? 'Your OleraiRanchly account and associated workspace data have been permanently deleted.'
+          : 'All your OleraiRanchly workspace data has been permanently purged and your account deletion request has been logged for final removal.',
+      },
+      200,
+    );
 
-    return NextResponse.json({
-      ok: true,
-      authDeleted,
-      message: authDeleted
-        ? 'Your OleraiRanchly account and associated workspace data have been permanently deleted. You may register again with the same email address at any time to start fresh.'
-        : 'All your OleraiRanchly workspace data has been purged and your account deletion request has been logged. You have been signed out — you can sign in again at any time to return to a fresh workspace.',
-    });
+    // Explicitly expire all Supabase auth cookies and last-role cookie
+    for (const existing of request.cookies.getAll()) {
+      if (existing.name.startsWith('sb-') && existing.name.includes('auth-token')) {
+        response.cookies.set(existing.name, '', {
+          path: '/',
+          maxAge: 0,
+          sameSite: 'lax',
+          secure: process.env.NODE_ENV === 'production',
+        });
+      }
+    }
+    response.cookies.delete(LAST_ROLE_COOKIE);
+
+    return response;
   } catch {
-    return NextResponse.json(
-      { error: 'Unable to complete account deletion right now. Please try again or contact privacy@olerairanchly.co.ke.' },
-      { status: 500 },
+    return jsonNoStore(
+      {
+        error:
+          'Unable to complete account deletion right now. Please try again or contact privacy@olerairanchly.co.ke.',
+      },
+      500,
     );
   }
 }

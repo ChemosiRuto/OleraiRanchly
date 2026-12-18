@@ -5456,11 +5456,11 @@ export default function AgroChemistDashboard({
             kraPin: `P051${String(prev.suppliers.length + 100000).slice(-6)}K`,
             kvmdLicense: `KVMD/WH/${20260 + prev.suppliers.length}`,
             contactPerson: 'Wholesale Dispatch Desk',
-            phone: '+254 722 000 111',
-            email: 'orders@wholesalesupplier.co.ke',
+            phone: '',
+            email: '',
             location: 'Kenya',
-            mpesaPaybill: '522522',
-            mpesaAccount: shopProfile.name.slice(0, 12).toUpperCase(),
+            mpesaPaybill: '',
+            mpesaAccount: '',
             creditDays: (params.creditDays === 14 || params.creditDays === 30 || params.creditDays === 45 || params.creditDays === 60 || params.creditDays === 90 ? params.creditDays : 30),
             creditLimit: 350000,
             openingBalance: 0,
@@ -5596,7 +5596,7 @@ export default function AgroChemistDashboard({
         auditLogs: [newAudit, ...prev.auditLogs],
       };
     });
-  }, [fullName, shopProfile.name]);
+  }, [fullName]);
 
   const handleAddStock = useCallback((entry: StockEntry) => {
     if ((entry.newProduct?.publishedOnline || entry.publishedOnline) && !shopProfileReady) {

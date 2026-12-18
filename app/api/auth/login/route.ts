@@ -1,5 +1,4 @@
 import { createServerClient } from '@supabase/ssr';
-import { createClient as createServiceRoleClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   ANDROID_APP_COOKIE,
@@ -9,12 +8,21 @@ import {
   type AppDashboardRole,
 } from '@/lib/appMode';
 import type { DashboardAccess } from '@/lib/dashboardAccess';
+import {
+  PRIVATE_NO_STORE_HEADERS,
+  checkRateLimit,
+  getClientIp,
+  sanitizeInternalRedirectPath,
+  verifySameOrigin,
+} from '@/lib/security';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
 export const dynamic = 'force-dynamic';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PERSISTENT_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
+const MAX_EMAIL_LENGTH = 254;
+const MAX_PASSWORD_LENGTH = 128;
 
 type PendingCookie = {
   name: string;
@@ -29,47 +37,26 @@ function parseAccess(res: { data: unknown; error: unknown }): DashboardAccess | 
 
 function getSafeNextPath(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null;
-  if (trimmed === '/login' || trimmed.startsWith('/login?')) return null;
-  return trimmed;
+  const safe = sanitizeInternalRedirectPath(value, '');
+  if (!safe) return null;
+  if (safe === '/login' || safe.startsWith('/login?')) return null;
+  return safe;
+}
+
+function jsonNoStore(body: unknown, status: number, extraHeaders?: Record<string, string>) {
+  return NextResponse.json(body, {
+    status,
+    headers: {
+      ...PRIVATE_NO_STORE_HEADERS,
+      Pragma: 'no-cache',
+      ...extraHeaders,
+    },
+  });
 }
 
 /**
- * Best-effort check (service-role only): was this email's account permanently
- * deleted? Used solely to turn a confusing generic "incorrect credentials"
- * failure into clear "account deleted — re-register" guidance. Returns false
- * whenever the check cannot run, preserving the generic response.
- */
-async function wasAccountDeleted(email: string): Promise<boolean> {
-  try {
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-    const config = getSupabasePublicConfig();
-    if (!serviceRoleKey || !config) return false;
-
-    const admin = createServiceRoleClient(config.url, serviceRoleKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-    const escapedEmail = email.replace(/[%_\\]/g, '\\$&');
-    const { data, error } = await admin
-      .from('account_deletion_requests')
-      .select('id')
-      .ilike('email', escapedEmail)
-      .in('status', ['completed', 'data_purged'])
-      .limit(1);
-    return !error && Boolean(data && data.length > 0);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Seamless access restoration after account deletion. If the user's auth
- * record survived deletion (service-role key not configured when they
- * deleted), their workspace data was already permanently purged and their
- * profile row removed — recreate the profile shell so sign-in lands them in
- * a fresh workspace as usual. Never blocks sign-in: any failure is ignored
- * and dashboard init remains the fallback.
+ * Seamless access restoration after account deletion when an auth record survived.
+ * Never sources roles from untrusted user_metadata.
  */
 async function restoreAccessAfterDeletion(
   supabase: ReturnType<typeof createServerClient>,
@@ -79,7 +66,6 @@ async function restoreAccessAfterDeletion(
     const { error: restoreError } = await supabase.rpc('restore_deleted_account');
     if (!restoreError) return;
 
-    // Pre-migration fallback: recreate the profile directly when missing.
     const { data: profile } = await supabase
       .from('profiles')
       .select('id')
@@ -90,19 +76,19 @@ async function restoreAccessAfterDeletion(
     const metadata = user.user_metadata ?? {};
     const metaText = (key: string): string => {
       const value = metadata[key];
-      return typeof value === 'string' && value.trim() ? value.trim() : '';
+      return typeof value === 'string' && value.trim() ? value.trim().slice(0, 80) : '';
     };
     const firstName = metaText('first_name');
     const lastName = metaText('last_name');
     const fullName =
-      metaText('full_name') || [firstName, lastName].filter(Boolean).join(' ') || user.email || '';
+      metaText('full_name') || [firstName, lastName].filter(Boolean).join(' ') || '';
 
     await supabase.from('profiles').insert({
       id: user.id,
       first_name: firstName || null,
       last_name: lastName || null,
       full_name: fullName || null,
-      role: metaText('role') || 'Veterinarian',
+      role: 'farmer',
     });
   } catch {
     // Restoration is best-effort; sign-in itself has already succeeded.
@@ -110,11 +96,26 @@ async function restoreAccessAfterDeletion(
 }
 
 export async function POST(request: NextRequest) {
+  const originCheck = verifySameOrigin(request);
+  if (!originCheck.ok) {
+    return jsonNoStore({ ok: false, code: 'forbidden_origin', error: originCheck.reason }, 403);
+  }
+
   const config = getSupabasePublicConfig();
   if (!config) {
-    return NextResponse.json(
+    return jsonNoStore(
       { ok: false, code: 'configuration', error: 'Authentication service is unavailable.' },
-      { status: 503 },
+      503,
+    );
+  }
+
+  const clientIp = getClientIp(request);
+  const ipLimit = checkRateLimit(`login:ip:${clientIp}`, 25, 5 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return jsonNoStore(
+      { ok: false, code: 'rate_limited', error: 'Too many sign-in attempts. Try again shortly.' },
+      429,
+      { 'Retry-After': String(ipLimit.retryAfterSeconds) },
     );
   }
 
@@ -122,27 +123,30 @@ export async function POST(request: NextRequest) {
   try {
     body = (await request.json()) as { email?: unknown; password?: unknown; nextPath?: unknown };
   } catch {
-    return NextResponse.json(
-      { ok: false, code: 'invalid_request', error: 'Invalid sign-in payload.' },
-      { status: 400 },
-    );
+    return jsonNoStore({ ok: false, code: 'invalid_request', error: 'Invalid sign-in payload.' }, 400);
   }
 
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body.password === 'string' ? body.password : '';
   const safeNext = getSafeNextPath(body.nextPath);
 
-  if (!email || !EMAIL_PATTERN.test(email)) {
-    return NextResponse.json(
-      { ok: false, code: 'invalid_email', error: 'Enter a valid email address.' },
-      { status: 400 },
+  if (!email || email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
+    return jsonNoStore({ ok: false, code: 'invalid_email', error: 'Enter a valid email address.' }, 400);
+  }
+
+  if (!password || password.length > MAX_PASSWORD_LENGTH) {
+    return jsonNoStore(
+      { ok: false, code: 'missing_password', error: 'Enter your password to continue.' },
+      400,
     );
   }
 
-  if (!password) {
-    return NextResponse.json(
-      { ok: false, code: 'missing_password', error: 'Enter your password to continue.' },
-      { status: 400 },
+  const accountLimit = checkRateLimit(`login:acct:${clientIp}:${email}`, 10, 5 * 60 * 1000);
+  if (!accountLimit.allowed) {
+    return jsonNoStore(
+      { ok: false, code: 'rate_limited', error: 'Too many sign-in attempts. Try again shortly.' },
+      429,
+      { 'Retry-After': String(accountLimit.retryAfterSeconds) },
     );
   }
 
@@ -166,42 +170,31 @@ export async function POST(request: NextRequest) {
     if (error) {
       const lower = error.message?.toLowerCase() ?? '';
       if (lower.includes('email not confirmed')) {
-        return NextResponse.json(
+        return jsonNoStore(
           { ok: false, code: 'email_not_confirmed', error: 'Email address not confirmed.' },
-          { status: 403 },
+          403,
         );
       }
       if (error.status === 429 || lower.includes('too many') || lower.includes('rate limit')) {
-        return NextResponse.json(
+        return jsonNoStore(
           { ok: false, code: 'rate_limited', error: 'Too many sign-in attempts.' },
-          { status: 429 },
+          429,
         );
       }
-      if (await wasAccountDeleted(email)) {
-        return NextResponse.json(
-          {
-            ok: false,
-            code: 'account_deleted',
-            error: 'This account has been deleted. Create a new account with this email to start fresh.',
-          },
-          { status: 401 },
-        );
-      }
-      return NextResponse.json(
+      // Uniform invalid-credentials response (prevents account / deleted-email enumeration)
+      return jsonNoStore(
         { ok: false, code: 'invalid_credentials', error: 'Incorrect email or password.' },
-        { status: 401 },
+        401,
       );
     }
 
     if (!data.session) {
-      return NextResponse.json(
+      return jsonNoStore(
         { ok: false, code: 'no_session', error: 'Sign-in did not establish an active session.' },
-        { status: 401 },
+        401,
       );
     }
 
-    // If this account was previously deleted but its auth record survived,
-    // restore access to a fresh workspace before routing to any dashboard.
     await restoreAccessAfterDeletion(supabase, data.user);
 
     const isAndroidApp = isAndroidAppRequest({
@@ -245,12 +238,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const response = NextResponse.json({ ok: true, redirectTo }, { status: 200 });
-    response.headers.set('Cache-Control', 'private, no-store, max-age=0');
-    response.headers.set('Pragma', 'no-cache');
+    const response = jsonNoStore({ ok: true, redirectTo }, 200);
 
-    // Commit Supabase SSR cookies directly on the HTTP response as persistent cookies
-    // so Android WebView persists them cleanly across navigations and app restarts.
     for (const cookie of pendingCookies) {
       const options = cookie.options ?? {};
       const isClearing = cookie.value === '' || options.maxAge === 0;
@@ -278,9 +267,9 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch {
-    return NextResponse.json(
+    return jsonNoStore(
       { ok: false, code: 'network_error', error: 'Could not reach the sign-in service.' },
-      { status: 502 },
+      502,
     );
   }
 }

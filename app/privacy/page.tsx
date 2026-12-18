@@ -75,7 +75,8 @@ export default async function PrivacyPolicyPage({
               <li><strong>Role &amp; Business Records:</strong> Livestock identity, milk yields, medicine records, veterinary patient charts/consultations, appointment bookings, agro-vet inventory, POS sales, supplier records, and KRA PIN/license numbers you choose to record.</li>
               <li><strong>User-Generated Content (UGC):</strong> Marketplace listings, forum posts, replies, community events, guides, and content reports or block lists you submit.</li>
               <li><strong>Uploaded Photos:</strong> Photos you explicitly choose from your device camera or gallery (for example animal photos, product photos, or profile avatars). We never access your photo gallery in the background or read your device contacts.</li>
-              <li><strong>Membership &amp; Account Entitlement Metadata:</strong> Workspace access status, 7-day trial timestamps, and membership renewal dates for accounts managed on our separate web billing portal. The Android app itself does not collect payment card details or process in-app digital purchases.</li>
+              <li><strong>Approximate Location (Optional Weather Lookup):</strong> When you view local farm weather, OleraiRanchly uses your network IP region by default. Only if you explicitly tap the GPS weather refresh control does the app request coarse device location, rounded to approximately 1 km precision, solely to fetch your local weather forecast and area label. We do not track background location or store continuous GPS history.</li>
+              <li><strong>Account Entitlement Metadata:</strong> Workspace access status and trial/membership validity windows associated with your account. The Android app does not collect payment card details or process in-app digital purchases.</li>
             </ul>
           </section>
 
@@ -95,12 +96,16 @@ export default async function PrivacyPolicyPage({
             <p>
               OleraiRanchly uses encrypted HTTPS/TLS in transit and relies on trusted infrastructure processors:
               <strong> Supabase</strong> (authentication, PostgreSQL database with Row-Level Security, and private
-              file storage), <strong>Vercel</strong> (application hosting), <strong>Google Play</strong> (Android
-              app distribution), <strong>Safaricom M-Pesa Paybill</strong> (for web-managed subscriptions paid
-              strictly outside the Android app, where transaction reference codes and payer numbers are retained
-              for statutory KRA accounting), and <strong>Resend</strong> (optional weekly report emails when
-              enabled). Data may be processed in secure cloud data centers outside Kenya with appropriate
-              contractual and technical safeguards.
+              file storage), <strong>Vercel</strong> (application hosting and edge security), <strong>Google Play</strong>{' '}
+              (Android app distribution), <strong>Open-Meteo</strong>, <strong>BigDataCloud</strong>, and{' '}
+              <strong>OpenStreetMap Nominatim</strong> (local weather forecast and approximate area-name lookup using
+              rounded ~1 km coordinates when weather is requested),{isAndroidApp ? ' ' : (
+                <>
+                  {' '}<strong>Safaricom M-Pesa Paybill</strong> (for web-managed subscriptions paid strictly outside the
+                  Android app),{' '}
+                </>
+              )}and <strong>Resend</strong> (optional weekly report emails when enabled). Data may be processed in secure
+              cloud data centers outside Kenya with appropriate contractual and technical safeguards.
             </p>
           </section>
 
@@ -120,7 +125,7 @@ export default async function PrivacyPolicyPage({
               any time:
             </p>
             <ul className="list-disc space-y-1.5 pl-5">
-              <li><strong>In-App Deletion:</strong> Open <em>Settings → Account &amp; Security → Delete account &amp; data</em> in any dashboard.</li>
+              <li><strong>In-App Deletion:</strong> Open <em>Settings</em> in any dashboard (<em>Privacy &amp; data → Delete account</em> in Farmer, <em>Account security &amp; workspace data → Delete</em> in Veterinarian, or <em>Privacy, Legal &amp; Account Deletion → Delete Account &amp; Data</em> in Agro-Vet) or tap <em>Delete Account &amp; Data</em> in the dashboard footer.</li>
               <li><strong>Web Deletion Portal:</strong> Request deletion anytime at{' '}
                 <Link href="/account-deletion" className="font-semibold text-[#6EE7B7] underline underline-offset-4 hover:text-white">
                   /account-deletion

@@ -1,4 +1,5 @@
 import type { ListingCategory, MarketplaceListing } from './marketplace';
+import { sanitizeImageUrl } from './security';
 import { createClient } from './supabase/client';
 
 export type AgroProductCategory = 'Feed' | 'Drugs' | 'Supplements' | 'Equipment';
@@ -715,6 +716,9 @@ export function toAgroStoreProductFromListing(listing: MarketplaceListing): Agro
     ...(record as AgroStoreProduct),
     shopOwnerId: listing.ownerId,
     publishedOnline: true,
+    buyPrice: 0,
+    minNegotiablePrice: undefined,
+    imageUrl: sanitizeImageUrl(record.imageUrl) ?? undefined,
   };
 }
 

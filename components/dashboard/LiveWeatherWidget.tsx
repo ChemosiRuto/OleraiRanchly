@@ -437,7 +437,7 @@ function WeatherDetailsModal({
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[10px] text-white/60">
                 <span className="inline-flex items-center gap-1.5">
                   <ShieldCheck aria-hidden="true" className="size-3.5 text-[#34D399]" />
-                  GPS coordinates stay on your device for local weather only
+                  Approximate location (~1 km) is used only to fetch your local weather forecast and area label
                 </span>
                 {data.location.accuracyMeters && (
                   <span className="font-mono">±{data.location.accuracyMeters}m</span>

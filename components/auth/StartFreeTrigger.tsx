@@ -589,6 +589,7 @@ function SignupDialog({
                   <Link
                     href="/terms"
                     target="_blank"
+                    rel="noopener noreferrer"
                     className="font-semibold text-[#004700] underline underline-offset-2"
                   >
                     Terms of Service
@@ -597,6 +598,7 @@ function SignupDialog({
                   <Link
                     href="/privacy"
                     target="_blank"
+                    rel="noopener noreferrer"
                     className="font-semibold text-[#004700] underline underline-offset-2"
                   >
                     Privacy Policy

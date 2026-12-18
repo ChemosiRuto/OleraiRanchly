@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { LAST_ROLE_COOKIE } from '@/lib/appMode';
+import { PRIVATE_NO_STORE_HEADERS, verifySameOrigin } from '@/lib/security';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,14 @@ type PendingCookie = {
 };
 
 export async function POST(request: NextRequest) {
+  const originCheck = verifySameOrigin(request);
+  if (!originCheck.ok) {
+    return NextResponse.json(
+      { ok: false, error: originCheck.reason },
+      { status: 403, headers: PRIVATE_NO_STORE_HEADERS },
+    );
+  }
+
   const config = getSupabasePublicConfig();
   const pendingCookies: PendingCookie[] = [];
 

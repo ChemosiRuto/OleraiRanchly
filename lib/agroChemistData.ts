@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/client';
+import { sanitizeImageUrl } from '@/lib/security';
 import { toFarmerMarketplaceListing, type AgroStoreProduct } from '@/lib/agroCommerce';
 
 export class AgroChemistDataError extends Error {
@@ -94,27 +95,20 @@ function isAgroStoreProduct(value: unknown): value is AgroStoreProduct {
 
 function sanitizeProductForMarketplace(product: AgroStoreProduct, ownerId: string): AgroStoreProduct {
   const safeSell = Math.max(1, Math.round(product.sellPrice));
-  const safeBuy = Math.max(0, Math.round(product.buyPrice || 0));
   const safeStock = Math.max(0, Math.floor(product.stock));
-  let safeMinNeg = product.minNegotiablePrice;
-  if (product.negotiable && typeof safeMinNeg === 'number') {
-    if (safeMinNeg >= safeSell) {
-      safeMinNeg = Math.max(safeBuy, Math.floor(safeSell * 0.9));
-      if (safeMinNeg >= safeSell) safeMinNeg = undefined;
-    } else if (safeMinNeg < safeBuy) {
-      safeMinNeg = safeBuy < safeSell ? safeBuy : undefined;
-    }
-  } else {
-    safeMinNeg = undefined;
-  }
+  const safeImageUrl = sanitizeImageUrl(product.imageUrl) ?? undefined;
 
+  // Strip confidential wholesale/margin fields before publishing to public marketplace_listings
   return {
     ...product,
     shopOwnerId: ownerId,
-    buyPrice: safeBuy,
+    buyPrice: 0,
     sellPrice: safeSell,
     stock: safeStock,
-    minNegotiablePrice: safeMinNeg,
+    minStock: 0,
+    unitsSold30d: 0,
+    minNegotiablePrice: undefined,
+    imageUrl: safeImageUrl,
   };
 }
 

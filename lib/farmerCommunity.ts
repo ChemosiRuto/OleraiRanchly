@@ -992,7 +992,12 @@ function toIcsTimestamp(dateIso: string, hhmm: string): string {
 export function downloadEventIcs(event: CommunityEvent): void {
   if (typeof window === 'undefined') return;
   const escapeIcs = (value: string) =>
-    value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+    value
+      .replace(/\r\n?/g, '\n')
+      .replace(/\\/g, '\\\\')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,')
+      .replace(/\n/g, '\\n');
 
   const dtStart = toIcsTimestamp(event.eventDate, event.startTime);
   const dtEnd = toIcsTimestamp(event.endDate || event.eventDate, event.endTime || event.startTime);

@@ -301,13 +301,17 @@ export default function FarmerCommunitySection({
     if (!reportTarget) return;
     setReportSubmitting(true);
     try {
-      await submitContentReport({
+      const res = await submitContentReport({
         targetType: reportTarget.targetType,
         targetId: reportTarget.targetId,
         reportedUserIdentifier: reportTarget.reportedUserIdentifier,
         reason: reportReason,
         details: reportDetails,
       });
+      if (!res.ok) {
+        onNotify('Could not submit report right now. Check your connection and try again.');
+        return;
+      }
       setReportTarget(null);
       setReportDetails('');
       setReportReason(UGC_REPORT_REASONS[0]);
@@ -413,6 +417,12 @@ export default function FarmerCommunitySection({
     const query = eventSearch.trim().toLowerCase();
     return [...data.events]
       .filter((event) => {
+        if (
+          !isOwnedByMe(event.createdBy, event.createdByEmail) &&
+          isAuthorBlocked(event.createdBy, event.createdByEmail, event.organizer)
+        ) {
+          return false;
+        }
         if (selectedEventCategory === 'My RSVPs' && !rsvpedEventSet.has(event.id)) return false;
         if (
           selectedEventCategory !== 'All Events' &&
@@ -431,12 +441,18 @@ export default function FarmerCommunitySection({
         );
       })
       .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
-  }, [data.events, eventSearch, selectedEventCategory, rsvpedEventSet]);
+  }, [data.events, eventSearch, selectedEventCategory, rsvpedEventSet, isOwnedByMe, isAuthorBlocked]);
 
   // Filtered Guides
   const filteredGuides = useMemo(() => {
     const query = learningSearch.trim().toLowerCase();
     return data.guides.filter((guide) => {
+      if (
+        !isOwnedByMe(guide.createdBy, guide.createdByEmail) &&
+        isAuthorBlocked(guide.createdBy, guide.createdByEmail, '')
+      ) {
+        return false;
+      }
       if (selectedLearningCategory === 'Saved' && !savedGuideSet.has(guide.id)) return false;
       if (
         selectedLearningCategory !== 'All Guides' &&
@@ -453,20 +469,27 @@ export default function FarmerCommunitySection({
         guide.category.toLowerCase().includes(query)
       );
     });
-  }, [data.guides, learningSearch, selectedLearningCategory, savedGuideSet]);
+  }, [data.guides, learningSearch, selectedLearningCategory, savedGuideSet, isOwnedByMe, isAuthorBlocked]);
 
   // Filtered Groups
   const filteredGroups = useMemo(() => {
     const query = groupSearch.trim().toLowerCase();
-    if (!query) return data.groups;
-    return data.groups.filter(
-      (g) =>
+    return data.groups.filter((g) => {
+      if (
+        !isOwnedByMe(g.createdBy, g.createdByEmail) &&
+        isAuthorBlocked(g.createdBy, g.createdByEmail, g.mentorName)
+      ) {
+        return false;
+      }
+      if (!query) return true;
+      return (
         g.name.toLowerCase().includes(query) ||
         g.county.toLowerCase().includes(query) ||
         g.focus.toLowerCase().includes(query) ||
-        g.description.toLowerCase().includes(query),
-    );
-  }, [data.groups, groupSearch]);
+        g.description.toLowerCase().includes(query)
+      );
+    });
+  }, [data.groups, groupSearch, isOwnedByMe, isAuthorBlocked]);
 
   const activePost: ForumPost | null = useMemo(
     () => (activePostId ? data.posts.find((p) => p.id === activePostId) ?? null : null),
@@ -1930,7 +1953,7 @@ export default function FarmerCommunitySection({
                         >
                           {evt.category}
                         </span>
-                        {isOwner && (
+                        {isOwner ? (
                           <button
                             type="button"
                             onClick={() => void handleDeleteEvent(evt.id)}
@@ -1939,6 +1962,40 @@ export default function FarmerCommunitySection({
                           >
                             <Trash2 className="size-3.5" />
                           </button>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReportTarget({
+                                  targetType: 'community_event',
+                                  targetId: evt.id,
+                                  reportedUserIdentifier: evt.createdByEmail || evt.createdBy || evt.organizer,
+                                  authorName: evt.organizer,
+                                  preview: evt.title,
+                                })
+                              }
+                              aria-label="Report event"
+                              title="Report event"
+                              className="flex size-8 items-center justify-center rounded-lg border border-[#24372D] bg-[#0B1511] text-[#9AA9A0] hover:border-[#FBBF24]/50 hover:text-[#FCD34D]"
+                            >
+                              <Flag className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleBlockAuthor(
+                                  evt.createdByEmail || evt.createdBy || evt.organizer,
+                                  evt.organizer,
+                                )
+                              }
+                              aria-label={`Block ${evt.organizer}`}
+                              title={`Block ${evt.organizer}`}
+                              className="flex size-8 items-center justify-center rounded-lg border border-[#24372D] bg-[#0B1511] text-[#9AA9A0] hover:border-[#F97362]/50 hover:text-[#FCA5A5]"
+                            >
+                              <Ban className="size-3.5" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
@@ -2128,7 +2185,7 @@ export default function FarmerCommunitySection({
                               Done
                             </span>
                           )}
-                          {isOwner && (
+                          {isOwner ? (
                             <button
                               type="button"
                               onClick={() => void handleDeleteGuide(guide.id)}
@@ -2137,6 +2194,40 @@ export default function FarmerCommunitySection({
                             >
                               <Trash2 className="size-3.5" />
                             </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setReportTarget({
+                                    targetType: 'community_guide',
+                                    targetId: guide.id,
+                                    reportedUserIdentifier: guide.createdByEmail || guide.createdBy || guide.id,
+                                    authorName: 'Guide author',
+                                    preview: guide.title,
+                                  })
+                                }
+                                aria-label="Report guide"
+                                title="Report guide"
+                                className="flex size-7 items-center justify-center rounded-md border border-[#24372D] bg-[#0B1511] text-[#9AA9A0] hover:border-[#FBBF24]/50 hover:text-[#FCD34D]"
+                              >
+                                <Flag className="size-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleBlockAuthor(
+                                    guide.createdByEmail || guide.createdBy || guide.id,
+                                    'Guide author',
+                                  )
+                                }
+                                aria-label="Block guide author"
+                                title="Block guide author"
+                                className="flex size-7 items-center justify-center rounded-md border border-[#24372D] bg-[#0B1511] text-[#9AA9A0] hover:border-[#F97362]/50 hover:text-[#FCA5A5]"
+                              >
+                                <Ban className="size-3.5" />
+                              </button>
+                            </>
                           )}
                         </div>
                       </div>
@@ -2277,7 +2368,7 @@ export default function FarmerCommunitySection({
                           <h3 className="mt-2.5 text-base font-bold text-[#F0F5F2]">{group.name}</h3>
                           <p className="mt-0.5 text-xs font-semibold text-[#34D399]">{group.focus}</p>
                         </div>
-                        {isOwner && (
+                        {isOwner ? (
                           <button
                             type="button"
                             onClick={() => void handleDeleteGroup(group.id)}
@@ -2286,6 +2377,40 @@ export default function FarmerCommunitySection({
                           >
                             <Trash2 className="size-3.5" />
                           </button>
+                        ) : (
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReportTarget({
+                                  targetType: 'community_group',
+                                  targetId: group.id,
+                                  reportedUserIdentifier: group.createdByEmail || group.createdBy || group.mentorName,
+                                  authorName: group.mentorName,
+                                  preview: group.name,
+                                })
+                              }
+                              aria-label="Report group"
+                              title="Report group"
+                              className="flex size-8 items-center justify-center rounded-lg border border-[#24372D] bg-[#0B1511] text-[#9AA9A0] hover:border-[#FBBF24]/50 hover:text-[#FCD34D]"
+                            >
+                              <Flag className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleBlockAuthor(
+                                  group.createdByEmail || group.createdBy || group.mentorName,
+                                  group.mentorName,
+                                )
+                              }
+                              aria-label={`Block ${group.mentorName}`}
+                              title={`Block ${group.mentorName}`}
+                              className="flex size-8 items-center justify-center rounded-lg border border-[#24372D] bg-[#0B1511] text-[#9AA9A0] hover:border-[#F97362]/50 hover:text-[#FCA5A5]"
+                            >
+                              <Ban className="size-3.5" />
+                            </button>
+                          </div>
                         )}
                       </div>
 

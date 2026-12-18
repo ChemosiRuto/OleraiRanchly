@@ -36,13 +36,17 @@ export async function resolveDashboardFirstName(
 
   // Avoid an extra auth.getUser() round-trip when verified JWT claims already provided userId.
   if (!userId) {
-    const { data: userRes } = await supabase.auth.getUser();
-    const user = userRes.user;
-    if (!user) {
+    try {
+      const { data: userRes } = await supabase.auth.getUser();
+      const user = userRes.user;
+      if (!user) {
+        return { firstName: extractFirstName([], email, fallback), fullName: '' };
+      }
+      userId = user.id;
+      meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+    } catch {
       return { firstName: extractFirstName([], email, fallback), fullName: '' };
     }
-    userId = user.id;
-    meta = (user.user_metadata ?? {}) as Record<string, unknown>;
   }
 
   const metaFirst = typeof meta.first_name === 'string' ? meta.first_name.trim() : '';
@@ -53,7 +57,7 @@ export async function resolveDashboardFirstName(
     [metaFirst, metaLast].filter(Boolean).join(' ').trim() ||
     metaName;
 
-  const [sharedRes, farmerRes, agroRes, vetRes] = await Promise.all([
+  const [sharedSettled, farmerSettled, agroSettled, vetSettled] = await Promise.allSettled([
     supabase
       .from('profiles')
       .select('first_name, last_name, full_name')
@@ -76,15 +80,29 @@ export async function resolveDashboardFirstName(
       .maybeSingle(),
   ]);
 
-  const shared = (sharedRes.data ?? null) as {
+  const shared = (
+    sharedSettled.status === 'fulfilled' ? sharedSettled.value.data : null
+  ) as {
     first_name?: string | null;
     last_name?: string | null;
     full_name?: string | null;
   } | null;
 
-  const farmerFullName = ((farmerRes.data as { full_name?: string | null } | null)?.full_name ?? '').trim();
-  const agroFullName = ((agroRes.data as { owner_full_name?: string | null } | null)?.owner_full_name ?? '').trim();
-  const vetFullName = ((vetRes.data as { full_name?: string | null } | null)?.full_name ?? '').trim();
+  const farmerFullName = (
+    (farmerSettled.status === 'fulfilled'
+      ? (farmerSettled.value.data as { full_name?: string | null } | null)?.full_name
+      : null) ?? ''
+  ).trim();
+  const agroFullName = (
+    (agroSettled.status === 'fulfilled'
+      ? (agroSettled.value.data as { owner_full_name?: string | null } | null)?.owner_full_name
+      : null) ?? ''
+  ).trim();
+  const vetFullName = (
+    (vetSettled.status === 'fulfilled'
+      ? (vetSettled.value.data as { full_name?: string | null } | null)?.full_name
+      : null) ?? ''
+  ).trim();
 
   const activeRoleFullName =
     role === 'farmer' ? farmerFullName : role === 'agro-chemist' ? agroFullName : vetFullName;

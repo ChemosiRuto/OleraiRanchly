@@ -68,8 +68,8 @@ export default async function AccountDeletionPage({
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#34D399]">USER DATA RIGHTS</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-white">Delete your OleraiRanchly account</h1>
           <p className="mt-2 text-sm leading-relaxed text-[#9AA9A0]">
-            You can permanently delete your OleraiRanchly account and associated data directly here on the web or
-            inside the app under <strong>Settings → Account &amp; Security</strong>.
+            You can permanently delete your OleraiRanchly account and associated data directly here or from{' '}
+            <strong>Settings</strong> (or the footer <strong>Delete Account &amp; Data</strong> link) in any workspace.
           </p>
         </header>
 
@@ -83,12 +83,13 @@ export default async function AccountDeletionPage({
           </ul>
           <p className="mt-3 text-[11px] text-[#829189]">
             <strong>Statutory retention note:</strong> Minimal deletion-request timestamps or legally mandated tax/fraud
-            compliance records may be retained only where required by Kenyan law. Any active web-managed membership
-            should also be cancelled on the OleraiRanchly web billing page to stop future renewals.
+            compliance records may be retained only where required by Kenyan law.{!isAndroidApp && (
+              <> Any active web-managed membership should also be cancelled on the web billing page to stop future renewals.</>
+            )}
           </p>
         </div>
 
-        <AccountDeletionClient signedInEmail={signedInEmail} />
+        <AccountDeletionClient signedInEmail={signedInEmail} isAndroidApp={isAndroidApp} />
 
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[#1F3429] pt-6 text-xs text-[#718178]">
           <span>© 2026 OleraiRanchly</span>

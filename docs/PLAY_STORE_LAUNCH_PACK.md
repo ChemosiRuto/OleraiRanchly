@@ -8,14 +8,13 @@ This document is the complete operational handbook for publishing **OleraiRanchl
 
 - **Web & API Hosting:** Next.js 16 App Router (SSR + Route Handlers) deployed on **Vercel** over HTTPS with custom domain (e.g. `https://olerairanchly.com`).
 - **Database, Auth & Storage:** **Supabase** (PostgreSQL + Row Level Security + Supabase Auth + private `animal-photos` Storage bucket).
-- **Android Distribution:** **Google Play Trusted Web Activity (TWA)** built with `@bubblewrap/cli` (`targetSdkVersion` ≥ 35 / Android 15+) with **`enablePlayBilling: false`** (zero `com.android.vending.BILLING` permission).
+- **Android Distribution:** **Capacitor 8 Android App** (`mobile-android/`, `targetSdkVersion = 36` / Android 16, `minSdkVersion = 24`, R8/ProGuard enabled, `allowBackup="false"`, zero `com.android.vending.BILLING` permission), built and signed in `.github/workflows/build-android-apk.yml`.
 - **Automatic Login-Only Consumption Android App Mode:**
-  - `app/manifest.ts` launches the Android TWA at `/portal?source=android-app`.
-  - `proxy.ts` sets the `olerai_app_mode=android` cookie automatically whenever `?source=android-app` or `X-Requested-With: com.olerairanchly.app` is detected.
-  - Inside Android App Mode, `/login` is strictly **login-only** (no in-app signup button, no pricing), `/portal` displays only each dashboard's Active/Locked status with neutral non-clickable text, and `/billing` + `/api/billing/paybill-claim` are hard-blocked (zero checkout UI, zero clickable billing links, zero anti-steering risk).
+  - `mobile-android/capacitor.config.json` launches at `https://olerai-ranchly.vercel.app` with `appStartPath: "/portal?source=android-app"` and appends `OleraiRanchlyAndroidApp/1.0` to the WebView `User-Agent`.
+  - `proxy.ts` enforces Android App Mode on native signals (cannot be bypassed by `?source=web`), redirects `/` directly to `/portal?source=android-app`, blocks `/api/auth/signup` and `/api/billing/paybill-claim` with HTTP 403, and renders strictly neutral login-only copy with zero pricing or web-purchase steering.
 - **PWA Assets Installed in Repo:**
   - Web App Manifest: `app/manifest.ts` → `/manifest.webmanifest`
-  - Service Worker & Offline Fallback: `public/sw.js`, `components/pwa/ServiceWorkerRegister.tsx`, `app/offline/page.tsx`
+  - Service Worker & Self-Contained Offline Fallback: `public/sw.js`, `public/offline.html`, `components/pwa/ServiceWorkerRegister.tsx`
   - Launcher & Maskable Icons: `public/icons/icon-192.png`, `public/icons/icon-512.png`, `public/icons/icon-maskable-512.png`, `public/icons/apple-touch-icon.png`
   - Digital Asset Links Template: `public/.well-known/assetlinks.json`
 
@@ -63,7 +62,7 @@ Declare all data collected via Supabase (encrypted in transit via HTTPS/TLS; del
 | **Personal info** | Name | Yes | No (except user-published marketplace/vet profiles) | App functionality, Account management |
 | **Personal info** | Email address | Yes | No | App functionality, Account management, Auth |
 | **Personal info** | Phone number | Optional | Only when user publishes a listing, vet profile, or order | App functionality |
-| **Location** | Approximate location (County / Town) | Yes (user-entered) | Shown on public listings/vet directory if published | App functionality |
+| **Location** | Approximate location (County/Town + IP / optional user-initiated coarse ~1 km weather lookup) | Yes (user-entered + optional weather tap) | Rounded ~1 km coordinates sent only to Open-Meteo / BigDataCloud / Nominatim for weather; County shown on public listings/vet directory if published | App functionality |
 | **Photos and videos** | Photos | Optional | Stored privately in Supabase Storage (or shown on public listings you post) | App functionality |
 | **App activity** | User-generated content (forum posts, replies, listings, farm/clinical records) | Yes | Visible to signed-in users where posted publicly | App functionality |
 | **Financial info** | Payment / card info | **No** (not collected in Android app) | No | N/A |
@@ -77,9 +76,9 @@ Declare all data collected via Supabase (encrypted in transit via HTTPS/TLS; del
 
 ### E. User-Generated Content (UGC) Moderation Compliance
 - Mandatory Terms of Service acceptance checkbox on signup (`components/auth/StartFreeTrigger.tsx`).
-- In-app **Report content** & **Block user/seller** controls implemented on:
-  - Community Forum discussions & replies (`components/dashboard/FarmerCommunitySection.tsx`)
-  - Marketplace listings (`components/dashboard/FarmerDashboard.tsx` → `ListingDetailsModal`)
+- In-app **Report content** & **Block user/seller** controls implemented across all UGC surfaces:
+  - Community Forum discussions, replies, events, learning guides, and farmer groups (`components/dashboard/FarmerCommunitySection.tsx`)
+  - Community Marketplace listings & Agro-Vet published storefront products (`components/dashboard/FarmerDashboard.tsx` & `components/dashboard/MarketplaceImageLightbox.tsx`)
 - Reports and blocks persist to `public.content_reports` and `public.user_blocks` (with immediate client-side hiding).
 - Review reported items in Supabase (`public.content_reports`) within 24 hours and remove violating posts/accounts.
 
@@ -100,10 +99,14 @@ on conflict (owner_id, role) do update
 
 ## 4. Production Deployment Steps (Vercel + Supabase)
 
-1. **Apply Database Migration in Supabase:**
-   - Open Supabase SQL Editor and run:
-     `supabase/migrations/202612030017_play_store_security_and_compliance.sql`
-   - Verify RLS is active on `patients`, `consultations`, `follow_ups`, `vet_booking_slots`, `vet_appointment_bookings`, `vet_surveillance_logs`, `content_reports`, `user_blocks`, and `account_deletion_requests`.
+1. **Apply Database Migrations in Supabase (in order through `0021`):**
+   - Ensure all migrations in `supabase/migrations/` are applied, including:
+     - `supabase/migrations/202612030017_play_store_security_and_compliance.sql`
+     - `supabase/migrations/202612080018_subscription_payment_claims.sql`
+     - `supabase/migrations/202612120019_farmer_expenses_and_triple_milk.sql`
+     - `supabase/migrations/202612150020_account_deletion_and_restoration.sql`
+     - `supabase/migrations/202612180021_comprehensive_security_and_rls_hardening.sql` (least-privilege grants, hardened `place_agro_chemist_order`, verified-vet & booking integrity triggers, trial-reset protection)
+   - Verify RLS is active on all tables and `authenticated` cannot call `approve_paybill_subscription_claim` or `TRUNCATE`.
 2. **Configure Supabase Auth URLs:**
    - *Authentication → URL Configuration*:
      - **Site URL:** `https://<your-production-domain>`
@@ -124,25 +127,18 @@ on conflict (owner_id, role) do update
 
 ---
 
-## 5. Building & Uploading the Android App Bundle (`.aab`) with Bubblewrap TWA
+## 5. Building & Uploading the Android App Bundle (`.aab`) with Capacitor 8
 
-Once live on your production HTTPS domain:
+The repository builds the signed release `.aab` automatically via `.github/workflows/build-android-apk.yml` (using `mobile-android/`, `targetSdkVersion = 36`, R8 minification, and zero Play Billing permissions):
 
-```bash
-npm install -g @bubblewrap/cli
-mkdir olerai-twa && cd olerai-twa
-bubblewrap init --manifest=https://<your-domain>/manifest.webmanifest
-```
-
-When prompted by Bubblewrap:
-- **Package ID:** `com.olerairanchly.app` (must match `public/.well-known/assetlinks.json` and `lib/appMode.ts`)
-- **Play Billing / Digital Goods API:** Select **No** (`enablePlayBilling: false`) so zero Google Play Billing permissions are added to the `.aab`.
-- **Build release bundle:**
-  ```bash
-  bubblewrap build
-  ```
-- Upload `app-release-bundle.aab` to **Google Play Console → Testing → Closed testing** (new personal Play Console accounts require 12 opted-in testers for 14 continuous days before Production release).
-- Copy the **App Signing SHA-256 certificate fingerprint** from **Play Console → Setup → App signing**, replace `REPLACE_WITH_GOOGLE_PLAY_APP_SIGNING_SHA256_FINGERPRINT` in `public/.well-known/assetlinks.json`, commit, and redeploy to Vercel. This verifies your domain and removes the browser address bar inside the Android app.
+1. Generate your upload keystore (`keytool -genkey -v -keystore olerai-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias olerai`) and base64-encode it into GitHub Actions secrets:
+   - `ANDROID_KEYSTORE_BASE64`
+   - `ANDROID_KEYSTORE_PASSWORD`
+   - `ANDROID_KEY_ALIAS`
+   - `ANDROID_KEY_PASSWORD`
+2. Trigger `.github/workflows/build-android-apk.yml` (or push to `main`) and download the signed `app-release.aab` artifact.
+3. Upload `app-release.aab` to **Google Play Console → Testing → Closed testing** (new personal Play Console accounts require 12 opted-in testers for 14 continuous days before Production release).
+4. Copy the **App Signing SHA-256 certificate fingerprint** from **Play Console → Setup → App signing**, replace `REPLACE_WITH_GOOGLE_PLAY_APP_SIGNING_SHA256_FINGERPRINT` in `public/.well-known/assetlinks.json`, commit, and redeploy to Vercel.
 
 ---
 

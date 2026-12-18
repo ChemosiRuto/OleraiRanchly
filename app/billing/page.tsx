@@ -23,7 +23,6 @@ import {
 import type { DashboardAccess, DashboardRole } from '@/lib/dashboardAccess';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
-import { getVerifiedClaims } from '@/lib/supabase/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,9 +81,8 @@ export default async function WebBillingPage({
               Memberships are not purchased inside this Android app
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-zinc-600">
-              OleraiRanchly for Android is a login-only companion app for existing members. Choose
-              or renew your workspace plan on the OleraiRanchly website in your browser, then sign
-              in here to access your purchased dashboard(s).
+              OleraiRanchly for Android is a login-only companion app for existing accounts. Digital
+              memberships and billing are not available inside this Android app.
             </p>
             <Link
               href="/portal"
@@ -103,15 +101,15 @@ export default async function WebBillingPage({
   const supabase = await createClient();
   if (!supabase) redirect('/login?authError=configuration');
 
-  const { claims, error } = await getVerifiedClaims(supabase);
-  if (error || !claims) redirect('/login?authError=unauthorized&next=%2Fbilling');
+  const { data: userData, error } = await supabase.auth.getUser();
+  if (error || !userData.user) redirect('/login?authError=unauthorized&next=%2Fbilling');
 
-  const userId = typeof claims.sub === 'string' ? claims.sub : '';
-  const email = typeof claims.email === 'string' ? claims.email : '';
+  const userId = userData.user.id;
+  const email = userData.user.email ?? '';
   const accountReference = buildPaybillAccountReference(userId);
   const paybillConfig = getPaybillPublicConfig();
 
-  const [farmerRes, vetRes, agroRes, claimsRes] = await Promise.all([
+  const [farmerSettled, vetSettled, agroSettled, claimsSettled] = await Promise.allSettled([
     supabase.rpc('get_dashboard_access', { p_role: 'farmer' }),
     supabase.rpc('get_dashboard_access', { p_role: 'veterinarian' }),
     supabase.rpc('get_dashboard_access', { p_role: 'agro-chemist' }),
@@ -126,6 +124,11 @@ export default async function WebBillingPage({
           .limit(20)
       : Promise.resolve({ data: [] as PaymentClaimRecord[], error: null }),
   ]);
+
+  const farmerRes = farmerSettled.status === 'fulfilled' ? farmerSettled.value : { data: null, error: farmerSettled.reason };
+  const vetRes = vetSettled.status === 'fulfilled' ? vetSettled.value : { data: null, error: vetSettled.reason };
+  const agroRes = agroSettled.status === 'fulfilled' ? agroSettled.value : { data: null, error: agroSettled.reason };
+  const claimsRes = claimsSettled.status === 'fulfilled' ? claimsSettled.value : { data: [] as PaymentClaimRecord[], error: claimsSettled.reason };
 
   const mapAccess = (role: DashboardRole, res: { data: unknown; error: unknown }): RoleAccessSummary => {
     const parsed =

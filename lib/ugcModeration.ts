@@ -88,9 +88,9 @@ export async function submitContentReport(input: {
       details: input.details?.trim().slice(0, 1000) || null,
     });
 
-    return { ok: true, persistedRemote: !error };
+    return { ok: !error, persistedRemote: !error };
   } catch {
-    return { ok: true, persistedRemote: false };
+    return { ok: false, persistedRemote: false };
   }
 }
 

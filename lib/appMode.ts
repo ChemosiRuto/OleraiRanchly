@@ -55,11 +55,27 @@ export function isAndroidAppUserAgent(userAgent?: string | null): boolean {
   return userAgent.includes(ANDROID_APP_USER_AGENT_TOKEN);
 }
 
+export function isNativeAndroidSignal({
+  requestedWith,
+  referer,
+  userAgent,
+}: {
+  requestedWith?: string | null;
+  referer?: string | null;
+  userAgent?: string | null;
+}): boolean {
+  return (
+    isAndroidTwaPackage(requestedWith) ||
+    isAndroidTwaReferer(referer) ||
+    isAndroidAppUserAgent(userAgent)
+  );
+}
+
 /**
  * Detects whether a request originates from the Android app (Capacitor shell or TWA).
  * Inside the Android app, OleraiRanchly runs strictly in Consumption-Only mode:
  * zero in-app digital checkout, zero clickable links to external web payment pages,
- * and static text-only membership notices per Google Play Payments Policy.
+ * and neutral account-only messaging per Google Play Payments Policy.
  */
 export function isAndroidAppRequest({
   cookieValue,
@@ -74,12 +90,12 @@ export function isAndroidAppRequest({
   referer?: string | null;
   userAgent?: string | null;
 }): boolean {
+  // Authoritative native Android WebView / TWA headers always win and cannot be bypassed via ?source=web.
+  if (isNativeAndroidSignal({ requestedWith, referer, userAgent })) return true;
+
   const source = Array.isArray(sourceParam) ? sourceParam[0] : sourceParam;
   if (source === 'web') return false;
   if (source === ANDROID_APP_SOURCE) return true;
   if (cookieValue === 'android') return true;
-  if (isAndroidTwaPackage(requestedWith)) return true;
-  if (isAndroidTwaReferer(referer)) return true;
-  if (isAndroidAppUserAgent(userAgent)) return true;
   return false;
 }

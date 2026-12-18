@@ -57,19 +57,31 @@ export async function loadDashboardPageContext(role: DashboardRole): Promise<Das
       ? (claims.user_metadata as Record<string, unknown>)
       : null;
 
-  const [accessRes, displayName] = await Promise.all([
+  const [accessSettled, displayNameSettled] = await Promise.allSettled([
     supabase.rpc('get_dashboard_access', { p_role: role }),
     resolveDashboardFirstName(supabase, email, role, { userId, userMetadata }),
   ]);
 
-  if (accessRes.error || !accessRes.data || typeof accessRes.data !== 'object') {
+  if (
+    accessSettled.status !== 'fulfilled' ||
+    accessSettled.value.error ||
+    !accessSettled.value.data ||
+    typeof accessSettled.value.data !== 'object'
+  ) {
     redirect('/portal?accessError=entitlement');
   }
 
-  const access = accessRes.data as DashboardAccess;
+  const access = accessSettled.value.data as DashboardAccess;
   if (!access.allowed) {
     redirect('/portal?accessRequired=' + role);
   }
+
+  const fallbackFirstName =
+    role === 'farmer' ? 'Farmer' : role === 'veterinarian' ? 'Doctor' : 'Agro-Vet';
+  const displayName =
+    displayNameSettled.status === 'fulfilled'
+      ? displayNameSettled.value
+      : { firstName: fallbackFirstName, fullName: '' };
 
   return {
     access,
