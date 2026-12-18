@@ -586,7 +586,7 @@ function MultiAxisLineChart({ data, compact = false }: { data: DailySales[]; com
             <path d={unitsPath} fill="none" stroke="#22d3ee" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" />
 
             {data.map((d, i) => (
-              <g key={d.label}>
+              <g key={`${d.label}-${i}`}>
                 <circle cx={x(i)} cy={yRevenue(d.revenue)} r={active === i ? 6 : 4} fill="#fbbf24" stroke="var(--bg)" strokeWidth={2} />
                 <circle cx={x(i)} cy={yUnits(d.units)} r={active === i ? 6 : 4} fill="#22d3ee" stroke="var(--bg)" strokeWidth={2} />
                 <text x={x(i)} y={baseline + 24} textAnchor="middle" fontSize={12} fontWeight={700} fill={active === i ? 'var(--text)' : 'var(--text-muted)'}>{d.label}</text>
@@ -806,7 +806,7 @@ function OverviewPage({ products, sales, debts, openPOS, onViewSale, onCollect, 
     <div className="overview-page">
       <div className="overview-heading">
         <PageHeader name={base.name} greeting={base.greeting} subtitle="Live business overview" />
-        <div className="w-full max-w-full sm:w-auto sm:min-w-[230px] sm:max-w-[300px]">
+        <div className="flex w-full min-w-0 max-w-full sm:w-auto sm:min-w-[240px] sm:max-w-[320px]">
           <LiveWeatherWidget weather={gpsWeather} theme="agro" variant="pill" />
         </div>
       </div>
@@ -898,12 +898,22 @@ function OverviewPage({ products, sales, debts, openPOS, onViewSale, onCollect, 
               <div className="panel-title">✅ KRA eTIMS Status</div>
               <button className="panel-action" type="button" onClick={() => base.go('etims')}>Manage →</button>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: 14, background: etimsPending > 0 ? 'rgba(251,191,36,0.08)' : 'rgba(52,211,153,0.08)', border: `1px solid ${etimsPending > 0 ? 'rgba(251,191,36,0.3)' : 'rgba(52,211,153,0.3)'}`, borderRadius: 12, marginBottom: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: 14, background: etimsPending > 0 ? 'rgba(251,191,36,0.08)' : sales.length === 0 ? 'rgba(251,191,36,0.06)' : 'rgba(52,211,153,0.08)', border: `1px solid ${etimsPending > 0 || sales.length === 0 ? 'rgba(251,191,36,0.3)' : 'rgba(52,211,153,0.3)'}`, borderRadius: 12, marginBottom: 10 }}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 800, fontSize: '0.9rem' }}>{etimsPending > 0 ? `${etimsPending} Invoice${etimsPending === 1 ? '' : 's'} Pending` : 'KRA eTIMS not connected'}</div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>{etimsSynced} of {sales.length} transmitted</div>
+                <div style={{ fontWeight: 800, fontSize: '0.9rem' }}>
+                  {etimsPending > 0
+                    ? `${etimsPending} Invoice${etimsPending === 1 ? '' : 's'} Pending`
+                    : sales.length === 0
+                      ? 'KRA eTIMS not connected'
+                      : 'All Invoices Synced'}
+                </div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                  {sales.length === 0 ? 'No invoices recorded yet' : `${etimsSynced} of ${sales.length} transmitted`}
+                </div>
               </div>
-              <span className={`etims-badge ${etimsPending > 0 ? 'etims-pending' : 'etims-ok'}`}>{etimsPending > 0 ? '⏳ Action needed' : '✓ Synced'}</span>
+              <span className={`etims-badge ${etimsPending > 0 || sales.length === 0 ? 'etims-pending' : 'etims-ok'}`}>
+                {etimsPending > 0 ? '⏳ Action needed' : sales.length === 0 ? 'Not connected' : '✓ Synced'}
+              </span>
             </div>
             <div style={{ fontSize: '0.78rem', color: 'var(--text-mid)', lineHeight: 1.7 }}>
               <div><strong style={{ color: 'var(--text)' }}>PIN:</strong> {base.shopProfile.kraPin || 'Not set'}</div>
@@ -1498,40 +1508,22 @@ function ProductsPage({
                     onClick={() => openEditor(p)}
                     title={`Edit ${displayTitle}`}
                   >
-                    {p.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.imageUrl} alt={displayTitle} />
-                    ) : (
-                      <span style={{ fontSize: '2rem' }}>{p.emoji}</span>
-                    )}
-                    <span
-                      style={{
-                        position: 'absolute',
-                        top: 5,
-                        left: 5,
-                        fontSize: '0.58rem',
-                        padding: '2px 6px',
-                        borderRadius: 999,
-                        fontWeight: 800,
-                        background: isOnline ? 'rgba(6, 78, 59, 0.92)' : 'rgba(15, 23, 42, 0.88)',
-                        color: isOnline ? '#6ee7b7' : '#93c5fd',
-                        border: `1px solid ${isOnline ? 'rgba(52, 211, 153, 0.45)' : 'rgba(96, 165, 250, 0.35)'}`,
-                      }}
-                    >
-                      {isOnline ? (shopOpen ? '🌐 Live' : '🟡 Closed') : '🏪 Shop'}
-                    </span>
-                    <span
-                      className={`pr-stock stock-${status}`}
-                      style={{
-                        position: 'absolute',
-                        top: 5,
-                        right: 5,
-                        fontSize: '0.58rem',
-                        padding: '2px 6px',
-                      }}
-                    >
-                      {label}
-                    </span>
+                    <div className="agro-compact-badges">
+                      <span className={`agro-compact-vis ${isOnline ? 'online' : 'shop'}`}>
+                        {isOnline ? (shopOpen ? '🌐 Live' : '🟡 Closed') : '🏪 Shop'}
+                      </span>
+                      <span className={`pr-stock stock-${status} agro-compact-stock`}>
+                        {label}
+                      </span>
+                    </div>
+                    <div className="agro-compact-thumb">
+                      {p.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p.imageUrl} alt={displayTitle} />
+                      ) : (
+                        <span style={{ fontSize: '2rem' }}>{p.emoji}</span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="agro-compact-body">
@@ -4498,10 +4490,10 @@ function SettingsPage({ fullName, ...base }: PageBase & { fullName: string }) {
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12 }}>
-            <Link href="/privacy" style={{ color: 'var(--amber)', textDecoration: 'underline', textUnderlineOffset: 4 }}>
+            <Link href="/privacy" style={{ color: 'var(--brand-light)', textDecoration: 'underline', textUnderlineOffset: 4 }}>
               Privacy Policy
             </Link>
-            <Link href="/terms" style={{ color: 'var(--amber)', textDecoration: 'underline', textUnderlineOffset: 4 }}>
+            <Link href="/terms" style={{ color: 'var(--brand-light)', textDecoration: 'underline', textUnderlineOffset: 4 }}>
               Terms of Service
             </Link>
             <Link href="/account/update-password" style={{ color: 'var(--text-muted)', textDecoration: 'underline', textUnderlineOffset: 4 }}>
@@ -4839,15 +4831,15 @@ export default function AgroChemistDashboard({
       loadOnlineFarmersFromSupabase(),
     ]);
 
-    const savedState =
-      dashboardStateResult.status === 'fulfilled' ? dashboardStateResult.value : null;
-    const account =
-      accountResult.status === 'fulfilled' ? accountResult.value : {
-        profile: null,
-        settings: null,
-        metadataFullName: '',
-        tablesConfigured: false,
-      };
+    if (dashboardStateResult.status === 'rejected') {
+      throw dashboardStateResult.reason;
+    }
+    if (accountResult.status === 'rejected') {
+      throw accountResult.reason;
+    }
+
+    const savedState = dashboardStateResult.value;
+    const account = accountResult.value;
     const orders = ordersResult.status === 'fulfilled' ? ordersResult.value : [];
     const farmers = farmersResult.status === 'fulfilled' ? farmersResult.value : [];
 
@@ -6580,6 +6572,7 @@ export default function AgroChemistDashboard({
               ? null
               : <div role="status">Loading your shop data from Supabase…</div>
             : renderPage()}
+          <DashboardFooter theme="agro" />
         </main>
       </div>
 
@@ -6722,7 +6715,6 @@ export default function AgroChemistDashboard({
       <div className={`toast${toastState.show ? ' show' : ''}`} role="status" aria-live="polite">
         <span>{toastState.icon}</span><span>{toastState.msg}</span>
       </div>
-        <DashboardFooter />
     </div>
   );
 }

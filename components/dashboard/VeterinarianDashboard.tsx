@@ -1051,7 +1051,7 @@ export default function VeterinarianDashboard({
           </div>
         </section>
 
-        <div className="order-4 md:order-3 mb-5 flex flex-wrap gap-2">
+        <div className="order-4 md:order-3 mb-5 grid grid-cols-2 gap-2 sm:mb-7 sm:gap-4 lg:grid-cols-4">
           <MetricCard
             label="Active patients"
             value={String(supabaseMetrics.activePatients.data)}
@@ -1521,7 +1521,7 @@ export default function VeterinarianDashboard({
           }
         />
 
-        <div className="mb-5 flex flex-wrap gap-2">
+        <div className="mb-5 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
           <MetricCard label="Total consults" value={String(consults.length)} detail="All logged & scheduled" icon={Stethoscope} tone="cyan" />
           <MetricCard label="Upcoming" value={String(upcomingCount)} detail="Planned visits" icon={Clock} tone="blue" />
           <MetricCard label="Completed" value={String(completedCount)} detail="Finished consultations" icon={Check} tone="green" />
@@ -1764,7 +1764,7 @@ export default function VeterinarianDashboard({
           }
         />
 
-        <div className="mb-5 flex flex-wrap gap-2">
+        <div className="mb-5 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
           <MetricCard label="Open slots" value={String(openSlotsCount)} detail="Visible on Farmer Vet & Advisory" icon={CalendarDays} tone="cyan" />
           <MetricCard label="Pending requests" value={String(pendingCount)} detail="Awaiting your confirmation" icon={Clock} tone="amber" />
           <MetricCard label="Confirmed visits" value={String(confirmedCount)} detail="Approved appointments" icon={Check} tone="green" />
@@ -2188,7 +2188,7 @@ export default function VeterinarianDashboard({
           description="Consultation revenue and payment activity across your practice."
         />
 
-        <div className="mb-5 flex flex-wrap gap-2">
+        <div className="mb-5 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
           <MetricCard label="Completed total" value={`KSh ${totalCompletedRevenue.toLocaleString('en-KE')}`} detail={`${totalConsults} consult${totalConsults === 1 ? '' : 's'}`} icon={Coins} tone="green" />
           <MetricCard label="Total consults" value={String(totalConsults)} detail="Completed count" icon={Activity} tone="cyan" />
           <MetricCard label="Avg per consult" value={`KSh ${totalConsults > 0 ? Math.round(totalCompletedRevenue / totalConsults).toLocaleString('en-KE') : '0'}`} detail="Completed average" icon={CreditCard} tone="blue" />
@@ -2322,7 +2322,7 @@ export default function VeterinarianDashboard({
           }
         />
 
-        <div className="mb-5 flex flex-wrap gap-2">
+        <div className="mb-5 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
           <MetricCard label="Week revenue" value={`KSh ${weekEarnings.toLocaleString('en-KE')}`} detail="Last 7 days" icon={Coins} tone="green" />
           <MetricCard label="Week consults" value={String(weekConsults)} detail="Completed" icon={Activity} tone="cyan" />
           <MetricCard label="Active patients" value={String(patients.length)} detail="On your roster" icon={UserRound} tone="blue" />
@@ -2519,7 +2519,7 @@ export default function VeterinarianDashboard({
           }
         />
 
-        <div className="mb-5 flex flex-wrap gap-2">
+        <div className="mb-5 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
           <MetricCard label="Total patients" value={String(patients.length)} detail="Registered livestock" icon={UserRound} tone="cyan" />
           <MetricCard label="Needs care / attention" value={String(activePatients)} detail="Under care, attention, or critical" icon={AlertTriangle} tone="amber" />
           <MetricCard label="Withdrawal alerts" value={String(withdrawalRows.length)} detail="Active milk/meat holds" icon={Pill} tone="purple" />
@@ -2883,6 +2883,11 @@ export default function VeterinarianDashboard({
                     >
                       <item.icon aria-hidden="true" className={`size-4 ${isSignout ? 'text-[#B8CDD8] group-hover:text-[#FDA4AF]' : activeSection === item.id ? 'text-[#22D3EE]' : 'text-[#7A95A3] group-hover:text-white'}`} />
                       <span className="flex-1">{item.label}</span>
+                      {item.id === 'booking' && pendingBookingsCount > 0 && (
+                        <span className="rounded-full bg-[#FBBF24]/20 px-2 py-0.5 text-[9px] font-bold text-[#FCD34D]">
+                          {pendingBookingsCount}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -3026,6 +3031,7 @@ export default function VeterinarianDashboard({
               <span>OleraiRanchly · Veterinarian workspace</span>
               <span>Live clinical data · Synced to your account</span>
             </footer>
+            <DashboardFooter theme="vet" />
           </main>
         </div>
       </div>
@@ -3171,7 +3177,6 @@ export default function VeterinarianDashboard({
         aria-live="polite"
         className="pointer-events-none fixed bottom-5 left-1/2 z-[100] w-[calc(100vw-1.5rem)] max-w-md -translate-x-1/2 rounded-md border border-[#22D3EE]/30 bg-[#051F2D] px-4 py-3 text-center text-xs font-semibold text-[#F0F7FA] shadow-2xl opacity-0 translate-y-4 transition-all"
       ></div>
-    <DashboardFooter />
   </div>
   );
 }

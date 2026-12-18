@@ -239,13 +239,13 @@ export function SupplierErpWorkspace({
 
   return (
     <div>
-      {/* ERP Header & Role Governance Switcher */}
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <h1>🚚 Supplier Debt, Credit &amp; Delivery Management (ERP)</h1>
-          <p>
-            Procure-to-Pay (P2P) · Individual GRN Batch &amp; Expiry Tracking · Cash/Credit/Split Ledger · Debit &amp; Credit Notes · FIFO Settlements
-          </p>
+      {/* ERP Role Governance & Quick Actions Bar */}
+      <div className="panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="panel-title">🔐 P2P Governance &amp; Actions</div>
+          <div className="panel-sub">
+            Switch between Manager Approval &amp; Receiving Clerk mode, log deliveries, issue notes, or settle supplier balances.
+          </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', maxWidth: '100%' }}>

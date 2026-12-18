@@ -3215,7 +3215,7 @@ export default function FarmerDashboard({
           </div>
         )}
 
-        <div className="mb-4 flex flex-wrap gap-3">
+        <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <MetricCard
             label="Milk this week"
             value={`${weekTotal.toLocaleString('en-KE')} L`}
@@ -3647,7 +3647,7 @@ export default function FarmerDashboard({
         </section>
 
         {/* Quick stats */}
-        <div className="mb-4 flex flex-wrap gap-2">
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           {profileStats.map((stat) => (
             <div key={stat.label} className="min-w-0 rounded-lg border border-[#24372D] bg-[#111D18] p-3 sm:p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
@@ -4018,7 +4018,6 @@ export default function FarmerDashboard({
               </button>
             </div>
           </section>
-        <DashboardFooter />
     </div>
   );
 }
@@ -4202,7 +4201,7 @@ export default function FarmerDashboard({
           {activeSection === 'community' && renderCommunity()}
           {activeSection === 'profile' && renderProfile()}
           {activeSection === 'settings' && renderSettings()}
-          <footer className="mt-10 flex flex-col justify-between gap-2 border-t border-[#1F3429] pt-4 text-[10px] text-[#718178] sm:flex-row"><span>OleraiRanchly · Farmer workspace</span><span>Live herd data · Synced to your account</span></footer>
+          <DashboardFooter theme="farmer" />
           </main>
         </div>
       </div>
@@ -4659,7 +4658,7 @@ function AnimalDetailsModal({
           )}
 
           {/* Quick Metrics */}
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <DetailMetric label="Status" value={animal.status} highlight />
             <DetailMetric label="Ownership" value={animal.ownershipType || 'Owned'} />
             <DetailMetric label="Age" value={animal.age} />
@@ -5153,7 +5152,7 @@ function ListingDetailsModal({ listing, canManage, onClose, onEdit, onDelete, on
             </div>
           )}
 
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <DetailMetric label="Price" value={formatKsh(listing.priceKsh)} highlight />
             <DetailMetric label="Posted" value={formatRelativeTime(new Date(listing.createdAt).getTime())} />
             <DetailMetric label="County" value={listing.locationCounty} />
