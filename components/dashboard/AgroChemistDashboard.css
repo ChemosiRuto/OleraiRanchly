@@ -47,6 +47,7 @@
   --radius-sm: 12px;
 
   display: flex;
+  flex-direction: column;
   min-height: 100vh;
   color: var(--text);
   background: var(--bg);
@@ -328,7 +329,7 @@
   }
   .user-avatar-btn:hover { transform: translateY(-1px); box-shadow: 0 0 28px rgba(251,191,36,0.5); }
 
-  .content { padding: 28px 26px 60px; flex: 1; max-width: 1500px; width: 100%; }
+  .content { padding: 28px 26px 60px; flex: 1; max-width: 1500px; width: 100%; min-height: 0; overflow-y: auto; }
 
   .welcome-header { margin-bottom: 22px; }
   .welcome-badge {
