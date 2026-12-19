@@ -29,7 +29,12 @@ import {
   computeMembershipWindow,
   formatDashboardRoleLabel,
 } from '@/lib/billing';
-import type { DashboardAccess, DashboardRole } from '@/lib/dashboardAccess';
+import {
+  getPrelaunchFreeAccess,
+  isPrelaunchFreeAccessEmail,
+  type DashboardAccess,
+  type DashboardRole,
+} from '@/lib/dashboardAccess';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 import { getVerifiedClaims } from '@/lib/supabase/session';
@@ -178,17 +183,30 @@ export default async function PortalPage({
     redirect(isAndroidApp ? '/login' : '/login?authError=unauthorized');
   }
 
-  const [farmerSettled, vetSettled, agroSettled] = await Promise.allSettled([
-    supabase.rpc('get_dashboard_access', { p_role: 'farmer' }),
-    supabase.rpc('get_dashboard_access', { p_role: 'veterinarian' }),
-    supabase.rpc('get_dashboard_access', { p_role: 'agro-chemist' }),
-  ]);
+  const claimEmail = typeof claims.email === 'string' ? claims.email : null;
+  const isPrelaunchFree = isPrelaunchFreeAccessEmail(claimEmail);
 
-  const accessByRole: Record<DashboardRole, DashboardAccess | null> = {
-    farmer: farmerSettled.status === 'fulfilled' ? parseAccess(farmerSettled.value) : null,
-    veterinarian: vetSettled.status === 'fulfilled' ? parseAccess(vetSettled.value) : null,
-    'agro-chemist': agroSettled.status === 'fulfilled' ? parseAccess(agroSettled.value) : null,
-  };
+  let accessByRole: Record<DashboardRole, DashboardAccess | null>;
+  if (isPrelaunchFree) {
+    const freeAccess = getPrelaunchFreeAccess();
+    accessByRole = {
+      farmer: freeAccess,
+      veterinarian: freeAccess,
+      'agro-chemist': freeAccess,
+    };
+  } else {
+    const [farmerSettled, vetSettled, agroSettled] = await Promise.allSettled([
+      supabase.rpc('get_dashboard_access', { p_role: 'farmer' }),
+      supabase.rpc('get_dashboard_access', { p_role: 'veterinarian' }),
+      supabase.rpc('get_dashboard_access', { p_role: 'agro-chemist' }),
+    ]);
+
+    accessByRole = {
+      farmer: farmerSettled.status === 'fulfilled' ? parseAccess(farmerSettled.value) : null,
+      veterinarian: vetSettled.status === 'fulfilled' ? parseAccess(vetSettled.value) : null,
+      'agro-chemist': agroSettled.status === 'fulfilled' ? parseAccess(agroSettled.value) : null,
+    };
+  }
 
   const chooseParam = Array.isArray(params.choose) ? params.choose[0] : params.choose;
   const accessRequired = Array.isArray(params.accessRequired)
@@ -216,15 +234,23 @@ export default async function PortalPage({
   }));
 
   const unlockedRoles = roleEntries.filter((entry) => entry.access?.allowed);
+  const freeRoles = roleEntries.filter(
+    (entry) => entry.access?.allowed && entry.access.reason === 'free',
+  );
   const paidRoles = roleEntries.filter(
     (entry) => entry.access?.allowed && entry.access.reason === 'paid',
   );
   const trialRoles = roleEntries.filter(
-    (entry) => entry.access?.allowed && entry.access.reason !== 'paid',
+    (entry) =>
+      entry.access?.allowed && entry.access.reason !== 'paid' && entry.access.reason !== 'free',
   );
 
   const primaryAccess =
-    paidRoles[0]?.access ?? trialRoles[0]?.access ?? accessByRole.farmer ?? null;
+    freeRoles[0]?.access ??
+    paidRoles[0]?.access ??
+    trialRoles[0]?.access ??
+    accessByRole.farmer ??
+    null;
 
   const { daysRemaining, formattedDate: accessUntilFormatted } = computeMembershipWindow(
     primaryAccess?.accessUntil,
@@ -282,7 +308,14 @@ export default async function PortalPage({
         >
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 sm:px-2 lg:px-4">
             <p className="leading-relaxed">
-              {paidRoles.length > 0 ? (
+              {freeRoles.length > 0 ? (
+                <>
+                  <strong className="text-[#004700]">
+                    Pre-Launch Free Access: {activeNamesLabel}
+                  </strong>{' '}
+                  · Unrestricted test access
+                </>
+              ) : paidRoles.length > 0 ? (
                 <>
                   <strong className="text-[#004700]">Active Plan: {activeNamesLabel}</strong>
                   {accessUntilFormatted ? ` · Valid through ${accessUntilFormatted}` : ''}
@@ -416,7 +449,11 @@ export default async function PortalPage({
                       {isUnlocked ? (
                         <>
                           <CheckCircle2 aria-hidden="true" className="size-3" />
-                          {roleAccess?.reason === 'paid' ? 'Active' : 'Trial'}
+                          {roleAccess?.reason === 'free'
+                            ? 'Free Access'
+                            : roleAccess?.reason === 'paid'
+                              ? 'Active'
+                              : 'Trial'}
                         </>
                       ) : (
                         <>
@@ -462,6 +499,7 @@ export default async function PortalPage({
             {workspaces.map((workspace) => {
               const roleAccess = accessByRole[workspace.roleKey];
               const isUnlocked = Boolean(roleAccess?.allowed);
+              const isFreeRole = Boolean(roleAccess?.allowed && roleAccess.reason === 'free');
               const isPaidRole = Boolean(roleAccess?.allowed && roleAccess.reason === 'paid');
 
               if (isUnlocked) {
@@ -484,7 +522,7 @@ export default async function PortalPage({
                       <div className="flex items-center gap-2">
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF1E6] px-2.5 py-0.5 text-[10px] font-bold text-[#004700]">
                           <CheckCircle2 aria-hidden="true" className="size-3" />
-                          {isPaidRole ? 'ACTIVE' : '7-DAY TRIAL'}
+                          {isFreeRole ? 'FREE ACCESS' : isPaidRole ? 'ACTIVE' : '7-DAY TRIAL'}
                         </span>
                         <span className={`text-[10px] font-bold tracking-[0.15em] ${workspace.accent}`}>
                           {workspace.role}

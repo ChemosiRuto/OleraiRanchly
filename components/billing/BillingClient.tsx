@@ -267,11 +267,13 @@ export default function BillingClient({
             const isSelected = selectedRoles.includes(role);
             const access = accessByRole.get(role);
             const statusText =
-              access?.allowed && access.reason === 'paid'
-                ? 'Active Paid'
-                : access?.allowed
-                  ? '7-Day Trial'
-                  : 'Locked';
+              access?.allowed && access.reason === 'free'
+                ? 'Free Access'
+                : access?.allowed && access.reason === 'paid'
+                  ? 'Active Paid'
+                  : access?.allowed
+                    ? '7-Day Trial'
+                    : 'Locked';
 
             return (
               <button
@@ -294,7 +296,7 @@ export default function BillingClient({
                   <div className="flex items-center gap-1.5">
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        access?.allowed && access.reason === 'paid'
+                        access?.allowed && (access.reason === 'paid' || access.reason === 'free')
                           ? 'bg-[#EAF1E6] text-[#004700]'
                           : access?.allowed
                             ? 'bg-[#FFF1D0] text-[#805500]'

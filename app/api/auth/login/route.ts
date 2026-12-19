@@ -7,7 +7,11 @@ import {
   resolvePreferredDashboardPath,
   type AppDashboardRole,
 } from '@/lib/appMode';
-import type { DashboardAccess } from '@/lib/dashboardAccess';
+import {
+  getPrelaunchFreeAccess,
+  isPrelaunchFreeAccessEmail,
+  type DashboardAccess,
+} from '@/lib/dashboardAccess';
 import {
   PRIVATE_NO_STORE_HEADERS,
   checkRateLimit,
@@ -209,29 +213,43 @@ export async function POST(request: NextRequest) {
 
     if (!safeNext && isAndroidApp) {
       try {
-        const rpcLookup = Promise.all([
-          supabase.rpc('get_dashboard_access', { p_role: 'farmer' }),
-          supabase.rpc('get_dashboard_access', { p_role: 'veterinarian' }),
-          supabase.rpc('get_dashboard_access', { p_role: 'agro-chemist' }),
-        ]);
-        const softTimeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000));
-        const results = await Promise.race([rpcLookup, softTimeout]);
-
-        if (results) {
-          const [farmerRes, vetRes, agroRes] = results;
+        if (isPrelaunchFreeAccessEmail(data.user.email)) {
+          const freeAccess = getPrelaunchFreeAccess();
           const accessByRole: Record<AppDashboardRole, DashboardAccess | null> = {
-            farmer: parseAccess(farmerRes),
-            veterinarian: parseAccess(vetRes),
-            'agro-chemist': parseAccess(agroRes),
+            farmer: freeAccess,
+            veterinarian: freeAccess,
+            'agro-chemist': freeAccess,
           };
-
           const preferredDashboard = resolvePreferredDashboardPath(
             accessByRole,
             request.cookies.get(LAST_ROLE_COOKIE)?.value,
           );
           redirectTo = preferredDashboard ?? '/portal';
         } else {
-          redirectTo = '/portal';
+          const rpcLookup = Promise.all([
+            supabase.rpc('get_dashboard_access', { p_role: 'farmer' }),
+            supabase.rpc('get_dashboard_access', { p_role: 'veterinarian' }),
+            supabase.rpc('get_dashboard_access', { p_role: 'agro-chemist' }),
+          ]);
+          const softTimeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000));
+          const results = await Promise.race([rpcLookup, softTimeout]);
+
+          if (results) {
+            const [farmerRes, vetRes, agroRes] = results;
+            const accessByRole: Record<AppDashboardRole, DashboardAccess | null> = {
+              farmer: parseAccess(farmerRes),
+              veterinarian: parseAccess(vetRes),
+              'agro-chemist': parseAccess(agroRes),
+            };
+
+            const preferredDashboard = resolvePreferredDashboardPath(
+              accessByRole,
+              request.cookies.get(LAST_ROLE_COOKIE)?.value,
+            );
+            redirectTo = preferredDashboard ?? '/portal';
+          } else {
+            redirectTo = '/portal';
+          }
         }
       } catch {
         redirectTo = '/portal';

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { isPrelaunchFreeAccessEmail } from '@/lib/dashboardAccess';
 import {
   PRIVATE_NO_STORE_HEADERS,
   checkRateLimit,
@@ -54,14 +55,17 @@ export async function POST(request: NextRequest) {
     const recipientEmail = user.email!;
 
     // Verify active Farmer workspace entitlement server-side
-    const { data: accessData, error: accessErr } = await supabase.rpc('get_dashboard_access', {
-      p_role: 'farmer',
-    });
-    const isAllowed =
-      !accessErr &&
-      accessData &&
-      typeof accessData === 'object' &&
-      Boolean((accessData as { allowed?: boolean }).allowed);
+    let isAllowed = isPrelaunchFreeAccessEmail(recipientEmail);
+    if (!isAllowed) {
+      const { data: accessData, error: accessErr } = await supabase.rpc('get_dashboard_access', {
+        p_role: 'farmer',
+      });
+      isAllowed =
+        !accessErr &&
+        Boolean(accessData) &&
+        typeof accessData === 'object' &&
+        Boolean((accessData as { allowed?: boolean }).allowed);
+    }
     if (!isAllowed) {
       return jsonNoStore(
         { error: 'An active Farmer workspace is required to generate weekly reports.' },

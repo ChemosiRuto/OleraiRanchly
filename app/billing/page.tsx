@@ -20,7 +20,12 @@ import {
   getPaybillPublicConfig,
   normalizeDashboardRoles,
 } from '@/lib/billing';
-import type { DashboardAccess, DashboardRole } from '@/lib/dashboardAccess';
+import {
+  getPrelaunchFreeAccess,
+  isPrelaunchFreeAccessEmail,
+  type DashboardAccess,
+  type DashboardRole,
+} from '@/lib/dashboardAccess';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 
@@ -106,13 +111,21 @@ export default async function WebBillingPage({
 
   const userId = userData.user.id;
   const email = userData.user.email ?? '';
+  const isPrelaunchFree = isPrelaunchFreeAccessEmail(email);
   const accountReference = buildPaybillAccountReference(userId);
   const paybillConfig = getPaybillPublicConfig();
 
+  const freeResult = { data: getPrelaunchFreeAccess(), error: null };
   const [farmerSettled, vetSettled, agroSettled, claimsSettled] = await Promise.allSettled([
-    supabase.rpc('get_dashboard_access', { p_role: 'farmer' }),
-    supabase.rpc('get_dashboard_access', { p_role: 'veterinarian' }),
-    supabase.rpc('get_dashboard_access', { p_role: 'agro-chemist' }),
+    isPrelaunchFree
+      ? Promise.resolve(freeResult)
+      : supabase.rpc('get_dashboard_access', { p_role: 'farmer' }),
+    isPrelaunchFree
+      ? Promise.resolve(freeResult)
+      : supabase.rpc('get_dashboard_access', { p_role: 'veterinarian' }),
+    isPrelaunchFree
+      ? Promise.resolve(freeResult)
+      : supabase.rpc('get_dashboard_access', { p_role: 'agro-chemist' }),
     userId
       ? supabase
           .from('subscription_payment_claims')
@@ -147,8 +160,11 @@ export default async function WebBillingPage({
     mapAccess('agro-chemist', agroRes),
   ];
 
+  const freeRoles = roleAccess.filter((r) => r.allowed && r.reason === 'free').map((r) => r.role);
   const paidRoles = roleAccess.filter((r) => r.allowed && r.reason === 'paid').map((r) => r.role);
-  const trialRoles = roleAccess.filter((r) => r.allowed && r.reason !== 'paid').map((r) => r.role);
+  const trialRoles = roleAccess
+    .filter((r) => r.allowed && r.reason !== 'paid' && r.reason !== 'free')
+    .map((r) => r.role);
 
   const requestedAdd = Array.isArray(params.add) ? params.add[0] : params.add;
   const initialSelectedRoles = normalizeDashboardRoles([
@@ -200,11 +216,13 @@ export default async function WebBillingPage({
                 OleraiRanchly · WEB MEMBERSHIP PORTAL
               </p>
               <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
-                {paidRoles.length > 0
-                  ? `Active plan: ${activePaidSummary}`
-                  : trialRoles.length > 0
-                    ? 'Your 7-day free trial is active'
-                    : 'Choose your OleraiRanchly workspace plan'}
+                {freeRoles.length > 0
+                  ? 'Pre-Launch Free Access: All 3 Dashboards'
+                  : paidRoles.length > 0
+                    ? `Active plan: ${activePaidSummary}`
+                    : trialRoles.length > 0
+                      ? 'Your 7-day free trial is active'
+                      : 'Choose your OleraiRanchly workspace plan'}
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-emerald-50/80">
                 Signed in as <strong className="text-white">{email}</strong>. Start with 1 dashboard
@@ -217,7 +235,11 @@ export default async function WebBillingPage({
 
             <div className="rounded-sm border border-white/20 bg-[#042B20]/80 px-4 py-3 text-xs">
               <div className="flex items-center gap-2 font-bold text-[#F3C96A]">
-                {paidRoles.length > 0 ? (
+                {freeRoles.length > 0 ? (
+                  <>
+                    <CheckCircle2 aria-hidden="true" className="size-4" /> Pre-Launch Free Plan
+                  </>
+                ) : paidRoles.length > 0 ? (
                   <>
                     <CheckCircle2 aria-hidden="true" className="size-4" /> {paidRoles.length}/3
                     Dashboards Paid
@@ -232,12 +254,16 @@ export default async function WebBillingPage({
                   </>
                 )}
               </div>
-              {accessUntilLabel && (
-                <p className="mt-1 text-emerald-100/80">
-                  {paidRoles.length > 0 || trialRoles.length > 0
-                    ? `Valid through ${accessUntilLabel}`
-                    : `Ended ${accessUntilLabel}`}
-                </p>
+              {freeRoles.length > 0 ? (
+                <p className="mt-1 text-emerald-100/80">Unrestricted access during testing</p>
+              ) : (
+                accessUntilLabel && (
+                  <p className="mt-1 text-emerald-100/80">
+                    {paidRoles.length > 0 || trialRoles.length > 0
+                      ? `Valid through ${accessUntilLabel}`
+                      : `Ended ${accessUntilLabel}`}
+                  </p>
+                )
               )}
             </div>
           </div>

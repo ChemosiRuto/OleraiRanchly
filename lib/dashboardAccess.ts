@@ -19,12 +19,34 @@ export type DashboardPageContext = {
   fullName: string;
 };
 
+export function isPrelaunchFreeAccessEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  const raw = process.env.PRELAUNCH_FREE_ACCESS_EMAILS ?? '';
+  if (!raw.trim()) return false;
+  return raw
+    .split(/[\s,;]+/)
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(normalized);
+}
+
+export function getPrelaunchFreeAccess(): DashboardAccess {
+  return { allowed: true, reason: 'free' };
+}
+
 export async function requireDashboardAccess(role: DashboardRole): Promise<DashboardAccess> {
   const supabase = await createClient();
   if (!supabase) redirect('/login?authError=configuration');
 
   const { claims, error: claimsError } = await getVerifiedClaims(supabase);
   if (claimsError || !claims) redirect('/login?authError=unauthorized');
+
+  const claimEmail = typeof claims.email === 'string' ? claims.email : null;
+  if (isPrelaunchFreeAccessEmail(claimEmail)) {
+    return getPrelaunchFreeAccess();
+  }
 
   const { data, error } = await supabase.rpc('get_dashboard_access', { p_role: role });
   if (error) redirect('/portal?accessError=entitlement');
@@ -48,9 +70,11 @@ export async function loadDashboardPageContext(role: DashboardRole): Promise<Das
   const { claims, error: claimsError } = await getVerifiedClaims(supabase);
   if (claimsError || !claims) redirect('/login?authError=unauthorized');
 
+  const claimEmail = typeof claims.email === 'string' ? claims.email : null;
+  const isPrelaunchFree = isPrelaunchFreeAccessEmail(claimEmail);
   const fallbackEmail =
     role === 'farmer' ? 'Farmer' : role === 'veterinarian' ? 'Veterinarian' : 'Agro-Vet';
-  const email = typeof claims.email === 'string' && claims.email ? claims.email : fallbackEmail;
+  const email = claimEmail && claimEmail.length > 0 ? claimEmail : fallbackEmail;
   const userId = typeof claims.sub === 'string' ? claims.sub : null;
   const userMetadata =
     claims.user_metadata && typeof claims.user_metadata === 'object'
@@ -58,7 +82,9 @@ export async function loadDashboardPageContext(role: DashboardRole): Promise<Das
       : null;
 
   const [accessSettled, displayNameSettled] = await Promise.allSettled([
-    supabase.rpc('get_dashboard_access', { p_role: role }),
+    isPrelaunchFree
+      ? Promise.resolve({ data: getPrelaunchFreeAccess(), error: null })
+      : supabase.rpc('get_dashboard_access', { p_role: role }),
     resolveDashboardFirstName(supabase, email, role, { userId, userMetadata }),
   ]);
 
