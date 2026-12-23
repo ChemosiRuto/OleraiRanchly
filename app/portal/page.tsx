@@ -23,8 +23,13 @@ import {
 } from '@/lib/appMode';
 import {
   ALL_THREE_DASHBOARDS_PRICE_KSH,
+  ANNUAL_ALL_THREE_PRICE_KSH,
+  ANNUAL_BASE_PRICE_KSH,
   BASE_DASHBOARD_PRICE_KSH,
   EXTRA_DASHBOARD_PRICE_KSH,
+  LIFETIME_ALL_THREE_PRICE_KSH,
+  LIFETIME_BASE_PRICE_KSH,
+  LIFETIME_TWO_DASHBOARDS_PRICE_KSH,
   TWO_DASHBOARDS_PRICE_KSH,
   computeMembershipWindow,
   formatDashboardRoleLabel,
@@ -234,6 +239,10 @@ export default async function PortalPage({
   }));
 
   const unlockedRoles = roleEntries.filter((entry) => entry.access?.allowed);
+  const lifetimeRoles = roleEntries.filter(
+    (entry) =>
+      entry.access?.allowed && (entry.access.reason === 'lifetime' || entry.access.isLifetime),
+  );
   const freeRoles = roleEntries.filter(
     (entry) => entry.access?.allowed && entry.access.reason === 'free',
   );
@@ -242,18 +251,23 @@ export default async function PortalPage({
   );
   const trialRoles = roleEntries.filter(
     (entry) =>
-      entry.access?.allowed && entry.access.reason !== 'paid' && entry.access.reason !== 'free',
+      entry.access?.allowed &&
+      entry.access.reason !== 'paid' &&
+      entry.access.reason !== 'free' &&
+      entry.access.reason !== 'lifetime' &&
+      !entry.access.isLifetime,
   );
 
   const primaryAccess =
     freeRoles[0]?.access ??
+    lifetimeRoles[0]?.access ??
     paidRoles[0]?.access ??
     trialRoles[0]?.access ??
     accessByRole.farmer ??
     null;
 
   const { daysRemaining, formattedDate: accessUntilFormatted } = computeMembershipWindow(
-    primaryAccess?.accessUntil,
+    primaryAccess?.accessUntil ?? undefined,
   );
 
   const accessRoleLabel =
@@ -314,6 +328,13 @@ export default async function PortalPage({
                     Pre-Launch Free Access: {activeNamesLabel}
                   </strong>{' '}
                   · Unrestricted test access
+                </>
+              ) : lifetimeRoles.length > 0 ? (
+                <>
+                  <strong className="text-[#004700]">
+                    Founding Lifetime License: {activeNamesLabel}
+                  </strong>{' '}
+                  · Permanent access (never expires)
                 </>
               ) : paidRoles.length > 0 ? (
                 <>
@@ -451,9 +472,11 @@ export default async function PortalPage({
                           <CheckCircle2 aria-hidden="true" className="size-3" />
                           {roleAccess?.reason === 'free'
                             ? 'Free Access'
-                            : roleAccess?.reason === 'paid'
-                              ? 'Active'
-                              : 'Trial'}
+                            : roleAccess?.reason === 'lifetime' || roleAccess?.isLifetime
+                              ? 'Lifetime'
+                              : roleAccess?.reason === 'paid'
+                                ? 'Active'
+                                : 'Trial'}
                         </>
                       ) : (
                         <>
@@ -500,6 +523,9 @@ export default async function PortalPage({
               const roleAccess = accessByRole[workspace.roleKey];
               const isUnlocked = Boolean(roleAccess?.allowed);
               const isFreeRole = Boolean(roleAccess?.allowed && roleAccess.reason === 'free');
+              const isLifetimeRole = Boolean(
+                roleAccess?.allowed && (roleAccess.reason === 'lifetime' || roleAccess.isLifetime),
+              );
               const isPaidRole = Boolean(roleAccess?.allowed && roleAccess.reason === 'paid');
 
               if (isUnlocked) {
@@ -522,7 +548,13 @@ export default async function PortalPage({
                       <div className="flex items-center gap-2">
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF1E6] px-2.5 py-0.5 text-[10px] font-bold text-[#004700]">
                           <CheckCircle2 aria-hidden="true" className="size-3" />
-                          {isFreeRole ? 'FREE ACCESS' : isPaidRole ? 'ACTIVE' : '7-DAY TRIAL'}
+                          {isFreeRole
+                            ? 'FREE ACCESS'
+                            : isLifetimeRole
+                              ? 'LIFETIME'
+                              : isPaidRole
+                                ? 'ACTIVE'
+                                : '7-DAY TRIAL'}
                         </span>
                         <span className={`text-[10px] font-bold tracking-[0.15em] ${workspace.accent}`}>
                           {workspace.role}
@@ -632,13 +664,18 @@ export default async function PortalPage({
                   per extra role.
                 </h2>
                 <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600">
-                  Pay only for the dashboard(s) you use — KSh {BASE_DASHBOARD_PRICE_KSH}/month for
-                  your primary role, KSh {TWO_DASHBOARDS_PRICE_KSH}/month for 2 roles, or KSh{' '}
-                  {ALL_THREE_DASHBOARDS_PRICE_KSH}/month for all 3 dashboards together.
+                  Pay <strong>Monthly</strong> (KSh {BASE_DASHBOARD_PRICE_KSH}–
+                  {ALL_THREE_DASHBOARDS_PRICE_KSH}), save 2 months free with an{' '}
+                  <strong>Annual Pass</strong> (KSh {ANNUAL_BASE_PRICE_KSH.toLocaleString('en-KE')}–
+                  {ANNUAL_ALL_THREE_PRICE_KSH.toLocaleString('en-KE')}/yr), or choose a{' '}
+                  <strong>One-Time Lifetime License</strong> (KSh{' '}
+                  {LIFETIME_BASE_PRICE_KSH.toLocaleString('en-KE')} · KSh{' '}
+                  {LIFETIME_TWO_DASHBOARDS_PRICE_KSH.toLocaleString('en-KE')} · KSh{' '}
+                  {LIFETIME_ALL_THREE_PRICE_KSH.toLocaleString('en-KE')} once — own forever).
                 </p>
               </div>
               <span className="border-l-2 border-[#E49B0F] pl-3 text-xs font-medium text-zinc-500">
-                Monthly pricing in Kenyan shillings
+                Monthly · Annual · One-Time Lifetime (KES)
               </span>
             </div>
 
@@ -693,42 +730,56 @@ export default async function PortalPage({
             <div className="mt-8 grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
               <div className="bg-[#063D2D] p-5 text-white sm:p-6">
                 <p className="mb-2 text-[10px] font-bold tracking-[0.18em] text-[#F3C96A]">
-                  WEB-MANAGED SUBSCRIPTION
+                  PREFER TO PAY ONCE? · ONE-TIME LIFETIME LICENSE
                 </p>
                 <div className="flex flex-wrap items-baseline gap-2">
                   <p className="font-mono text-4xl font-bold text-white">
-                    KSh {BASE_DASHBOARD_PRICE_KSH}–{ALL_THREE_DASHBOARDS_PRICE_KSH}
+                    KSh {LIFETIME_BASE_PRICE_KSH.toLocaleString('en-KE')}–
+                    {LIFETIME_ALL_THREE_PRICE_KSH.toLocaleString('en-KE')}
                   </p>
-                  <p className="text-sm font-medium text-emerald-50/75">/ month · 1 to 3 roles</p>
+                  <p className="text-sm font-medium text-emerald-50/75">
+                    one-time · own forever
+                  </p>
                 </div>
                 <p className="mt-3 text-sm leading-relaxed text-emerald-50/80">
-                  Subscribe on our OleraiRanchly website, then sign into the Android app to access
-                  every workspace active on your account automatically.
+                  Pay once via M-Pesa Paybill or Bank/PesaLink on our website — never worry about
+                  monthly renewals again. Or start flexibly from KSh {BASE_DASHBOARD_PRICE_KSH}/mo.
                 </p>
-                <Link
-                  href="/billing"
-                  className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-sm bg-[#E49B0F] px-4 text-xs font-bold uppercase tracking-[0.06em] text-zinc-950 transition-colors hover:bg-[#F3C96A]"
-                >
-                  Open web billing &amp; plan selector <ArrowRight aria-hidden="true" className="size-3.5" />
-                </Link>
+                <div className="mt-5 flex flex-wrap gap-2.5">
+                  <Link
+                    href="/billing?cycle=lifetime"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-sm bg-[#E49B0F] px-4 text-xs font-bold uppercase tracking-[0.06em] text-zinc-950 transition-colors hover:bg-[#F3C96A]"
+                  >
+                    Explore One-Time Lifetime <ArrowRight aria-hidden="true" className="size-3.5" />
+                  </Link>
+                  <Link
+                    href="/billing"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-white/25 px-4 text-xs font-bold uppercase tracking-[0.06em] text-white transition-colors hover:border-[#F3C96A] hover:text-[#F3C96A]"
+                  >
+                    Compare all plans
+                  </Link>
+                </div>
               </div>
               <div className="flex flex-col justify-between border border-zinc-200 bg-white p-5 text-xs leading-relaxed text-zinc-600 sm:p-6">
                 <div>
-                  <p className="font-bold text-zinc-900">Membership &amp; billing terms</p>
+                  <p className="font-bold text-zinc-900">Membership &amp; one-time license terms</p>
                   <ul className="mt-2.5 list-disc space-y-1.5 pl-4">
                     <li>
                       <strong>7-day free trial:</strong> Explore all three dashboards with zero
                       automatic billing when day 7 ends.
                     </li>
                     <li>
-                      <strong>Transparent tiered pricing:</strong> KSh {BASE_DASHBOARD_PRICE_KSH}
-                      /month for your 1st workspace + KSh {EXTRA_DASHBOARD_PRICE_KSH}/month per
-                      extra workspace (KSh {TWO_DASHBOARDS_PRICE_KSH} for 2 · KSh{' '}
-                      {ALL_THREE_DASHBOARDS_PRICE_KSH} for all 3).
+                      <strong>Flexible cycles:</strong> Monthly (KSh {BASE_DASHBOARD_PRICE_KSH}–
+                      {ALL_THREE_DASHBOARDS_PRICE_KSH}), Annual Pass (KSh{' '}
+                      {ANNUAL_BASE_PRICE_KSH.toLocaleString('en-KE')}–
+                      {ANNUAL_ALL_THREE_PRICE_KSH.toLocaleString('en-KE')}/yr, 2 months free), or
+                      One-Time Lifetime (KSh {LIFETIME_BASE_PRICE_KSH.toLocaleString('en-KE')}–
+                      {LIFETIME_ALL_THREE_PRICE_KSH.toLocaleString('en-KE')} once).
                     </li>
                     <li>
-                      <strong>Web-managed billing:</strong> Paid via our website outside the Android
-                      app; active workspaces sync seamlessly to your mobile login.
+                      <strong>Web-managed billing:</strong> Paid via M-Pesa Paybill or Bank/PesaLink
+                      on our website outside the Android app; unlocked workspaces sync seamlessly to
+                      your mobile login.
                     </li>
                   </ul>
                 </div>

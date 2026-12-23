@@ -8,8 +8,16 @@ export type DashboardRole = 'farmer' | 'veterinarian' | 'agro-chemist';
 
 export type DashboardAccess = {
   allowed: boolean;
-  reason: 'paid' | 'grace' | 'free' | 'payment_required' | 'unauthenticated' | 'invalid_role';
-  accessUntil?: string;
+  reason:
+    | 'lifetime'
+    | 'paid'
+    | 'grace'
+    | 'free'
+    | 'payment_required'
+    | 'unauthenticated'
+    | 'invalid_role';
+  isLifetime?: boolean;
+  accessUntil?: string | null;
 };
 
 export type DashboardPageContext = {

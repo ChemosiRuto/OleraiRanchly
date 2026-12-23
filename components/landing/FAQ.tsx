@@ -7,7 +7,7 @@ import { Minus, Plus } from 'lucide-react';
 const FAQ_ITEMS = [
   {
     q: 'What is included when I create an account today?',
-    a: 'Every new account starts with a 7-day free trial across Farmer, Veterinarian, and Agro-Vet tools with no payment card required. After day 7, activate your primary workspace for KSh 100/month, add any extra workspace for +KSh 50/month (KSh 150 for 2 dashboards), or unlock all 3 dashboards together for KSh 200/month on our website.',
+    a: 'Every new account starts with a 7-day free trial across Farmer, Veterinarian, and Agro-Vet tools with no payment card required. After day 7, choose Monthly (KSh 100 for 1 workspace, KSh 150 for 2, KSh 200 for all 3), Annual Pass (KSh 1,000–2,000/yr with 2 months free), or a One-Time Lifetime License (KSh 2,500 for 1 workspace, KSh 3,500 for 2, KSh 4,500 for all 3 — pay once, own forever) via M-Pesa Paybill or Bank/PesaLink on our website.',
   },
   {
     q: 'Can one account switch between Farmer, Veterinarian, and Agro-Vet?',
